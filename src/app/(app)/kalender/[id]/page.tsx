@@ -3,7 +3,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { canSeeEvent, permissionOf } from "@/server/access";
+import { canSeeEvent, canShare, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
@@ -22,8 +22,9 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
   });
   if (!e) notFound();
 
-  const permission = permissionOf(e, user.id)!;
-  const otherUsers = permission === "owner" ? await listOtherUsers(user.id) : [];
+  const permission = permissionOf(e, user, "kalender");
+  const share = canShare(e, user, "kalender");
+  const otherUsers = share ? await listOtherUsers(e.ownerId) : [];
 
   return (
     <div className="max-w-2xl">
@@ -31,14 +32,14 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
         title={permission === "read" ? "Termin" : "Termin bearbeiten"}
         action={
           <div className="flex items-center gap-2">
-            {permission !== "owner" && (
+            {e.ownerId !== user.id && (
               <Badge>
-                von {e.owner.name} · {permission === "edit" ? "kann bearbeiten" : "nur lesen"}
+                von {e.owner.name} · {permission === "read" ? "nur lesen" : "kann bearbeiten"}
               </Badge>
             )}
+            {share && <ShareDialog type="event" id={e.id} path={`/kalender/${e.id}`} users={otherUsers} shares={e.shares} />}
             {permission === "owner" && (
               <>
-                <ShareDialog type="event" id={e.id} path={`/kalender/${e.id}`} users={otherUsers} shares={e.shares} />
                 <form action={deleteEvent.bind(null, e.id)}>
                   <ConfirmButton confirm="Diesen Termin löschen?" variant="danger" size="sm" aria-label="Termin löschen">
                     <Trash2 className="size-4" />

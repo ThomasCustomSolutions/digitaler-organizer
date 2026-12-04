@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarCheck } from "lucide-react";
 import { cookies } from "next/headers";
-import { requireUser } from "@/lib/session";
+import { can, requireUser } from "@/lib/session";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { BottomNav, SideNav } from "@/components/nav";
 import { UserMenu } from "@/components/user-menu";
@@ -9,7 +9,11 @@ import { UserMenu } from "@/components/user-menu";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const isAdmin = user.role === "admin";
-  const isGuest = user.role === "guest";
+  const sections = {
+    aufgaben: can(user, "aufgaben.sehen"),
+    kontakte: can(user, "kontakte.sehen"),
+    dokumente: can(user, "dokumente.sehen"),
+  };
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
@@ -21,7 +25,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </span>
           Organizer
         </Link>
-        <SideNav isAdmin={isAdmin} isGuest={isGuest} />
+        <SideNav isAdmin={isAdmin} sections={sections} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -39,7 +43,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </main>
       </div>
 
-      <BottomNav isGuest={isGuest} />
+      <BottomNav sections={sections} />
     </div>
   );
 }

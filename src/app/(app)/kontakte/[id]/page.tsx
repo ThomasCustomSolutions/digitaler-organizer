@@ -3,8 +3,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
 import { Cake, Mail, MapPin, Pencil, Phone, Smartphone, Star, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireMember } from "@/lib/session";
-import { canSee, permissionOf } from "@/server/access";
+import { requirePermission } from "@/lib/session";
+import { canSee, canShare, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
@@ -16,17 +16,18 @@ import { deleteContact, updateContact } from "../actions";
 export const metadata = { title: "Kontakt" };
 
 export default async function ContactPage({ params, searchParams }: PageProps<"/kontakte/[id]">) {
-  const user = await requireMember();
+  const user = await requirePermission("kontakte.sehen");
   const { id } = await params;
   const { bearbeiten } = await searchParams;
 
   const c = await db.contact.findFirst({
-    where: { id, ...canSee(user.id) },
+    where: { id, ...canSee(user, "kontakte") },
     include: { shares: true, owner: { select: { name: true } } },
   });
   if (!c) notFound();
 
-  const permission = permissionOf(c, user.id)!;
+  const permission = permissionOf(c, user, "kontakte");
+  const share = canShare(c, user, "kontakte");
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
 
   if (bearbeiten !== undefined && permission !== "read") {
@@ -69,7 +70,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
     c.birthday && { icon: Cake, label: "Geburtstag", value: fmt(c.birthday, "d. MMMM yyyy"), href: undefined },
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string }[];
 
-  const otherUsers = permission === "owner" ? await listOtherUsers(user.id) : [];
+  const otherUsers = share ? await listOtherUsers(c.ownerId) : [];
 
   return (
     <div className="max-w-2xl">
@@ -77,7 +78,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         title="Kontakt"
         action={
           <div className="flex gap-2">
-            {permission === "owner" && (
+            {share && (
               <ShareDialog type="contact" id={c.id} path={`/kontakte/${c.id}`} users={otherUsers} shares={c.shares} />
             )}
             {permission !== "read" && (
@@ -104,9 +105,9 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
               {c.favorite && <Star className="size-4 fill-warning text-warning" />}
             </h2>
             {c.company && <p className="text-muted">{c.company}</p>}
-            {permission !== "owner" && (
+            {c.ownerId !== user.id && (
               <Badge className="mt-1">
-                von {c.owner.name} · {permission === "edit" ? "kann bearbeiten" : "nur lesen"}
+                von {c.owner.name} · {permission === "read" ? "nur lesen" : "kann bearbeiten"}
               </Badge>
             )}
           </div>

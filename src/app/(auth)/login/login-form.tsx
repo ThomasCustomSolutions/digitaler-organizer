@@ -2,6 +2,7 @@
 
 import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
+import { Globe } from "lucide-react";
 import { useActionState } from "react";
 import { login } from "../actions";
 import { Card, ErrorText, Field, Input } from "@/components/ui";
@@ -34,6 +35,9 @@ export function LoginForm({ resetDone = false }: { resetDone?: boolean }) {
       <p className="mt-5 text-xs text-muted">
         Noch kein Konto? Neue Konten legt ein Administrator an.
       </p>
+      <Link href="/oeffentlich" className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-border py-2 text-sm font-medium hover:bg-surface-2">
+        <Globe className="size-4" /> Öffentliche Termine ohne Anmeldung ansehen
+      </Link>
     </Card>
   );
 }

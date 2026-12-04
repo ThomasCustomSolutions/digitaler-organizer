@@ -7,8 +7,9 @@ Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installie
 
 | Bereich | Was geht |
 | --- | --- |
-| **Nutzerverwaltung** | Anmeldung mit E-Mail und Passwort, mehrere Nutzer, Rollen *Administrator*, *Nutzer* und *Gast*. Gäste sehen nur öffentliche Termine (Übersicht und Kalender, nur lesen). Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
-| **Rechte** | Jeder Eintrag gehört seinem Ersteller. Der Eigentümer kann Termine, Kontakte, Aufgabenlisten und Dokumente einzeln für andere freigeben, entweder *Lesen* oder *Bearbeiten*. Löschen und Freigeben darf nur der Eigentümer. |
+| **Nutzerverwaltung** | Anmeldung mit E-Mail und Passwort, mehrere Nutzer, Rollen *Admin*, *Nutzer* und *Gast*. Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
+| **Rechte** | Einzelrechte pro Nutzer, vom Admin an- und ausschaltbar: je Bereich *Ansehen*, *Anlegen und bearbeiten* und *Alle verwalten*, dazu *Freigeben*. Standard: Admin darf alles, Nutzer alles außer Rechteverwaltung und Einträge anderer löschen, Gast zunächst nichts. Einträge gehören ihrem Ersteller und können einzeln zum *Lesen* oder *Bearbeiten* freigegeben werden. |
+| **Öffentlicher Zugang** | Unter `/oeffentlich` (Link auf der Anmeldeseite) sieht jeder ohne Anmeldung die als öffentlich markierten Termine. |
 | **Kalender** | Monatsansicht mit Tagesliste, Termine anlegen, bearbeiten und löschen, ganztägig oder mit Uhrzeit, Ort und Beschreibung, **privat oder öffentlich** (öffentlich = für alle angemeldeten Nutzer und Gäste sichtbar). **Erinnerung** wählbar (zum Beginn bis 1 Woche vorher) und kommt als Push-Nachricht aufs Handy oder den PC. |
 | **Kontakte** | Anlegen, bearbeiten, löschen, Favoriten. **Suche** über Name, Firma, E-Mail, Telefon, Ort und Notizen, mehrere Suchwörter möglich. Telefonnummern und E-Mails sind direkt antippbar. |
 | **To-do-Listen** | Mehrere Listen, Aufgaben mit **Status** (Offen, In Arbeit, Erledigt), Priorität, Fälligkeit und zuständiger Person. Abhaken mit einem Klick. Überfällige Aufgaben werden rot markiert. |
@@ -45,7 +46,8 @@ src/
       aufgaben/          Listen und Aufgaben
       kontakte/          Liste mit Suche, Detail, Formular
       dokumente/         Ablage mit Ordnern, Schlagwörtern und Suche
-      admin/nutzer/      Nutzerverwaltung (nur Admins)
+      admin/nutzer/      Nutzerverwaltung und Einzelrechte (nur Admins)
+    oeffentlich/         Öffentliche Termine ohne Anmeldung
     (auth)/passwort-*    Passwort vergessen und neu setzen
       einstellungen/     Profil, Passwort, Push-Benachrichtigungen
     api/
@@ -62,8 +64,8 @@ public/sw.js             Service Worker (Push, Offline-Seite)
 ```
 
 **So fließen die Daten:** Seiten sind Server Components und lesen direkt aus der Datenbank. Jede Abfrage filtert mit
-`canSee(userId)` bzw. `canEdit(userId)` aus `src/server/access.ts`, sodass man nur sieht, was einem gehört oder
-freigegeben wurde. Änderungen laufen über Server Actions (`actions.ts` je Bereich), die Eingaben mit **zod** prüfen
+`canSee(nutzer, bereich)` bzw. `canEdit(nutzer, bereich)` aus `src/server/access.ts`, sodass man nur sieht, was einem
+gehört oder freigegeben wurde und wofür man das Recht hat. Die Rechte selbst stehen in `src/lib/permissions.ts`. Änderungen laufen über Server Actions (`actions.ts` je Bereich), die Eingaben mit **zod** prüfen
 und die Rechte erneut kontrollieren.
 
 **So funktionieren Erinnerungen:** Beim Speichern eines Termins wird der Erinnerungszeitpunkt berechnet

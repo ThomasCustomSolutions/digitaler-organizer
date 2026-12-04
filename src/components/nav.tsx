@@ -25,9 +25,16 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 }
 
-const guestItems = mainItems.filter((i) => i.href === "/" || i.href === "/kalender");
+/** Welche Bereiche der Nutzer sehen darf (Übersicht und Kalender sind immer da). */
+export type Sections = { aufgaben: boolean; kontakte: boolean; dokumente: boolean };
 
-export function SideNav({ isAdmin, isGuest = false }: { isAdmin: boolean; isGuest?: boolean }) {
+const visibleItems = (s: Sections) =>
+  mainItems.filter((i) => {
+    const key = i.href.slice(1) as keyof Sections;
+    return !(key in s) || s[key];
+  });
+
+export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sections }) {
   const pathname = usePathname();
   const extra = [
     { href: "/einstellungen", label: "Einstellungen", icon: Settings },
@@ -51,19 +58,21 @@ export function SideNav({ isAdmin, isGuest = false }: { isAdmin: boolean; isGues
     ));
   return (
     <nav className="flex flex-1 flex-col gap-1">
-      {render(isGuest ? guestItems : mainItems)}
+      {render(visibleItems(sections))}
       <div className="my-3 border-t border-border" />
       {render(extra)}
     </nav>
   );
 }
 
-export function BottomNav({ isGuest = false }: { isGuest?: boolean }) {
+export function BottomNav({ sections }: { sections: Sections }) {
   const pathname = usePathname();
-  const items = isGuest ? [...guestItems, { href: "/einstellungen", label: "Einstellungen", icon: Settings }] : mainItems;
+  const visible = visibleItems(sections);
+  // Bei weniger Bereichen ist Platz für die Einstellungen
+  const items = visible.length < 5 ? [...visible, { href: "/einstellungen", label: "Einstellungen", icon: Settings }] : visible;
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-      <ul className={cn("grid", isGuest ? "grid-cols-3" : "grid-cols-5")}>
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <Link

@@ -1,16 +1,15 @@
 import { db } from "@/lib/db";
-import { getSession } from "@/lib/session";
+import { getActor } from "@/lib/session";
 import { canSee } from "@/server/access";
 import { storage } from "@/server/storage";
 
 // Liefert eine Datei aus, nur wenn der Nutzer sie sehen darf.
 export async function GET(request: Request, { params }: RouteContext<"/api/dokumente/[id]">) {
-  const session = await getSession();
-  if (!session) return new Response("Nicht angemeldet", { status: 401 });
-  if (session.user.role === "guest") return new Response("Kein Zugriff", { status: 403 });
+  const actor = await getActor();
+  if (!actor) return new Response("Nicht angemeldet", { status: 401 });
   const { id } = await params;
 
-  const doc = await db.document.findFirst({ where: { id, ...canSee(session.user.id) } });
+  const doc = await db.document.findFirst({ where: { id, ...canSee(actor, "dokumente") } });
   if (!doc) return new Response("Nicht gefunden", { status: 404 });
 
   const data = await storage.get(doc.storageKey, doc.id);

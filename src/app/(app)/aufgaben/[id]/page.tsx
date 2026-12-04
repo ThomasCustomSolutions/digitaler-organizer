@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireMember } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { canEdit, canSee, permissionOf } from "@/server/access";
 import { PageHeader } from "@/components/ui";
 import { toDateInput } from "@/lib/format";
@@ -12,18 +12,18 @@ import { TodoForm } from "./todo-form";
 export const metadata = { title: "Aufgabe" };
 
 export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) {
-  const user = await requireMember();
+  const user = await requirePermission("aufgaben.sehen");
   const { id } = await params;
 
   const todo = await db.todo.findFirst({
-    where: { id, list: canSee(user.id) },
+    where: { id, list: canSee(user, "aufgaben") },
     include: { list: { include: { shares: true, owner: { select: { id: true, name: true } } } } },
   });
   if (!todo) notFound();
 
-  const readOnly = permissionOf(todo.list, user.id) === "read";
+  const readOnly = permissionOf(todo.list, user, "aufgaben") === "read";
   const lists = await db.todoList.findMany({
-    where: canEdit(user.id),
+    where: canEdit(user, "aufgaben"),
     select: { id: true, name: true },
     orderBy: { createdAt: "asc" },
   });

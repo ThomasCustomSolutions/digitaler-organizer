@@ -2,8 +2,8 @@ import Link from "next/link";
 import { addDays, endOfDay, isBefore, isSameDay, startOfDay, startOfToday } from "date-fns";
 import { AlertTriangle, CalendarDays, CheckSquare, FileText, Phone, Plus, Star, Upload, UserPlus } from "lucide-react";
 import { db } from "@/lib/db";
-import { isGuest, requireUser } from "@/lib/session";
-import { canSee, canSeeEvent } from "@/server/access";
+import { can, requireUser, type Actor } from "@/lib/session";
+import { canSee, canSeeEvent, permissionOf } from "@/server/access";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { FileIcon } from "@/components/file-icon";
@@ -22,19 +22,31 @@ export default async function Dashboard() {
   const now = new Date();
   const today = startOfToday();
 
-  if (isGuest(user)) return <GuestDashboard user={user} now={now} />;
+  const show = {
+    aufgaben: can(user, "aufgaben.sehen"),
+    kontakte: can(user, "kontakte.sehen"),
+    dokumente: can(user, "dokumente.sehen"),
+  };
+  // Wer nur Termine sehen darf (z. B. Gäste), bekommt eine schlanke Übersicht
+  if (!show.aufgaben && !show.kontakte && !show.dokumente) return <SimpleDashboard user={user} now={now} />;
 
   // Offene Aufgaben: aus sichtbaren Listen, die mir zugewiesen oder nicht zugewiesen sind
   const openTodoWhere = {
     status: { not: "ERLEDIGT" as const },
-    list: canSee(user.id),
+    list: canSee(user, "aufgaben"),
     OR: [{ assigneeId: user.id }, { assigneeId: null }],
   };
 
   const [todayEvents, upcoming, openCount, overdueCount, todos, docs, docCount, favorites] = await Promise.all([
-    db.event.count({ where: { AND: [canSeeEvent(user), { start: { lte: endOfDay(now) } }, { end: { gte: startOfDay(now) } }] } }),
+    db.event.count({
+      where: {
+        AND: [canSeeEvent(user), { start: { lte: endOfDay(now) } }, { end: { gte: startOfDay(now) } }],
+      },
+    }),
     db.event.findMany({
-      where: { AND: [canSeeEvent(user), { end: { gte: now } }, { start: { lte: addDays(today, 8) } }] },
+      where: {
+        AND: [canSeeEvent(user), { end: { gte: now } }, { start: { lte: addDays(today, 8) } }],
+      },
       orderBy: { start: "asc" },
       take: 6,
     }),
@@ -42,21 +54,86 @@ export default async function Dashboard() {
     db.todo.count({ where: { ...openTodoWhere, dueDate: { lt: today } } }),
     db.todo.findMany({
       where: openTodoWhere,
-      include: { assignee: { select: { name: true } }, list: { include: { shares: true } } },
+      include: {
+        assignee: { select: { name: true } },
+        list: { include: { shares: true } },
+      },
       orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { priority: "desc" }, { createdAt: "asc" }],
       take: 7,
     }),
-    db.document.findMany({ where: canSee(user.id), orderBy: { createdAt: "desc" }, take: 5 }),
-    db.document.count({ where: canSee(user.id) }),
-    db.contact.findMany({ where: { ...canSee(user.id), favorite: true }, orderBy: { firstName: "asc" }, take: 6 }),
+    db.document.findMany({
+      where: canSee(user, "dokumente"),
+      orderBy: { createdAt: "desc" },
+      take: 5,
+    }),
+    db.document.count({ where: canSee(user, "dokumente") }),
+    db.contact.findMany({
+      where: { ...canSee(user, "kontakte"), favorite: true },
+      orderBy: { firstName: "asc" },
+      take: 6,
+    }),
   ]);
 
   const stats = [
-    { label: "Termine heute", value: todayEvents, icon: CalendarDays, href: "/kalender", tone: "accent" },
-    { label: "Offene Aufgaben", value: openCount, icon: CheckSquare, href: "/aufgaben", tone: "accent" },
-    { label: "Überfällig", value: overdueCount, icon: AlertTriangle, href: "/aufgaben", tone: overdueCount ? "danger" : "muted" },
-    { label: "Dokumente", value: docCount, icon: FileText, href: "/dokumente", tone: "accent" },
-  ] as const;
+    {
+      label: "Termine heute",
+      value: todayEvents,
+      icon: CalendarDays,
+      href: "/kalender",
+      tone: "accent",
+      on: true,
+    },
+    {
+      label: "Offene Aufgaben",
+      value: openCount,
+      icon: CheckSquare,
+      href: "/aufgaben",
+      tone: "accent",
+      on: show.aufgaben,
+    },
+    {
+      label: "Überfällig",
+      value: overdueCount,
+      icon: AlertTriangle,
+      href: "/aufgaben",
+      tone: overdueCount ? "danger" : "muted",
+      on: show.aufgaben,
+    },
+    {
+      label: "Dokumente",
+      value: docCount,
+      icon: FileText,
+      href: "/dokumente",
+      tone: "accent",
+      on: show.dokumente,
+    },
+  ].filter((x) => x.on);
+  const quick = [
+    {
+      href: "/kalender/neu",
+      label: "Termin",
+      icon: Plus,
+      on: can(user, "kalender.anlegen"),
+    },
+    {
+      href: "/aufgaben",
+      label: "Aufgabe",
+      icon: Plus,
+      on: can(user, "aufgaben.anlegen"),
+    },
+    {
+      href: "/kontakte/neu",
+      label: "Kontakt",
+      icon: UserPlus,
+      on: can(user, "kontakte.anlegen"),
+    },
+    {
+      href: "/dokumente",
+      label: "Dokument",
+      icon: Upload,
+      on: can(user, "dokumente.anlegen"),
+    },
+  ].filter((x) => x.on);
 
   return (
     <>
@@ -70,38 +147,48 @@ export default async function Dashboard() {
       {/* Kennzahlen */}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, href, tone }) => (
-          <Link key={label} href={href} className="rounded-xl border border-border bg-surface p-4 transition hover:border-accent/50">
+          <Link
+            key={label}
+            href={href}
+            className="rounded-xl border border-border bg-surface p-4 transition hover:border-accent/50"
+          >
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted">{label}</span>
-              <Icon className={cn("size-4", tone === "danger" ? "text-danger" : tone === "muted" ? "text-muted" : "text-accent")} />
+              <Icon
+                className={cn(
+                  "size-4",
+                  tone === "danger" ? "text-danger" : tone === "muted" ? "text-muted" : "text-accent",
+                )}
+              />
             </div>
-            <p className={cn("mt-2 text-3xl font-semibold tabular-nums", tone === "danger" && "text-danger")}>{value}</p>
+            <p className={cn("mt-2 text-3xl font-semibold tabular-nums", tone === "danger" && "text-danger")}>
+              {value}
+            </p>
           </Link>
         ))}
       </div>
 
       {/* Schnellaktionen */}
-      <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <Link href="/kalender/neu" className={cn(buttonClass("secondary", "sm"), "shrink-0")}>
-          <Plus className="size-4" /> Termin
-        </Link>
-        <Link href="/aufgaben" className={cn(buttonClass("secondary", "sm"), "shrink-0")}>
-          <Plus className="size-4" /> Aufgabe
-        </Link>
-        <Link href="/kontakte/neu" className={cn(buttonClass("secondary", "sm"), "shrink-0")}>
-          <UserPlus className="size-4" /> Kontakt
-        </Link>
-        <Link href="/dokumente" className={cn(buttonClass("secondary", "sm"), "shrink-0")}>
-          <Upload className="size-4" /> Dokument
-        </Link>
-      </div>
+      {quick.length > 0 && (
+        <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+          {quick.map(({ href, label, icon: Icon }) => (
+            <Link key={label} href={href} className={cn(buttonClass("secondary", "sm"), "shrink-0")}>
+              <Icon className="size-4" /> {label}
+            </Link>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader
             title="Nächste Termine"
             icon={<CalendarDays className="size-4 text-accent" />}
-            action={<Link href="/kalender" className="text-sm text-accent hover:underline">Kalender</Link>}
+            action={
+              <Link href="/kalender" className="text-sm text-accent hover:underline">
+                Kalender
+              </Link>
+            }
           />
           {upcoming.length === 0 ? (
             <EmptyState title="Keine Termine in den nächsten Tagen" />
@@ -136,95 +223,120 @@ export default async function Dashboard() {
           )}
         </Card>
 
-        <Card>
-          <CardHeader
-            title="Meine Aufgaben"
-            icon={<CheckSquare className="size-4 text-accent" />}
-            action={<Link href="/aufgaben" className="text-sm text-accent hover:underline">Alle Aufgaben</Link>}
-          />
-          {todos.length === 0 ? (
-            <EmptyState title="Alles erledigt" text="Keine offenen Aufgaben." />
-          ) : (
-            <ul className="flex flex-col gap-2 p-3">
-              {todos.map((t) => (
-                <TodoItem
-                  key={t.id}
-                  readOnly={t.list.ownerId !== user.id && !t.list.shares.some((s) => s.userId === user.id && s.canEdit)}
-                  todo={{
-                    id: t.id,
-                    title: t.title,
-                    status: t.status,
-                    priority: t.priority,
-                    dueLabel: t.dueDate ? relativeDay(t.dueDate) : null,
-                    overdue: !!t.dueDate && isBefore(t.dueDate, today),
-                    assigneeName: t.list.name,
-                  }}
-                />
-              ))}
-            </ul>
-          )}
-        </Card>
+        {show.aufgaben && (
+          <Card>
+            <CardHeader
+              title="Meine Aufgaben"
+              icon={<CheckSquare className="size-4 text-accent" />}
+              action={
+                <Link href="/aufgaben" className="text-sm text-accent hover:underline">
+                  Alle Aufgaben
+                </Link>
+              }
+            />
+            {todos.length === 0 ? (
+              <EmptyState title="Alles erledigt" text="Keine offenen Aufgaben." />
+            ) : (
+              <ul className="flex flex-col gap-2 p-3">
+                {todos.map((t) => (
+                  <TodoItem
+                    key={t.id}
+                    readOnly={permissionOf(t.list, user, "aufgaben") === "read"}
+                    todo={{
+                      id: t.id,
+                      title: t.title,
+                      status: t.status,
+                      priority: t.priority,
+                      dueLabel: t.dueDate ? relativeDay(t.dueDate) : null,
+                      overdue: !!t.dueDate && isBefore(t.dueDate, today),
+                      assigneeName: t.list.name,
+                    }}
+                  />
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
 
-        <Card>
-          <CardHeader
-            title="Zuletzt abgelegt"
-            icon={<FileText className="size-4 text-accent" />}
-            action={<Link href="/dokumente" className="text-sm text-accent hover:underline">Dokumente</Link>}
-          />
-          {docs.length === 0 ? (
-            <EmptyState title="Noch keine Dokumente" />
-          ) : (
-            <ul className="divide-y divide-border">
-              {docs.map((d) => (
-                <li key={d.id}>
-                  <Link href={`/dokumente/${d.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
-                    <FileIcon mimeType={d.mimeType} className="size-4 shrink-0 text-muted" />
-                    <span className="min-w-0 flex-1 truncate text-sm">{d.name}</span>
-                    <span className="shrink-0 text-xs text-muted">{fromNow(d.createdAt)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Favoriten"
-            icon={<Star className="size-4 text-accent" />}
-            action={<Link href="/kontakte" className="text-sm text-accent hover:underline">Kontakte</Link>}
-          />
-          {favorites.length === 0 ? (
-            <EmptyState title="Keine Favoriten" text="Markiere Kontakte als Favorit, um sie hier zu sehen." />
-          ) : (
-            <ul className="divide-y divide-border">
-              {favorites.map((c) => {
-                const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
-                const tel = c.mobile ?? c.phone;
-                return (
-                  <li key={c.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <Avatar name={name} />
-                    <Link href={`/kontakte/${c.id}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:text-accent">
-                      {name}
+        {show.dokumente && (
+          <Card>
+            <CardHeader
+              title="Zuletzt abgelegt"
+              icon={<FileText className="size-4 text-accent" />}
+              action={
+                <Link href="/dokumente" className="text-sm text-accent hover:underline">
+                  Dokumente
+                </Link>
+              }
+            />
+            {docs.length === 0 ? (
+              <EmptyState title="Noch keine Dokumente" />
+            ) : (
+              <ul className="divide-y divide-border">
+                {docs.map((d) => (
+                  <li key={d.id}>
+                    <Link
+                      href={`/dokumente/${d.id}`}
+                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2"
+                    >
+                      <FileIcon mimeType={d.mimeType} className="size-4 shrink-0 text-muted" />
+                      <span className="min-w-0 flex-1 truncate text-sm">{d.name}</span>
+                      <span className="shrink-0 text-xs text-muted">{fromNow(d.createdAt)}</span>
                     </Link>
-                    {tel && (
-                      <a href={`tel:${tel}`} className={buttonClass("ghost", "sm")} aria-label={`${name} anrufen`}>
-                        <Phone className="size-4" />
-                      </a>
-                    )}
                   </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
+
+        {show.kontakte && (
+          <Card>
+            <CardHeader
+              title="Favoriten"
+              icon={<Star className="size-4 text-accent" />}
+              action={
+                <Link href="/kontakte" className="text-sm text-accent hover:underline">
+                  Kontakte
+                </Link>
+              }
+            />
+            {favorites.length === 0 ? (
+              <EmptyState title="Keine Favoriten" text="Markiere Kontakte als Favorit, um sie hier zu sehen." />
+            ) : (
+              <ul className="divide-y divide-border">
+                {favorites.map((c) => {
+                  const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
+                  const tel = c.mobile ?? c.phone;
+                  return (
+                    <li key={c.id} className="flex items-center gap-3 px-4 py-2.5">
+                      <Avatar name={name} />
+                      <Link
+                        href={`/kontakte/${c.id}`}
+                        className="min-w-0 flex-1 truncate text-sm font-medium hover:text-accent"
+                      >
+                        {name}
+                      </Link>
+                      {tel && (
+                        <a href={`tel:${tel}`} className={buttonClass("ghost", "sm")} aria-label={`${name} anrufen`}>
+                          <Phone className="size-4" />
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        )}
       </div>
     </>
   );
 }
 
-/** Übersicht für Gäste: nur die kommenden öffentlichen Termine. */
-async function GuestDashboard({ user, now }: { user: { id: string; name: string; role?: string | null }; now: Date }) {
+/** Schlanke Übersicht (z. B. für Gäste: nur die kommenden öffentlichen Termine. */
+async function SimpleDashboard({ user, now }: { user: Actor; now: Date }) {
+  const own = can(user, "kalender.sehen");
   const events = await db.event.findMany({
     where: { AND: [canSeeEvent(user), { end: { gte: now } }] },
     orderBy: { start: "asc" },
@@ -237,16 +349,22 @@ async function GuestDashboard({ user, now }: { user: { id: string; name: string;
         <h1 className="text-2xl font-semibold tracking-tight">
           {greeting(now)}, {user.name.split(" ")[0]}
         </h1>
-        <p className="mt-1 text-sm text-muted">Du bist als Gast angemeldet und siehst die öffentlichen Termine.</p>
+        <p className="mt-1 text-sm text-muted">
+          {own ? "Hier siehst du deine nächsten Termine." : "Du siehst die öffentlichen Termine."}
+        </p>
       </div>
       <Card className="max-w-2xl">
         <CardHeader
-          title="Kommende öffentliche Termine"
+          title={own ? "Kommende Termine" : "Kommende öffentliche Termine"}
           icon={<CalendarDays className="size-4 text-accent" />}
-          action={<Link href="/kalender" className="text-sm text-accent hover:underline">Kalender</Link>}
+          action={
+            <Link href="/kalender" className="text-sm text-accent hover:underline">
+              Kalender
+            </Link>
+          }
         />
         {events.length === 0 ? (
-          <EmptyState title="Keine öffentlichen Termine geplant" />
+          <EmptyState title="Keine Termine geplant" />
         ) : (
           <ul className="divide-y divide-border">
             {events.map((e) => (

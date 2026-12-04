@@ -3,30 +3,52 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { effectivePermissions, type Perm } from "@/lib/permissions";
 
 export const getSession = cache(async () => {
   return auth.api.getSession({ headers: await headers() });
 });
 
+export type Actor = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  perms: Set<Perm>;
+};
+
+/** Angemeldeter Nutzer mit seinen aktuellen Rechten (frisch aus der Datenbank) oder null. */
+export const getActor = cache(async (): Promise<Actor | null> => {
+  const session = await getSession();
+  if (!session) return null;
+  const u = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, name: true, email: true, role: true, permissions: true, customPermissions: true },
+  });
+  if (!u) return null;
+  return { id: u.id, name: u.name, email: u.email, role: u.role, perms: effectivePermissions(u) };
+});
+
 /** Liefert den angemeldeten Nutzer oder leitet zur Anmeldung um. */
 export async function requireUser() {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  return session.user;
+  const actor = await getActor();
+  if (!actor) redirect("/login");
+  return actor;
 }
 
-export const isGuest = (user: { role?: string | null }) => user.role === "guest";
+export const can = (actor: Pick<Actor, "perms">, perm: Perm) => actor.perms.has(perm);
 
-/** Wie requireUser, aber keine Gäste. Gäste landen im Kalender. */
-export async function requireMember() {
-  const user = await requireUser();
-  if (isGuest(user)) redirect("/kalender");
-  return user;
+/** Wie requireUser, verlangt aber ein Einzelrecht. Ohne Recht geht es zur Übersicht. */
+export async function requirePermission(perm: Perm) {
+  const actor = await requireUser();
+  if (!can(actor, perm)) redirect("/");
+  return actor;
 }
 
 /** Wie requireUser, verlangt aber die Rolle Admin. */
 export async function requireAdmin() {
-  const user = await requireUser();
-  if (user.role !== "admin") redirect("/");
-  return user;
+  const actor = await requireUser();
+  if (actor.role !== "admin") redirect("/");
+  return actor;
 }

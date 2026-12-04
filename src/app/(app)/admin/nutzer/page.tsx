@@ -1,8 +1,9 @@
-import { Ban, Trash2, UserCheck } from "lucide-react";
+import Link from "next/link";
+import { Ban, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
-import { Badge, Button, Card, PageHeader } from "@/components/ui";
+import { Badge, Button, buttonClass, Card, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { fmt } from "@/lib/format";
 import { removeUser, toggleBan } from "./actions";
@@ -18,7 +19,7 @@ export default async function UsersPage() {
     <>
       <PageHeader
         title="Nutzerverwaltung"
-        description="Konten anlegen, Rollen vergeben und Zugänge sperren. Nur für Administratoren."
+        description="Konten anlegen, Rollen und Rechte vergeben, Zugänge sperren. Nur für Administratoren."
       />
       <div className="mb-5">
         <CreateUserForm />
@@ -41,6 +42,7 @@ export default async function UsersPage() {
                     ) : (
                       <Badge>Nutzer</Badge>
                     )}
+                    {u.customPermissions && u.role !== "admin" && <Badge>Eigene Rechte</Badge>}
                     {u.banned && <Badge tone="danger">Gesperrt</Badge>}
                     {self && <Badge tone="success">Du</Badge>}
                   </p>
@@ -52,6 +54,9 @@ export default async function UsersPage() {
                   <div className="flex flex-wrap items-center gap-1">
                     <ResetPasswordForm userId={u.id} />
                     <RoleSelect userId={u.id} role={u.role} />
+                    <Link href={`/admin/nutzer/${u.id}`} className={buttonClass("ghost", "sm")} title="Rechte">
+                      <SlidersHorizontal className="size-4" />
+                    </Link>
                     <form action={toggleBan.bind(null, u.id, u.banned)}>
                       <Button variant="ghost" size="sm" title={u.banned ? "Entsperren" : "Sperren"}>
                         {u.banned ? <UserCheck className="size-4" /> : <Ban className="size-4" />}
@@ -70,8 +75,10 @@ export default async function UsersPage() {
         </ul>
       </Card>
       <p className="mt-4 text-xs text-muted">
-        Rechte: Administratoren verwalten Konten. Gäste sehen nur öffentliche Termine und können nichts ändern. Termine, Kontakte, Aufgabenlisten und Dokumente sind privat und
-        werden vom jeweiligen Eigentümer gezielt zum Lesen oder Bearbeiten freigegeben.
+        Rechte: Administratoren dürfen alles. Nutzer dürfen alles außer Konten und Rechte verwalten und Einträge anderer
+        löschen. Gäste dürfen zunächst nichts außer öffentliche Termine sehen. Über das Regler-Symbol lassen sich die
+        Einzelrechte jedes Nutzers an- und ausschalten. Einträge sind privat und werden vom Eigentümer gezielt zum Lesen
+        oder Bearbeiten freigegeben.
       </p>
     </>
   );

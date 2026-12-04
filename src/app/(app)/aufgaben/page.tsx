@@ -3,8 +3,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { isBefore, startOfToday } from "date-fns";
 import { CheckSquare, Plus, Trash2, Users } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireMember } from "@/lib/session";
-import { canSee, permissionOf } from "@/server/access";
+import { can, requirePermission } from "@/lib/session";
+import { canSee, canShare, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, cn } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
@@ -18,11 +18,11 @@ export const metadata = { title: "Aufgaben" };
 const priorityOrder = { HOCH: 0, MITTEL: 1, NIEDRIG: 2 } as const;
 
 export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">) {
-  const user = await requireMember();
+  const user = await requirePermission("aufgaben.sehen");
   const { liste } = await searchParams;
 
   let lists = await db.todoList.findMany({
-    where: canSee(user.id),
+    where: canSee(user, "aufgaben"),
     include: {
       shares: true,
       owner: { select: { name: true } },
@@ -32,10 +32,11 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
   });
 
   // Beim ersten Besuch eine eigene Standardliste anlegen
-  if (!lists.some((l) => l.ownerId === user.id)) {
+  const canCreate = can(user, "aufgaben.anlegen");
+  if (canCreate && !lists.some((l) => l.ownerId === user.id)) {
     await db.todoList.create({ data: { name: "Meine Aufgaben", ownerId: user.id } });
     lists = await db.todoList.findMany({
-      where: canSee(user.id),
+      where: canSee(user, "aufgaben"),
       include: {
         shares: true,
         owner: { select: { name: true } },
@@ -48,7 +49,16 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
   // Eigene Listen zuerst, geteilte danach
   lists.sort((a, b) => Number(a.ownerId !== user.id) - Number(b.ownerId !== user.id));
   const current = lists.find((l) => l.id === liste) ?? lists[0];
-  const permission = permissionOf(current, user.id)!;
+  if (!current) {
+    return (
+      <>
+        <PageHeader title="Aufgaben" />
+        <EmptyState title="Keine Listen" text="Es wurden noch keine Aufgabenlisten für dich freigegeben." />
+      </>
+    );
+  }
+  const permission = permissionOf(current, user, "aufgaben");
+  const share = canShare(current, user, "aufgaben");
   const readOnly = permission === "read";
 
   const todos = await db.todo.findMany({
@@ -69,7 +79,7 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
     assigneeName: t.assignee?.name ?? null,
   }));
 
-  const otherUsers = permission === "owner" ? await listOtherUsers(user.id) : [];
+  const otherUsers = share ? await listOtherUsers(current.ownerId) : [];
 
   return (
     <>
@@ -97,12 +107,14 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
               </Link>
             ))}
           </nav>
-          <form action={createList} className="flex gap-2">
-            <Input name="name" placeholder="Neue Liste" required maxLength={80} />
-            <Button variant="secondary" aria-label="Liste anlegen" className="px-3">
-              <Plus className="size-4" />
-            </Button>
-          </form>
+          {canCreate && (
+            <form action={createList} className="flex gap-2">
+              <Input name="name" placeholder="Neue Liste" required maxLength={80} />
+              <Button variant="secondary" aria-label="Liste anlegen" className="px-3">
+                <Plus className="size-4" />
+              </Button>
+            </form>
+          )}
         </div>
 
         {/* Aufgaben der Liste */}
@@ -110,16 +122,16 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-semibold">{current.name}</h2>
-              {permission !== "owner" && (
+              {current.ownerId !== user.id && (
                 <Badge>
-                  von {current.owner.name} · {permission === "edit" ? "kann bearbeiten" : "nur lesen"}
+                  von {current.owner.name} · {permission === "read" ? "nur lesen" : "kann bearbeiten"}
                 </Badge>
               )}
             </div>
-            {permission === "owner" && (
+            {(share || permission === "owner") && (
               <div className="flex gap-2">
-                <ShareDialog type="todoList" id={current.id} path="/aufgaben" users={otherUsers} shares={current.shares} />
-                {lists.filter((l) => l.ownerId === user.id).length > 1 && (
+                {share && <ShareDialog type="todoList" id={current.id} path="/aufgaben" users={otherUsers} shares={current.shares} />}
+                {permission === "owner" && (current.ownerId !== user.id || lists.filter((l) => l.ownerId === user.id).length > 1) && (
                   <form action={deleteList.bind(null, current.id)}>
                     <ConfirmButton confirm="Diese Liste mit allen Aufgaben löschen?" variant="danger" size="sm" aria-label="Liste löschen">
                       <Trash2 className="size-4" />

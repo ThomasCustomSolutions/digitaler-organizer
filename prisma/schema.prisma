@@ -21,6 +21,10 @@ model User {
   banned        Boolean   @default(false)
   banReason     String?
   banExpires    DateTime?
+  /// Einzelrechte (siehe src/lib/permissions.ts). Gilt nur, wenn customPermissions = true,
+  /// sonst die Standardrechte der Rolle.
+  permissions       String[] @default([])
+  customPermissions Boolean  @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

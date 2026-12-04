@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus, Search, Star, Users } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireMember } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
 import { canSee } from "@/server/access";
 import { Badge, buttonClass, Card, EmptyState, Input, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
@@ -9,7 +9,7 @@ import { Avatar } from "@/components/user-menu";
 export const metadata = { title: "Kontakte" };
 
 export default async function ContactsPage({ searchParams }: PageProps<"/kontakte">) {
-  const user = await requireMember();
+  const user = await requirePermission("kontakte.sehen");
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim() : "";
 
@@ -19,7 +19,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
   const contacts = await db.contact.findMany({
     where: {
       AND: [
-        canSee(user.id),
+        canSee(user, "kontakte"),
         ...terms.map((t) => ({
           OR: fields.map((f) => ({ [f]: { contains: t, mode: "insensitive" as const } })),
         })),
@@ -35,9 +35,11 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
         title="Kontakte"
         description={`${contacts.length} ${contacts.length === 1 ? "Kontakt" : "Kontakte"}${query ? ` für „${query}“` : ""}`}
         action={
-          <Link href="/kontakte/neu" className={buttonClass()}>
-            <Plus className="size-4" /> Neuer Kontakt
-          </Link>
+          can(user, "kontakte.anlegen") && (
+            <Link href="/kontakte/neu" className={buttonClass()}>
+              <Plus className="size-4" /> Neuer Kontakt
+            </Link>
+          )
         }
       />
 

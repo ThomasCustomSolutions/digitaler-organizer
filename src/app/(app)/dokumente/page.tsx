@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Folder, FolderOpen, Search, Tag, Users, FileText } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireMember } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
 import { canSee } from "@/server/access";
 import { Badge, Card, EmptyState, Input, PageHeader, cn } from "@/components/ui";
 import { FileIcon } from "@/components/file-icon";
@@ -11,7 +11,7 @@ import { UploadForm } from "./upload-form";
 export const metadata = { title: "Dokumente" };
 
 export default async function DocumentsPage({ searchParams }: PageProps<"/dokumente">) {
-  const user = await requireMember();
+  const user = await requirePermission("dokumente.sehen");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const folder = typeof sp.ordner === "string" ? sp.ordner : null;
@@ -19,7 +19,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
 
   // Alle sichtbaren Dokumente (nur Metadaten) für Ordner- und Schlagwortliste
   const all = await db.document.findMany({
-    where: canSee(user.id),
+    where: canSee(user, "dokumente"),
     select: { folder: true, tags: true },
   });
   const folders = [...new Set(all.map((d) => d.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
@@ -29,7 +29,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
   const docs = await db.document.findMany({
     where: {
       AND: [
-        canSee(user.id),
+        canSee(user, "dokumente"),
         // Ordnerfilter schließt Unterordner ein
         folder !== null ? { OR: [{ folder }, { folder: { startsWith: `${folder}/` } }] } : {},
         tag ? { tags: { has: tag } } : {},
@@ -63,7 +63,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
       <PageHeader title="Dokumente" description="Dateien ablegen, ordnen und wiederfinden." />
 
       <div className="mb-5 flex flex-col gap-3">
-        <UploadForm folders={folders} currentFolder={folder ?? ""} />
+        {can(user, "dokumente.anlegen") && <UploadForm folders={folders} currentFolder={folder ?? ""} />}
         <form className="relative" role="search">
           {folder !== null && <input type="hidden" name="ordner" value={folder} />}
           {tag && <input type="hidden" name="tag" value={tag} />}

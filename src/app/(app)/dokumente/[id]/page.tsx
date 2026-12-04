@@ -3,8 +3,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, ExternalLink, Folder, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireMember } from "@/lib/session";
-import { canSee, permissionOf } from "@/server/access";
+import { requirePermission } from "@/lib/session";
+import { canSee, canShare, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
@@ -16,19 +16,20 @@ import { DocumentForm } from "./document-form";
 export const metadata = { title: "Dokument" };
 
 export default async function DocumentPage({ params }: PageProps<"/dokumente/[id]">) {
-  const user = await requireMember();
+  const user = await requirePermission("dokumente.sehen");
   const { id } = await params;
   const d = await db.document.findFirst({
-    where: { id, ...canSee(user.id) },
+    where: { id, ...canSee(user, "dokumente") },
     include: { shares: true, owner: { select: { name: true } } },
   });
   if (!d) notFound();
 
-  const permission = permissionOf(d, user.id)!;
-  const otherUsers = permission === "owner" ? await listOtherUsers(user.id) : [];
+  const permission = permissionOf(d, user, "dokumente");
+  const share = canShare(d, user, "dokumente");
+  const otherUsers = share ? await listOtherUsers(d.ownerId) : [];
   const folders = [
     ...new Set(
-      (await db.document.findMany({ where: canSee(user.id), select: { folder: true }, distinct: ["folder"] }))
+      (await db.document.findMany({ where: canSee(user, "dokumente"), select: { folder: true }, distinct: ["folder"] }))
         .map((x) => x.folder)
         .filter(Boolean),
     ),
@@ -44,7 +45,7 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
       </Link>
       <PageHeader
         title={d.name}
-        description={`${formatBytes(d.size)} · hochgeladen am ${fmt(d.createdAt, "d. MMMM yyyy")}${permission !== "owner" ? ` von ${d.owner.name}` : ""}`}
+        description={`${formatBytes(d.size)} · hochgeladen am ${fmt(d.createdAt, "d. MMMM yyyy")}${d.ownerId !== user.id ? ` von ${d.owner.name}` : ""}`}
         action={
           <div className="flex flex-wrap gap-2">
             {(isImage || isPdf) && (
@@ -55,9 +56,9 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
             <a href={`${fileUrl}?download`} className={buttonClass("secondary", "sm")}>
               <Download className="size-4" /> Herunterladen
             </a>
+            {share && <ShareDialog type="document" id={d.id} path={`/dokumente/${d.id}`} users={otherUsers} shares={d.shares} />}
             {permission === "owner" && (
               <>
-                <ShareDialog type="document" id={d.id} path={`/dokumente/${d.id}`} users={otherUsers} shares={d.shares} />
                 <form action={deleteDocument.bind(null, d.id)}>
                   <ConfirmButton confirm="Dieses Dokument endgültig löschen?" variant="danger" size="sm" aria-label="Dokument löschen">
                     <Trash2 className="size-4" />

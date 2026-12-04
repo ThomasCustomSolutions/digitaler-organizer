@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireMember } from "@/lib/session";
-import { canEdit } from "@/server/access";
+import { requirePermission } from "@/lib/session";
+import { canDelete, canEdit } from "@/server/access";
 import { computeReminderAt } from "@/lib/reminders";
 import { fmt } from "@/lib/format";
 import type { FormState } from "@/app/(auth)/actions";
@@ -47,7 +47,7 @@ const eventSchema = z
   .refine((d) => d.end >= d.start, "Das Ende darf nicht vor dem Beginn liegen.");
 
 export async function createEvent(_: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireMember();
+  const user = await requirePermission("kalender.anlegen");
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   await db.event.create({ data: { ...parsed.data, ownerId: user.id } });
@@ -56,11 +56,11 @@ export async function createEvent(_: FormState, formData: FormData): Promise<For
 }
 
 export async function updateEvent(id: string, _: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireMember();
+  const user = await requirePermission("kalender.anlegen");
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const existing = await db.event.findFirst({ where: { id, ...canEdit(user.id) } });
+  const existing = await db.event.findFirst({ where: { id, ...canEdit(user, "kalender") } });
   if (!existing) return { error: "Keine Berechtigung." };
 
   // Erinnerung erneut auslösen, wenn sich der Zeitpunkt geändert hat
@@ -74,8 +74,8 @@ export async function updateEvent(id: string, _: FormState, formData: FormData):
 }
 
 export async function deleteEvent(id: string) {
-  const user = await requireMember();
-  await db.event.deleteMany({ where: { id, ownerId: user.id } });
+  const user = await requirePermission("kalender.anlegen");
+  await db.event.deleteMany({ where: { id, ...canDelete(user, "kalender") } });
   revalidatePath("/kalender");
   redirect("/kalender");
 }

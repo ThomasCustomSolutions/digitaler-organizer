@@ -2,9 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { normalize } from "@/lib/permissions";
 import { requireAdmin } from "@/lib/session";
 import type { FormState } from "@/app/(auth)/actions";
 
@@ -51,6 +54,24 @@ export async function setRole(userId: string, formData: FormData) {
   await guardSelf(userId);
   const role = z.enum(["user", "admin", "guest"]).parse(formData.get("role"));
   await auth.api.setRole({ body: { userId, role }, headers: await headers() });
+  // Neue Rolle = deren Standardrechte
+  await db.user.update({ where: { id: userId }, data: { customPermissions: false, permissions: [] } });
+  revalidatePath("/admin/nutzer");
+}
+
+/** Speichert die Einzelrechte eines Nutzers (überschreibt die Standardrechte der Rolle). */
+export async function setPermissions(userId: string, _: FormState, formData: FormData): Promise<FormState> {
+  await guardSelf(userId);
+  const perms = [...normalize(formData.getAll("perm").map(String))];
+  await db.user.update({ where: { id: userId }, data: { customPermissions: true, permissions: perms } });
+  revalidatePath("/admin/nutzer");
+  redirect(`/admin/nutzer/${userId}?gespeichert`);
+}
+
+/** Setzt die Rechte zurück auf die Standardrechte der Rolle. */
+export async function resetPermissions(userId: string) {
+  await guardSelf(userId);
+  await db.user.update({ where: { id: userId }, data: { customPermissions: false, permissions: [] } });
   revalidatePath("/admin/nutzer");
 }
 

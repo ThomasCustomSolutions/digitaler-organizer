@@ -13,6 +13,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!login|setup|passwort-vergessen|passwort-neu|api/auth|api/cron|icon.png|_next|manifest.webmanifest|sw.js|icons|offline.html|favicon.ico|robots.txt).*)",
+    "/((?!login|oeffentlich|setup|passwort-vergessen|passwort-neu|api/auth|api/cron|icon.png|_next|manifest.webmanifest|sw.js|icons|offline.html|favicon.ico|robots.txt).*)",
   ],
 };

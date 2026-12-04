@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireMember } from "@/lib/session";
-import { canEdit } from "@/server/access";
+import { requirePermission } from "@/lib/session";
+import { canDelete, canEdit } from "@/server/access";
 import type { FormState } from "@/app/(auth)/actions";
 
 const opt = (max: number) =>
@@ -42,7 +42,7 @@ const contactSchema = z.object({
 });
 
 export async function createContact(_: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireMember();
+  const user = await requirePermission("kontakte.anlegen");
   const parsed = contactSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const contact = await db.contact.create({ data: { ...parsed.data, ownerId: user.id } });
@@ -51,18 +51,18 @@ export async function createContact(_: FormState, formData: FormData): Promise<F
 }
 
 export async function updateContact(id: string, _: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireMember();
+  const user = await requirePermission("kontakte.anlegen");
   const parsed = contactSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const res = await db.contact.updateMany({ where: { id, ...canEdit(user.id) }, data: parsed.data });
+  const res = await db.contact.updateMany({ where: { id, ...canEdit(user, "kontakte") }, data: parsed.data });
   if (res.count === 0) return { error: "Keine Berechtigung." };
   revalidatePath("/kontakte");
   redirect(`/kontakte/${id}`);
 }
 
 export async function deleteContact(id: string) {
-  const user = await requireMember();
-  await db.contact.deleteMany({ where: { id, ownerId: user.id } });
+  const user = await requirePermission("kontakte.anlegen");
+  await db.contact.deleteMany({ where: { id, ...canDelete(user, "kontakte") } });
   revalidatePath("/kontakte");
   redirect("/kontakte");
 }
