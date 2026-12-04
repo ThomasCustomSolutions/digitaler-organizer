@@ -1,0 +1,278 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { addDays, nextMonday, setHours, setMinutes, startOfDay } from "date-fns";
+import { db } from "@/lib/db";
+import { computeReminderAt } from "@/lib/reminders";
+import { storage } from "@/server/storage";
+
+/**
+ * Füllt die App für die Vorstellung mit Beispielen: Termine, Aufgaben,
+ * Kontakte und Dokumente für das angegebene Konto. Andere aktive Nutzer
+ * werden bei einigen Einträgen beteiligt (Freigaben, Zuständigkeiten).
+ */
+export const DEMO_MARKER = "Jour fixe";
+
+const day = (offset: number, h = 0, m = 0) => setMinutes(setHours(addDays(startOfDay(new Date()), offset), h), m);
+
+/** Reines Datum (Spalte @db.Date) wie aus einem Datumsfeld: Mitternacht UTC. */
+const dateOnly = (offset: number) => {
+  const d = addDays(new Date(), offset);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+};
+
+/** Minimales, gültiges PDF mit einigen Textzeilen. */
+function makePdf(title: string, lines: string[]) {
+  const esc = (s: string) => s.replace(/[\\()]/g, (c) => `\\${c}`);
+  const text = [
+    "BT /F1 20 Tf 60 780 Td",
+    `(${esc(title)}) Tj`,
+    "/F1 11 Tf 0 -36 Td",
+    ...lines.map((l) => `(${esc(l)}) Tj 0 -18 Td`),
+    "ET",
+  ].join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${Buffer.byteLength(text, "latin1")} >>\nstream\n${text}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((o, i) => {
+    offsets.push(Buffer.byteLength(out, "latin1"));
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(out, "latin1");
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  out += offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("");
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+export async function fillDemoData(ownerId: string): Promise<{ created: boolean }> {
+  if (await db.event.findFirst({ where: { ownerId, title: { startsWith: DEMO_MARKER } } })) return { created: false };
+
+  const others = await db.user.findMany({
+    where: { id: { not: ownerId }, banned: false },
+    select: { id: true },
+    orderBy: { createdAt: "asc" },
+    take: 4,
+  });
+  const otherIds = others.map((o) => o.id);
+  const shareAll = (canEdit: boolean) => otherIds.map((userId) => ({ userId, canEdit }));
+
+  // ---------------- Termine ----------------
+  const monday = nextMonday(startOfDay(new Date()));
+  type E = {
+    title: string;
+    start: Date;
+    end: Date;
+    location?: string;
+    description?: string;
+    allDay?: boolean;
+    isPublic?: boolean;
+    reminderMinutes?: number | null;
+    share?: boolean;
+  };
+  const events: E[] = [
+    ...[-7, 0, 7, 14, 21].map((w) => ({
+      title: `${DEMO_MARKER} Team`,
+      start: setHours(addDays(monday, w), 9),
+      end: setMinutes(setHours(addDays(monday, w), 9), 45),
+      location: "Besprechungsraum 1",
+      description: "Wöchentlicher Abgleich: Stand der Projekte, Termine, Urlaube.",
+      reminderMinutes: 15,
+      share: true,
+    })),
+    { title: "Kundentermin Stadtwerke", start: day(1, 14), end: day(1, 15, 30), location: "Stadtwerke, Haus B", description: "Vorstellung des Organizers, Fragen zur Rechteverwaltung klären.", reminderMinutes: 60, share: true },
+    { title: "Zahnarzt", start: day(2, 8, 30), end: day(2, 9, 15), location: "Praxis Dr. Weiß", reminderMinutes: 1440 },
+    { title: "Workshop: Prozesse digitalisieren", start: day(3, 13), end: day(3, 17), location: "Schulungsraum", description: "Mit allen Abteilungen. Laptop mitbringen.", reminderMinutes: 1440, share: true },
+    { title: "Betriebsversammlung", start: day(5, 10), end: day(5, 12), location: "Kantine", description: "Offen für alle Mitarbeitenden und Gäste.", isPublic: true, reminderMinutes: 1440 },
+    { title: "Projektabgabe Organizer", start: day(6), end: day(6, 23, 59), allDay: true, reminderMinutes: 2880, share: true },
+    { title: "Tag der offenen Tür", start: day(9, 10), end: day(9, 16), location: "Hauptgebäude", description: "Führungen jede volle Stunde.", isPublic: true, reminderMinutes: 1440 },
+    { title: "Weihnachtsfeier", start: day(14, 18), end: day(14, 23), location: "Restaurant Seeblick", description: "Anmeldung bis Monatsmitte.", isPublic: true, reminderMinutes: 2880 },
+    { title: "Urlaub", start: day(18), end: day(24, 23, 59), allDay: true, reminderMinutes: null },
+    { title: "Messe Digital Days", start: day(30, 9), end: day(31, 17), location: "Messehalle 3, Hamburg", reminderMinutes: 2880, share: true },
+  ];
+  for (const e of events) {
+    const allDay = e.allDay ?? false;
+    const reminderMinutes = e.reminderMinutes ?? null;
+    await db.event.create({
+      data: {
+        title: e.title,
+        start: e.start,
+        end: e.end,
+        allDay,
+        location: e.location ?? null,
+        description: e.description ?? null,
+        isPublic: e.isPublic ?? false,
+        reminderMinutes,
+        reminderAt: computeReminderAt(e.start, allDay, reminderMinutes),
+        // Vergangene Erinnerungen nicht nachträglich verschicken
+        reminderSentAt: e.start < new Date() ? new Date() : null,
+        ownerId,
+        shares: e.share ? { create: shareAll(true) } : undefined,
+      },
+    });
+  }
+
+  // ---------------- Aufgaben ----------------
+  const [first, second] = otherIds;
+  const lists = [
+    {
+      name: "Projekt Organizer",
+      color: "blue",
+      share: true,
+      todos: [
+        { title: "Präsentation für die Vorstellung vorbereiten", priority: "HOCH", status: "IN_ARBEIT", due: 4 },
+        { title: "Beschreibung (2 Seiten) schreiben", priority: "HOCH", due: 5 },
+        { title: "Demodaten prüfen", priority: "MITTEL", status: "ERLEDIGT" },
+        { title: "Push-Erinnerung am Handy testen", priority: "MITTEL", due: 1, assignee: first },
+        { title: "Rechte für Gäste durchspielen", priority: "NIEDRIG", due: 3, assignee: second },
+        { title: "Feedback vom Kundentermin einarbeiten", priority: "MITTEL", due: 8 },
+      ],
+    },
+    {
+      name: "Büro",
+      color: "green",
+      share: true,
+      todos: [
+        { title: "Druckerpapier bestellen", priority: "NIEDRIG", due: -2 },
+        { title: "Raum für Workshop buchen", priority: "MITTEL", status: "ERLEDIGT" },
+        { title: "Getränke für die Betriebsversammlung", priority: "MITTEL", due: 4, assignee: first },
+        { title: "Urlaubsplan fürs neue Jahr abstimmen", priority: "NIEDRIG", due: 12 },
+      ],
+    },
+    {
+      name: "Persönlich",
+      color: "orange",
+      share: false,
+      todos: [
+        { title: "Steuererklärung abgeben", priority: "HOCH", due: -1 },
+        { title: "Geschenke besorgen", priority: "MITTEL", status: "IN_ARBEIT", due: 10 },
+        { title: "Auto zum TÜV", priority: "MITTEL", due: 7 },
+        { title: "Fitnessstudio kündigen", priority: "NIEDRIG", status: "ERLEDIGT" },
+      ],
+    },
+  ] as const;
+  for (const l of lists) {
+    const list = await db.todoList.create({
+      data: { name: l.name, color: l.color, ownerId, shares: l.share ? { create: shareAll(true) } : undefined },
+    });
+    for (const t of l.todos) {
+      const status = "status" in t ? t.status : "OFFEN";
+      await db.todo.create({
+        data: {
+          title: t.title,
+          priority: t.priority,
+          status,
+          dueDate: "due" in t ? dateOnly(t.due) : null,
+          completedAt: status === "ERLEDIGT" ? new Date() : null,
+          assigneeId: ("assignee" in t && l.share && t.assignee) || null,
+          listId: list.id,
+          createdById: ownerId,
+        },
+      });
+    }
+  }
+
+  // ---------------- Kontakte ----------------
+  await db.contact.createMany({
+    data: [
+      { firstName: "Max", lastName: "Mustermann", company: "Musterfirma GmbH", email: "max@example.com", mobile: "+49 170 1234567", city: "Kiel", favorite: true, notes: "Ansprechpartner für das Pilotprojekt.", ownerId },
+      { firstName: "Erika", lastName: "Gabler", company: "Stadtwerke", email: "erika.gabler@example.com", phone: "0431 987654", street: "Holstenstraße 1", postalCode: "24103", city: "Kiel", birthday: new Date("1985-03-12T00:00:00Z"), ownerId },
+      { firstName: "Jonas", lastName: "Petersen", company: "IT-Service Nord", email: "support@example.net", phone: "040 555 0101", city: "Hamburg", notes: "Hotline Mo bis Fr 8 bis 18 Uhr.", ownerId },
+      { firstName: "Praxis", lastName: "Dr. Weiß", company: "Zahnarztpraxis", phone: "0431 555123", city: "Kiel", favorite: true, ownerId },
+      { firstName: "Lena", lastName: "Hoffmann", company: "Druckerei Hoffmann", email: "lena@example.org", mobile: "+49 151 2223344", city: "Rendsburg", ownerId },
+      { firstName: "Hausverwaltung", lastName: "Nord", email: "info@example.org", phone: "040 1234567", city: "Hamburg", ownerId },
+      { firstName: "Sophie", lastName: "Krüger", company: "Restaurant Seeblick", phone: "0431 777888", city: "Kiel", notes: "Weihnachtsfeier: Tisch für 25 Personen reserviert.", ownerId },
+      { firstName: "Oma", lastName: "Hilde", mobile: "+49 160 9876543", birthday: new Date("1948-12-20T00:00:00Z"), favorite: true, ownerId },
+    ],
+  });
+
+  // ---------------- Dokumente ----------------
+  const docs: { name: string; folder: string; tags: string[]; mimeType: string; data: Buffer; description?: string; share?: boolean }[] = [
+    {
+      name: "Projektplan Organizer.pdf",
+      folder: "Projekte/Organizer",
+      tags: ["projekt", "plan"],
+      mimeType: "application/pdf",
+      description: "Meilensteine bis zur Abgabe",
+      share: true,
+      data: makePdf("Projektplan Organizer", [
+        "1. Anforderungen aufnehmen  - erledigt",
+        "2. Technik festlegen (Next.js, PostgreSQL)  - erledigt",
+        "3. Pflichtfunktionen umsetzen  - erledigt",
+        "4. Eigene Ideen umsetzen  - laeuft",
+        "5. Beschreibung und Praesentation  - offen",
+      ]),
+    },
+    {
+      name: "Protokoll Jour fixe.md",
+      folder: "Protokolle",
+      tags: ["protokoll", "team"],
+      mimeType: "text/markdown",
+      share: true,
+      data: Buffer.from(
+        "# Protokoll Jour fixe\n\n- Stand Organizer: Pflichtfunktionen fertig, Rechteverwaltung live\n- Kundentermin Stadtwerke vorbereiten\n- Weihnachtsfeier: Anmeldung bis Monatsmitte\n\nNächster Termin: Montag, 9 Uhr\n",
+      ),
+    },
+    {
+      name: "Rechnung 2026-117.pdf",
+      folder: "Finanzen/2026",
+      tags: ["rechnung"],
+      mimeType: "application/pdf",
+      data: makePdf("Rechnung 2026-117", ["IT-Service Nord", "Wartung Netzwerk, November", "Betrag: 240,00 EUR", "Zahlbar bis 15.12."]),
+    },
+    {
+      name: "Reisekosten November.csv",
+      folder: "Finanzen/2026",
+      tags: ["reisekosten", "tabelle"],
+      mimeType: "text/csv",
+      data: Buffer.from("Datum;Ziel;Km;Betrag\n03.11.;Hamburg;96;28,80\n12.11.;Rendsburg;38;11,40\n21.11.;Lübeck;82;24,60\n"),
+    },
+    {
+      name: "Mietvertrag Büro.pdf",
+      folder: "Verträge",
+      tags: ["vertrag", "büro"],
+      mimeType: "application/pdf",
+      description: "Kündigungsfrist 6 Monate zum Quartalsende",
+      data: makePdf("Mietvertrag Buero", ["Mieter: Musterfirma GmbH", "Flaeche: 180 qm", "Kuendigungsfrist: 6 Monate zum Quartalsende"]),
+    },
+    {
+      name: "Vorlage Besprechung.txt",
+      folder: "Vorlagen",
+      tags: ["vorlage"],
+      mimeType: "text/plain",
+      share: true,
+      data: Buffer.from("Besprechung am:\nTeilnehmende:\n\n1. Stand\n2. Offene Punkte\n3. Nächste Schritte\n"),
+    },
+    {
+      name: "Packliste Messe.txt",
+      folder: "Projekte/Messe",
+      tags: ["messe", "liste"],
+      mimeType: "text/plain",
+      data: Buffer.from("Roll-up, Flyer (200 Stück), Laptop, Ladekabel, Visitenkarten, Namensschilder\n"),
+    },
+  ];
+  for (const d of docs) {
+    const storageKey = `${ownerId}/${randomUUID()}`;
+    const doc = await db.document.create({
+      data: {
+        name: d.name,
+        description: d.description ?? null,
+        folder: d.folder,
+        tags: d.tags,
+        mimeType: d.mimeType,
+        size: d.data.byteLength,
+        storageKey,
+        ownerId,
+        shares: d.share ? { create: shareAll(false) } : undefined,
+      },
+    });
+    await storage.put(storageKey, doc.id, d.data, d.mimeType);
+  }
+
+  return { created: true };
+}

@@ -9,6 +9,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalize } from "@/lib/permissions";
 import { placeholderEmail, USERNAME_RE } from "@/lib/login-name";
+import { fillDemoData } from "@/server/demo-data";
 import { requireAdmin } from "@/lib/session";
 import type { FormState } from "@/app/(auth)/actions";
 
@@ -117,4 +118,12 @@ export async function removeUser(userId: string) {
   await guardSelf(userId);
   await auth.api.removeUser({ body: { userId }, headers: await headers() });
   revalidatePath("/admin/nutzer");
+}
+
+/** Füllt das eigene Konto mit Beispielen (Termine, Aufgaben, Kontakte, Dokumente). */
+export async function loadDemoData() {
+  const admin = await requireAdmin();
+  const { created } = await fillDemoData(admin.id);
+  revalidatePath("/", "layout");
+  redirect(`/admin/nutzer?demo=${created ? "ok" : "vorhanden"}`);
 }

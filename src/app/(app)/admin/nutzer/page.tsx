@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Ban, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
+import { Ban, Sparkles, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -7,13 +7,14 @@ import { Badge, Button, buttonClass, Card, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { fmt } from "@/lib/format";
 import { hasRealEmail } from "@/lib/login-name";
-import { removeUser, toggleBan } from "./actions";
+import { loadDemoData, removeUser, toggleBan } from "./actions";
 import { CreateUserForm, ResetPasswordForm, RoleSelect } from "./forms";
 
 export const metadata = { title: "Nutzerverwaltung" };
 
-export default async function UsersPage() {
+export default async function UsersPage({ searchParams }: PageProps<"/admin/nutzer">) {
   const me = await requireAdmin();
+  const { demo } = await searchParams;
   const users = await db.user.findMany({ orderBy: { createdAt: "asc" } });
 
   return (
@@ -75,6 +76,22 @@ export default async function UsersPage() {
             );
           })}
         </ul>
+      </Card>
+      <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <p className="font-medium">Demodaten</p>
+          <p className="text-sm text-muted">
+            Füllt dein Konto mit Beispielterminen, Aufgabenlisten, Kontakten und Dokumenten. Andere Nutzer werden bei
+            einigen Einträgen beteiligt.
+          </p>
+          {demo === "ok" && <p className="mt-1 text-sm text-success">Demodaten eingefügt.</p>}
+          {demo === "vorhanden" && <p className="mt-1 text-sm text-muted">Die Demodaten sind schon vorhanden.</p>}
+        </div>
+        <form action={loadDemoData}>
+          <ConfirmButton confirm="Beispieldaten in dein Konto einfügen?" variant="secondary">
+            <Sparkles className="size-4" /> Demodaten einfügen
+          </ConfirmButton>
+        </form>
       </Card>
       <p className="mt-4 text-xs text-muted">
         Rechte: Administratoren dürfen alles. Nutzer dürfen alles außer Konten und Rechte verwalten und Einträge anderer
