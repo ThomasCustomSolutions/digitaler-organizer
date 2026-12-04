@@ -1,17 +1,23 @@
 "use client";
 
 import { ActionForm } from "@/components/action-form";
+import Link from "next/link";
 import { useActionState } from "react";
 import { login } from "../actions";
 import { Card, ErrorText, Field, Input } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
-export function LoginForm() {
+export function LoginForm({ resetDone = false }: { resetDone?: boolean }) {
   const [state, action] = useActionState(login, undefined);
   return (
     <Card className="p-6">
       <h1 className="mb-1 text-xl font-semibold">Anmelden</h1>
       <p className="mb-5 text-sm text-muted">Melde dich mit deinem Konto an.</p>
+      {resetDone && (
+        <p className="mb-4 rounded-lg bg-success-soft px-3 py-2 text-sm text-success" role="status">
+          Passwort geändert. Du kannst dich jetzt anmelden.
+        </p>
+      )}
       <ActionForm action={action} className="flex flex-col gap-4">
         <Field label="E-Mail">
           <Input name="email" type="email" autoComplete="email" required autoFocus />
@@ -19,6 +25,9 @@ export function LoginForm() {
         <Field label="Passwort">
           <Input name="password" type="password" autoComplete="current-password" required />
         </Field>
+        <Link href="/passwort-vergessen" className="-mt-2 self-end text-sm text-accent hover:underline">
+          Passwort vergessen?
+        </Link>
         <ErrorText>{state?.error}</ErrorText>
         <SubmitButton pendingText="Anmelden …">Anmelden</SubmitButton>
       </ActionForm>

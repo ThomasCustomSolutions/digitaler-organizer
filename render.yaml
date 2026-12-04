@@ -24,6 +24,11 @@ services:
         value: mailto:admin@example.com
       - key: TZ
         value: Europe/Berlin
+      # E-Mail für "Passwort vergessen" (Brevo-API-Key und dort bestätigte Absenderadresse)
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
 
 databases:
   - name: organizer-db

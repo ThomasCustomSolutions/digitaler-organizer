@@ -45,6 +45,7 @@ src/
       kontakte/          Liste mit Suche, Detail, Formular
       dokumente/         Ablage mit Ordnern, Schlagwörtern und Suche
       admin/nutzer/      Nutzerverwaltung (nur Admins)
+    (auth)/passwort-*    Passwort vergessen und neu setzen
       einstellungen/     Profil, Passwort, Push-Benachrichtigungen
     api/
       auth/              Endpunkte von Better Auth
@@ -107,6 +108,18 @@ Datenbank: `npx playwright install chromium && BASE_URL=http://localhost:3000 np
 
 Hinweise zum kostenlosen Tarif: Die Datenbank wird nach 30 Tagen gelöscht, und nach einer Ruhepause dauert der erste
 Aufruf etwa eine Minute. Für den Dauerbetrieb lohnt sich der kleinste bezahlte Tarif.
+
+## Passwort vergessen
+
+- **Per E-Mail:** Auf der Anmeldeseite „Passwort vergessen?“ anklicken. Der Link ist 1 Stunde gültig und nur einmal
+  nutzbar. Danach werden alle Sitzungen des Kontos abgemeldet. Für den Versand brauchst du ein kostenloses
+  [Brevo](https://www.brevo.com)-Konto: dort die Absenderadresse bestätigen, unter *SMTP & API → API Keys* einen
+  Schlüssel erzeugen und bei Render `BREVO_API_KEY` und `MAIL_FROM` (die bestätigte Adresse) eintragen.
+  SMTP, zum Beispiel Gmail, geht nicht, weil Render im kostenlosen Tarif die Mail-Ports blockt.
+- **Durch einen Admin:** In der Nutzerverwaltung über das Schlüssel-Symbol ein neues Passwort setzen.
+- **Notfall (Admin ausgesperrt):** Bei Render `ADMIN_RESET_EMAIL` und `ADMIN_RESET_PASSWORD` setzen. Beim nächsten Start
+  bekommt das Konto dieses Passwort und Admin-Rechte. **Danach beide Variablen sofort wieder löschen**, sonst wird das
+  Passwort bei jedem Neustart erneut gesetzt.
 
 ## Push auf dem iPhone
 

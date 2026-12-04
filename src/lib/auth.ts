@@ -4,6 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
 import { db } from "@/lib/db";
+import { resetPasswordMail, sendMail } from "@/server/mail";
 
 export const auth = betterAuth({
   // Öffentliche Adresse der App. Auf Render wird RENDER_EXTERNAL_URL automatisch gesetzt.
@@ -14,6 +15,12 @@ export const auth = betterAuth({
     // Neue Konten legt nur ein Admin an (oder die Ersteinrichtung).
     disableSignUp: true,
     minPasswordLength: 8,
+    // "Passwort vergessen": Link per E-Mail, 1 Stunde gültig
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendMail({ to: user.email, ...resetPasswordMail(user.name, url) });
+    },
   },
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 Tage angemeldet bleiben

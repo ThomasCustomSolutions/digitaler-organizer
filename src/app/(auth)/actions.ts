@@ -52,6 +52,39 @@ export async function setupFirstAdmin(_: FormState, formData: FormData): Promise
   redirect("/");
 }
 
+export async function requestReset(_: FormState, formData: FormData): Promise<FormState> {
+  const email = z.email("Bitte eine gültige E-Mail-Adresse eingeben.").safeParse(formData.get("email"));
+  if (!email.success) return { error: email.error.issues[0].message };
+  try {
+    await auth.api.requestPasswordReset({ body: { email: email.data, redirectTo: "/passwort-neu" } });
+  } catch (e) {
+    console.error("[password-reset]", e);
+    return { error: "Die E-Mail konnte gerade nicht verschickt werden. Bitte später erneut versuchen." };
+  }
+  // Immer dieselbe Antwort, damit niemand herausfinden kann, welche Adressen registriert sind
+  return { message: "Falls es ein Konto mit dieser Adresse gibt, ist eine E-Mail mit einem Link unterwegs." };
+}
+
+const resetSchema = z
+  .object({
+    token: z.string().min(1),
+    password: z.string().min(8, "Das Passwort braucht mindestens 8 Zeichen."),
+    password2: z.string(),
+  })
+  .refine((d) => d.password === d.password2, { message: "Die Passwörter stimmen nicht überein." });
+
+export async function resetPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = resetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    await auth.api.resetPassword({ body: { token: parsed.data.token, newPassword: parsed.data.password } });
+  } catch (e) {
+    if (e instanceof APIError) return { error: "Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an." };
+    throw e;
+  }
+  redirect("/login?reset=1");
+}
+
 export async function logout() {
   await auth.api.signOut({ headers: await headers() });
   redirect("/login");
