@@ -8,6 +8,12 @@ import { SubmitButton } from "@/components/submit-button";
 import { reminderOptions } from "@/lib/reminders";
 import { RECURRENCES } from "@/lib/recurrence";
 import type { FormState } from "@/app/(auth)/actions";
+import { LinkPicker, type LinkOption } from "@/components/link-picker";
+
+export type EventLinks = {
+  contacts: { options: LinkOption[]; selected: LinkOption[] } | null;
+  documents: { options: LinkOption[]; selected: LinkOption[] } | null;
+};
 
 export type EventValues = {
   title: string;
@@ -29,11 +35,13 @@ export function EventForm({
   values,
   cancelHref,
   readOnly = false,
+  links,
 }: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   values: EventValues;
   cancelHref: string;
   readOnly?: boolean;
+  links?: EventLinks;
 }) {
   const [state, formAction] = useActionState(action, undefined);
   const [allDay, setAllDay] = useState(values.allDay);
@@ -80,7 +88,14 @@ export function EventForm({
           </div>
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <Field label="Ende">
-              <Input name="endDate" type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} required />
+              <Input
+                name="endDate"
+                type="date"
+                value={endDate}
+                min={startDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                required
+              />
             </Field>
             {!allDay && (
               <Field label="Uhrzeit">
@@ -94,14 +109,18 @@ export function EventForm({
           <Field label="Erinnerung" hint="Kommt als Push-Nachricht, wenn sie in den Einstellungen aktiviert ist.">
             <Select name="reminder" defaultValue={values.reminder}>
               {reminderOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
               ))}
             </Select>
           </Field>
           <Field label="Wiederholung">
             <Select name="recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
               {RECURRENCES.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
               ))}
             </Select>
           </Field>
@@ -122,6 +141,35 @@ export function EventForm({
               <option value="oeffentlich">Öffentlich</option>
             </Select>
           </Field>
+          {links?.contacts && (
+            <LinkField label="Kontakte" hint={readOnly ? undefined : "Teilnehmer oder Ansprechpartner zum Termin."}>
+              <LinkPicker
+                name="contactIds"
+                hrefBase="/kontakte"
+                placeholder="Kontakt suchen und hinzufügen …"
+                options={links.contacts.options}
+                selected={links.contacts.selected}
+                readOnly={readOnly}
+                empty="Keine Kontakte verknüpft"
+              />
+            </LinkField>
+          )}
+          {links?.documents && (
+            <LinkField
+              label="Dokumente"
+              hint={readOnly ? undefined : "Unterlagen zum Termin, z. B. Einladung oder Rechnung."}
+            >
+              <LinkPicker
+                name="documentIds"
+                hrefBase="/dokumente"
+                placeholder="Dokument suchen und hinzufügen …"
+                options={links.documents.options}
+                selected={links.documents.selected}
+                readOnly={readOnly}
+                empty="Keine Dokumente verknüpft"
+              />
+            </LinkField>
+          )}
           <Field label="Beschreibung" className="sm:col-span-2">
             <Textarea name="description" defaultValue={values.description} maxLength={5000} />
           </Field>
@@ -137,5 +185,16 @@ export function EventForm({
         </div>
       </ActionForm>
     </Card>
+  );
+}
+
+/** Wie Field, aber ohne <label>: Ein Label würde Klicks an die Entfernen-Knöpfe weiterreichen. */
+function LinkField({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-1.5 sm:col-span-2">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </div>
   );
 }

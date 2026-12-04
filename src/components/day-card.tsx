@@ -5,6 +5,7 @@ import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Snowflake, Sun, S
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { canSee, canSeeEvent } from "@/server/access";
+import { birthdaysBetween } from "@/server/birthdays";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { describeWeather, getWeather } from "@/server/weather";
 import { Card } from "@/components/ui";
@@ -32,10 +33,11 @@ export async function DayCard({ user, now }: { user: Actor; now: Date }) {
     list: canSee(user, "aufgaben"),
     OR: [{ assigneeId: user.id }, { assigneeId: null }],
   };
-  const [raw, dueToday, overdue] = await Promise.all([
+  const [raw, dueToday, overdue, birthdays] = await Promise.all([
     db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(from, to)] } }),
     todos ? db.todo.count({ where: { ...openTodo, dueDate: dateOnly(now) } }) : 0,
     todos ? db.todo.count({ where: { ...openTodo, dueDate: { lt: dateOnly(now) } } }) : 0,
+    birthdaysBetween(user, from, to),
   ]);
   const events = expandEvents(raw, from, to).sort((a, b) => a.start.getTime() - b.start.getTime());
   const next = events.find((e) => !e.allDay && e.start >= now) ?? null;
@@ -63,6 +65,15 @@ export async function DayCard({ user, now }: { user: Actor; now: Date }) {
               </p>
             )}
             {!next && events.length > 0 && <p>Für heute steht kein weiterer Termin mehr an.</p>}
+            {birthdays.map((b) => (
+              <p key={b.contactId}>
+                🎂{" "}
+                <Link href={`/kontakte/${b.contactId}`} className="text-text hover:underline">
+                  {b.name}
+                </Link>{" "}
+                hat heute Geburtstag{b.age !== null && ` und wird ${b.age}`}.
+              </p>
+            ))}
             {overdue > 0 && (
               <p>
                 <Link href="/aufgaben" className="text-danger hover:underline">

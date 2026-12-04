@@ -27,6 +27,8 @@ model User {
   weatherCity   String    @default("Berlin")
   weatherLat    Float     @default(52.52)
   weatherLon    Float     @default(13.41)
+  /// Geheimer Schlüssel für das Kalender-Abo (iCal). null = Abo aus
+  calendarToken String?   @unique
   emailVerified Boolean   @default(false)
   image         String?
   role          String    @default("user")
@@ -132,6 +134,9 @@ model Event {
   ownerId           String
   owner             User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   shares            EventShare[]
+  /// Verknüpfte Kontakte und Dokumente (Teilnehmer, Unterlagen)
+  contacts          Contact[]    @relation("EventContacts")
+  documents         Document[]   @relation("EventDocuments")
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
@@ -171,6 +176,7 @@ model Contact {
   ownerId    String
   owner      User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   shares     ContactShare[]
+  events     Event[]        @relation("EventContacts")
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 
@@ -268,6 +274,7 @@ model Document {
   owner       User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   shares      DocumentShare[]
   file        DocumentFile?
+  events      Event[]         @relation("EventDocuments")
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 

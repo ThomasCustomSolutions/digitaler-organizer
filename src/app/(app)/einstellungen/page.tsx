@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { requireUser } from "@/lib/session";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -8,6 +8,7 @@ import { PasswordForm, ProfileForm } from "./forms";
 import { PushSettings } from "./push-settings";
 import { NewsForm } from "./news-form";
 import { WeatherForm } from "./weather-form";
+import { CalendarFeed } from "./calendar-feed";
 
 export const metadata = { title: "Einstellungen" };
 
@@ -16,8 +17,12 @@ export default async function SettingsPage() {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const profile = await db.user.findUniqueOrThrow({
     where: { id: user.id },
-    select: { position: true, phone: true, mobile: true, newsTopics: true, weatherCity: true },
+    select: { position: true, phone: true, mobile: true, newsTopics: true, weatherCity: true, calendarToken: true },
   });
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
+  const feedUrl = profile.calendarToken ? `${proto}://${host}/api/ical/${profile.calendarToken}.ics` : null;
   return (
     <div className="max-w-2xl">
       <PageHeader title="Einstellungen" description={user.loginName} />
@@ -39,6 +44,16 @@ export default async function SettingsPage() {
           <CardHeader title="Wetter" />
           <div className="p-4">
             <WeatherForm city={profile.weatherCity} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Kalender-Abo" />
+          <div className="flex flex-col gap-3 p-4">
+            <p className="text-sm text-muted">
+              Abonniere deine Termine und die Geburtstage deiner Kontakte in Outlook, Apple oder Google Kalender. Die
+              App aktualisiert das Abo selbst. Behandle den Link wie ein Passwort: Wer ihn kennt, sieht deine Termine.
+            </p>
+            <CalendarFeed url={feedUrl} />
           </div>
         </Card>
         <Card>

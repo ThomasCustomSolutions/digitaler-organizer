@@ -4,9 +4,10 @@ import { db } from "@/lib/db";
 import { can, requireUser } from "@/lib/session";
 import { canSeeEvent } from "@/server/access";
 import { buttonClass, PageHeader } from "@/components/ui";
-import { calendarRange, MonthCalendar } from "@/components/month-calendar";
+import { calendarRange, MonthCalendar, type CalendarEvent } from "@/components/month-calendar";
 import { fmt } from "@/lib/format";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
+import { birthdayEvents, birthdaysBetween } from "@/server/birthdays";
 
 export const metadata = { title: "Kalender" };
 
@@ -14,14 +15,18 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
   const user = await requireUser();
   const range = calendarRange(await searchParams);
 
-  const events = expandEvents(
-    await db.event.findMany({
-      where: { AND: [canSeeEvent(user), overlapsRange(range.gridStart, range.gridEnd)] },
-      include: { owner: { select: { name: true } } },
-    }),
-    range.gridStart,
-    range.gridEnd,
-  );
+  const events: CalendarEvent[] = [
+    // Geburtstage zuerst, damit sie in vollen Tagen sichtbar bleiben
+    ...birthdayEvents(await birthdaysBetween(user, range.gridStart, range.gridEnd)),
+    ...expandEvents(
+      await db.event.findMany({
+        where: { AND: [canSeeEvent(user), overlapsRange(range.gridStart, range.gridEnd)] },
+        include: { owner: { select: { name: true } } },
+      }),
+      range.gridStart,
+      range.gridEnd,
+    ),
+  ];
 
   const canCreate = can(user, "kalender.anlegen");
 

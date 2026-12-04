@@ -14,6 +14,7 @@ import { storage } from "@/server/storage";
 import { decodeText, isCsvFile, isTextFile, TextPreview } from "@/components/text-preview";
 import { deleteDocument } from "../actions";
 import { DocumentForm } from "./document-form";
+import { LinkedEvents } from "@/components/linked-events";
 
 export const metadata = { title: "Dokument" };
 
@@ -119,6 +120,8 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
             />
           )}
         </Card>
+
+        <LinkedEvents user={user} link={{ documents: { some: { id: d.id } } }} newHref={`/kalender/neu?dokument=${d.id}`} />
       </div>
     </div>
   );

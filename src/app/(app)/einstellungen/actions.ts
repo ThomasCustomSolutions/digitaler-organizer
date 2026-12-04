@@ -121,3 +121,14 @@ export async function saveWeatherCity(_: FormState, formData: FormData): Promise
   revalidatePath("/");
   return { message: `Gespeichert: ${place.name}.` };
 }
+
+/** Kalender-Abo: neuen geheimen Link erzeugen (der alte wird ungültig) oder das Abo beenden. */
+export async function setCalendarFeed(enabled: boolean) {
+  const user = await requireUser();
+  const { randomBytes } = await import("node:crypto");
+  await db.user.update({
+    where: { id: user.id },
+    data: { calendarToken: enabled ? randomBytes(24).toString("base64url") : null },
+  });
+  revalidatePath("/einstellungen");
+}

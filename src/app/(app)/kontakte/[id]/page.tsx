@@ -11,6 +11,7 @@ import { ShareDialog } from "@/components/share-dialog";
 import { Avatar } from "@/components/user-menu";
 import { fmt, toDateInput } from "@/lib/format";
 import { ContactForm } from "../contact-form";
+import { LinkedEvents } from "@/components/linked-events";
 import { deleteContact, updateContact } from "../actions";
 
 export const metadata = { title: "Kontakt" };
@@ -139,6 +140,9 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
           </div>
         )}
       </Card>
+      <div className="mt-5">
+        <LinkedEvents user={user} link={{ contacts: { some: { id: c.id } } }} newHref={`/kalender/neu?kontakt=${c.id}`} />
+      </div>
     </div>
   );
 }

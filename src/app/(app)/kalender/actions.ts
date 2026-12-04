@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { canDelete, canEdit } from "@/server/access";
+import { linksFromForm } from "@/server/event-links";
 import { isRecurrence, nextReminderAt } from "@/lib/recurrence";
 import { fmt } from "@/lib/format";
 import type { FormState } from "@/app/(auth)/actions";
@@ -60,7 +61,10 @@ export async function createEvent(_: FormState, formData: FormData): Promise<For
   const user = await requirePermission("kalender.anlegen");
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  await db.event.create({ data: { ...parsed.data, ownerId: user.id } });
+  const links = await linksFromForm(user, formData);
+  await db.event.create({
+    data: { ...parsed.data, ownerId: user.id, contacts: { connect: links.contacts }, documents: { connect: links.documents } },
+  });
   revalidatePath("/kalender");
   redirect(`/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`);
 }
@@ -75,9 +79,15 @@ export async function updateEvent(id: string, _: FormState, formData: FormData):
 
   // Erinnerung erneut auslösen, wenn sich der Zeitpunkt geändert hat
   const reminderChanged = existing.reminderAt?.getTime() !== parsed.data.reminderAt?.getTime();
+  const links = await linksFromForm(user, formData, id);
   await db.event.update({
     where: { id },
-    data: { ...parsed.data, ...(reminderChanged && { reminderSentAt: null }) },
+    data: {
+      ...parsed.data,
+      ...(reminderChanged && { reminderSentAt: null }),
+      contacts: { set: links.contacts },
+      documents: { set: links.documents },
+    },
   });
   revalidatePath("/kalender");
   redirect(`/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`);

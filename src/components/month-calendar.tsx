@@ -14,7 +14,7 @@ import {
   startOfWeek,
   subMonths,
 } from "date-fns";
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, Globe, MapPin, Plus, Repeat, Users } from "lucide-react";
+import { Bell, Cake, CalendarDays, ChevronLeft, ChevronRight, Globe, MapPin, Plus, Repeat, Users } from "lucide-react";
 import { recurrenceLabel } from "@/lib/recurrence";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { fmt, relativeDay } from "@/lib/format";
@@ -52,6 +52,9 @@ export type CalendarEvent = {
   key: string;
   ownerId: string;
   owner: { name: string };
+  /** Abweichendes Ziel, z. B. der Kontakt bei Geburtstagen */
+  href?: string;
+  birthday?: boolean;
 };
 
 /** Monatsansicht mit Tagesliste. Wird im Kalender und im öffentlichen Kalender genutzt. */
@@ -137,12 +140,19 @@ export function MonthCalendar({
                 {/* Mobil: Punkte, Desktop: Titel */}
                 <span className="flex flex-wrap justify-center gap-0.5 sm:hidden">
                   {dayEvents.slice(0, 3).map((e) => (
-                    <span key={e.key} className="size-1.5 rounded-full bg-accent" />
+                    <span key={e.key} className={cn("size-1.5 rounded-full", e.birthday ? "bg-warning" : "bg-accent")} />
                   ))}
                 </span>
                 <span className="hidden flex-col gap-0.5 sm:flex">
                   {dayEvents.slice(0, 3).map((e) => (
-                    <span key={e.key} className="truncate rounded bg-accent-soft px-1 text-[11px] text-accent">
+                    <span
+                      key={e.key}
+                      className={cn(
+                        "truncate rounded px-1 text-[11px]",
+                        e.birthday ? "bg-warning-soft text-warning" : "bg-accent-soft text-accent",
+                      )}
+                    >
+                      {e.birthday && "🎂 "}
                       {!e.allDay && isSameDay(e.start, day) && `${fmt(e.start, "HH:mm")} `}
                       {e.title}
                     </span>
@@ -181,10 +191,18 @@ export function MonthCalendar({
               const content = (
                 <>
                   <div className="w-12 shrink-0 text-sm text-muted">
-                    {e.allDay ? "ganztags" : isSameDay(e.start, selected) ? fmt(e.start, "HH:mm") : "…"}
+                    {e.birthday ? (
+                      <Cake className="size-4 text-warning" aria-label="Geburtstag" />
+                    ) : e.allDay ? (
+                      "ganztags"
+                    ) : isSameDay(e.start, selected) ? (
+                      fmt(e.start, "HH:mm")
+                    ) : (
+                      "…"
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium break-words">{e.title}</p>
+                    <p className="font-medium break-words">{e.birthday ? `Geburtstag: ${e.title}` : e.title}</p>
                     <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
                       {!e.allDay && <span>bis {fmt(e.end, isSameDay(e.start, e.end) ? "HH:mm" : "d.M. HH:mm")}</span>}
                       {e.location && (
@@ -211,7 +229,7 @@ export function MonthCalendar({
                           öffentlich
                         </span>
                       )}
-                      {currentUserId && e.ownerId !== currentUserId && (
+                      {currentUserId && !e.birthday && e.ownerId !== currentUserId && (
                         <span className="inline-flex items-center gap-1">
                           <Users className="size-3" />
                           {e.owner.name}
@@ -227,7 +245,7 @@ export function MonthCalendar({
               return (
                 <li key={e.key}>
                   {linkEvents ? (
-                    <Link href={`/kalender/${e.id}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
+                    <Link href={e.href ?? `/kalender/${e.id}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
                       {content}
                     </Link>
                   ) : (
