@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { History, LogOut, Settings, ShieldCheck } from "lucide-react";
+import { ChartLine, History, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/(auth)/actions";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import type { Theme } from "@/lib/theme";
@@ -46,6 +46,9 @@ export function UserMenu({
           <ThemeSwitcher current={theme} compact />
         </div>
         <div className="my-1 border-t border-border" />
+        <Link href="/auswertungen" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+          <ChartLine className="size-4" /> Auswertungen
+        </Link>
         <Link href="/einstellungen" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
           <Settings className="size-4" /> Einstellungen
         </Link>

@@ -18,6 +18,9 @@
   --success-soft: #ecfdf3;
   --warning: #b54708;
   --warning-soft: #fffaeb;
+  /* Diagramme: zwei Reihen (blau, orange), farbenblind-tauglich geprüft */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
 }
 
 /* Dunkel: automatisch nach System-Einstellung, oder fest gewählt */
@@ -38,6 +41,8 @@
     --success-soft: #12291d;
     --warning: #fdb022;
     --warning-soft: #33250a;
+    --chart-1: #338ced;
+    --chart-2: #e76624;
   }
 }
 
@@ -57,6 +62,8 @@
   --success-soft: #12291d;
   --warning: #fdb022;
   --warning-soft: #33250a;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
 }
 
 :root[data-theme="hell"],
@@ -84,6 +91,8 @@
   --success-soft: #ffb3f6;
   --warning: #0011ff;
   --warning-soft: #ff9d00;
+  --chart-1: #2b00ff;
+  --chart-2: #ff0000;
 }
 
 @theme inline {

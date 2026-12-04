@@ -1,0 +1,174 @@
+import "server-only";
+import { addDays, addWeeks, endOfDay, startOfDay, startOfWeek, subDays } from "date-fns";
+import { db } from "@/lib/db";
+import { can, type Actor } from "@/lib/session";
+import { canSee, canSeeEvent } from "@/server/access";
+import { expandEvents, overlapsRange } from "@/lib/recurrence";
+import { fmt } from "@/lib/format";
+
+export const PERIODS = {
+  "7": { days: 7, label: "7 Tage", bucket: "day" },
+  "30": { days: 30, label: "30 Tage", bucket: "day" },
+  "90": { days: 90, label: "90 Tage", bucket: "week" },
+  "365": { days: 365, label: "1 Jahr", bucket: "week" },
+} as const;
+export type PeriodKey = keyof typeof PERIODS;
+export const isPeriod = (v: unknown): v is PeriodKey => typeof v === "string" && v in PERIODS;
+
+type Bucket = { start: Date; end: Date; label: string; long: string };
+
+/** Zeitraster: Tage oder Wochen (Montag bis Sonntag), das letzte endet heute. */
+function buckets(period: PeriodKey, now: Date): Bucket[] {
+  const p = PERIODS[period];
+  const from = startOfDay(subDays(now, p.days - 1));
+  const out: Bucket[] = [];
+  if (p.bucket === "day") {
+    for (let d = from; d <= now; d = addDays(d, 1))
+      out.push({ start: d, end: endOfDay(d), label: fmt(d, "d.M."), long: fmt(d, "EEEE, d. MMMM") });
+  } else {
+    for (let w = startOfWeek(from, { weekStartsOn: 1 }); w <= now; w = addWeeks(w, 1)) {
+      const end = endOfDay(addDays(w, 6));
+      out.push({ start: w, end, label: fmt(w, "d.M."), long: `Woche ab ${fmt(w, "d. MMMM")}` });
+    }
+  }
+  return out;
+}
+
+/** Datumswert (@db.Date, UTC-Mitternacht) als lokaler Tag */
+const localDay = (d: Date) => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+
+const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const STATUS = { OFFEN: "Offen", IN_ARBEIT: "In Arbeit", ERLEDIGT: "Erledigt" } as const;
+const PRIORITY = { HOCH: "Hoch", MITTEL: "Mittel", NIEDRIG: "Niedrig" } as const;
+
+export type Series = { label: string; long: string; values: number[] };
+
+/** Auswertungen für einen Nutzer. Aufgaben: aus sichtbaren Listen, mir zugewiesen oder ohne Zuständige. */
+export async function userStats(user: Actor, period: PeriodKey) {
+  const now = new Date();
+  const bs = buckets(period, now);
+  const from = bs[0].start;
+  const inBucket = (d: Date | null) => (d ? bs.findIndex((b) => d >= b.start && d <= b.end) : -1);
+
+  let tasks = null;
+  if (can(user, "aufgaben.sehen")) {
+    const todos = await db.todo.findMany({
+      where: { list: canSee(user, "aufgaben"), OR: [{ assigneeId: user.id }, { assigneeId: null }] },
+      select: { status: true, priority: true, createdAt: true, completedAt: true, dueDate: true },
+    });
+    const created = bs.map(() => 0);
+    const done = bs.map(() => 0);
+    for (const t of todos) {
+      const c = inBucket(t.createdAt);
+      if (c >= 0) created[c]++;
+      const d = t.status === "ERLEDIGT" ? inBucket(t.completedAt) : -1;
+      if (d >= 0) done[d]++;
+    }
+    // Überfällig am Ende jedes Abschnitts: fällig vorher, angelegt vorher, noch nicht erledigt
+    const overdue = bs.map((b) => {
+      const at = b.end < now ? b.end : now;
+      const today = startOfDay(at);
+      return todos.filter(
+        (t) =>
+          t.dueDate &&
+          localDay(t.dueDate) < today &&
+          t.createdAt <= at &&
+          !(t.status === "ERLEDIGT" && t.completedAt && t.completedAt <= at),
+      ).length;
+    });
+    const open = todos.filter((t) => t.status !== "ERLEDIGT");
+    tasks = {
+      createdTotal: created.reduce((a, b) => a + b, 0),
+      doneTotal: done.reduce((a, b) => a + b, 0),
+      overdueNow: overdue.at(-1) ?? 0,
+      flow: [
+        { label: "Erledigt", values: done },
+        { label: "Neu", values: created },
+      ],
+      overdue,
+      byStatus: (Object.keys(STATUS) as (keyof typeof STATUS)[]).map((k) => ({
+        label: STATUS[k],
+        value: todos.filter((t) => t.status === k).length,
+      })),
+      byPriority: (Object.keys(PRIORITY) as (keyof typeof PRIORITY)[]).map((k) => ({
+        label: PRIORITY[k],
+        value: open.filter((t) => t.priority === k).length,
+      })),
+    };
+  }
+
+  const events = expandEvents(
+    await db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(from, now)] } }),
+    from,
+    now,
+  );
+  const perWeekday = WEEKDAYS.map(() => 0);
+  for (const e of events) perWeekday[(e.start.getDay() + 6) % 7]++;
+
+  return {
+    labels: bs.map((b) => b.label),
+    longLabels: bs.map((b) => b.long),
+    bucket: PERIODS[period].bucket,
+    tasks,
+    events: { total: events.length, byWeekday: WEEKDAYS.map((label, i) => ({ label, value: perWeekday[i] })) },
+  };
+}
+
+/** Admin-Auswertungen aus dem Protokoll und der Dokumentablage. */
+export async function adminStats(period: PeriodKey) {
+  const now = new Date();
+  const bs = buckets(period, now);
+  const logs = await db.activityLog.findMany({
+    where: { createdAt: { gte: bs[0].start } },
+    select: { createdAt: true, action: true, userId: true },
+  });
+  const logins = bs.map(() => 0);
+  const failed = bs.map(() => 0);
+  const changes = bs.map(() => 0);
+  const active = new Set<string>();
+  for (const l of logs) {
+    const i = bs.findIndex((b) => l.createdAt >= b.start && l.createdAt <= b.end);
+    if (i < 0) continue;
+    if (l.action === "anmeldung") logins[i]++;
+    else if (l.action === "anmeldung_fehlgeschlagen") failed[i]++;
+    else if (l.action !== "abgemeldet") changes[i]++;
+    if (l.userId) active.add(l.userId);
+  }
+
+  // Speicher nach oberster Ordner-Ebene
+  const docs = await db.document.groupBy({ by: ["folder"], _sum: { size: true }, _count: true });
+  const byTop = new Map<string, { size: number; count: number }>();
+  for (const d of docs) {
+    const top = d.folder.split("/")[0] || "Oberste Ebene";
+    const cur = byTop.get(top) ?? { size: 0, count: 0 };
+    cur.size += d._sum.size ?? 0;
+    cur.count += d._count;
+    byTop.set(top, cur);
+  }
+  const storage = [...byTop.entries()]
+    .map(([label, v]) => ({ label, value: v.size, count: v.count }))
+    .sort((a, b) => b.value - a.value);
+  const top = storage.slice(0, 7);
+  const rest = storage.slice(7);
+  if (rest.length)
+    top.push({
+      label: `Sonstige (${rest.length})`,
+      value: rest.reduce((a, b) => a + b.value, 0),
+      count: rest.reduce((a, b) => a + b.count, 0),
+    });
+
+  return {
+    labels: bs.map((b) => b.label),
+    longLabels: bs.map((b) => b.long),
+    activity: [
+      { label: "Änderungen", values: changes },
+      { label: "Anmeldungen", values: logins },
+    ],
+    failedTotal: failed.reduce((a, b) => a + b, 0),
+    activeUsers: active.size,
+    loginsTotal: logins.reduce((a, b) => a + b, 0),
+    changesTotal: changes.reduce((a, b) => a + b, 0),
+    storage: top,
+    storageTotal: storage.reduce((a, b) => a + b.value, 0),
+  };
+}

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { addDays, nextMonday, setHours, setMinutes, startOfDay } from "date-fns";
+import { addDays, addHours, nextMonday, setHours, setMinutes, startOfDay } from "date-fns";
 import { db } from "@/lib/db";
 import { nextReminderAt } from "@/lib/recurrence";
 import { storage } from "@/server/storage";
@@ -53,7 +53,93 @@ function makePdf(title: string, lines: string[]) {
 }
 
 export async function fillDemoData(ownerId: string): Promise<{ created: boolean }> {
-  if (await db.event.findFirst({ where: { ownerId, title: { startsWith: DEMO_MARKER } } })) return { created: false };
+  const base = await fillBase(ownerId);
+  const history = await fillHistory(ownerId);
+  return { created: base || history };
+}
+
+export const HISTORY_LIST = "Erledigtes (Beispiel)";
+
+/** Kleiner, fester Zufallsgenerator, damit die Beispiele bei jedem Einfügen gleich aussehen. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+/**
+ * Verlauf für die Auswertungen: erledigte Aufgaben und vergangene Termine
+ * der letzten zwölf Wochen, mit echten Zeitstempeln in der Vergangenheit.
+ */
+async function fillHistory(ownerId: string): Promise<boolean> {
+  if (await db.todoList.findFirst({ where: { ownerId, name: HISTORY_LIST } })) return false;
+  const rnd = seeded(42);
+  const titles = [
+    "Angebot prüfen",
+    "Rechnung bezahlen",
+    "Kundentermin vorbereiten",
+    "Protokoll verschicken",
+    "Backup kontrollieren",
+    "Unterlagen scannen",
+    "Reisekosten abrechnen",
+    "Newsletter schreiben",
+    "Vertrag verlängern",
+    "Druckerpatronen bestellen",
+    "Meeting-Notizen ablegen",
+    "Präsentation überarbeiten",
+    "Lieferanten anrufen",
+    "Urlaubsantrag stellen",
+    "Budget abstimmen",
+  ];
+  const list = await db.todoList.create({ data: { name: HISTORY_LIST, color: "green", ownerId } });
+  const prios = ["NIEDRIG", "MITTEL", "MITTEL", "HOCH"] as const;
+  const todos = [];
+  for (let i = 0; i < 60; i++) {
+    // Mehr Aufgaben in den letzten Wochen, damit der Verlauf ansteigt
+    const ageDays = Math.floor(84 * Math.pow(rnd(), 1.3)) + 1;
+    const created = setHours(addDays(startOfDay(new Date()), -ageDays), 8 + Math.floor(rnd() * 9));
+    const dueIn = 2 + Math.floor(rnd() * 10);
+    const doneAfter = Math.floor(rnd() * 14);
+    const done = ageDays - doneAfter > 0 && rnd() < 0.85;
+    const completedAt = done ? setHours(addDays(created, doneAfter), 9 + Math.floor(rnd() * 8)) : null;
+    const due = addDays(created, dueIn);
+    todos.push({
+      title: `${titles[i % titles.length]}${i >= titles.length ? ` (${Math.floor(i / titles.length) + 1})` : ""}`,
+      priority: prios[Math.floor(rnd() * prios.length)],
+      status: done ? ("ERLEDIGT" as const) : rnd() < 0.5 ? ("IN_ARBEIT" as const) : ("OFFEN" as const),
+      dueDate: new Date(Date.UTC(due.getFullYear(), due.getMonth(), due.getDate())),
+      completedAt,
+      createdAt: created,
+      listId: list.id,
+      createdById: ownerId,
+    });
+  }
+  await db.todo.createMany({ data: todos });
+
+  const eventTitles = [
+    "Kundengespräch",
+    "Team-Meeting",
+    "Telefonkonferenz",
+    "Workshop",
+    "Mittagessen mit Kunde",
+    "Arzttermin",
+  ];
+  const events = [];
+  for (let i = 0; i < 45; i++) {
+    const ageDays = 1 + Math.floor(rnd() * 84);
+    let d = addDays(startOfDay(new Date()), -ageDays);
+    // Wochenende seltener
+    if ((d.getDay() === 0 || d.getDay() === 6) && rnd() < 0.7) d = addDays(d, d.getDay() === 0 ? 1 : -1);
+    const start = setHours(d, 8 + Math.floor(rnd() * 9));
+    events.push({ title: eventTitles[i % eventTitles.length], start, end: addHours(start, 1), ownerId });
+  }
+  await db.event.createMany({ data: events });
+  return true;
+}
+
+async function fillBase(ownerId: string): Promise<boolean> {
+  if (await db.event.findFirst({ where: { ownerId, title: { startsWith: DEMO_MARKER } } })) return false;
 
   const others = await db.user.findMany({
     where: { id: { not: ownerId }, banned: false },
@@ -89,15 +175,69 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
       share: true,
       recurrence: "woechentlich",
     },
-    { title: "Kundentermin Stadtwerke", start: day(1, 14), end: day(1, 15, 30), location: "Stadtwerke, Haus B", description: "Vorstellung des Organizers, Fragen zur Rechteverwaltung klären.", reminderMinutes: 60, share: true },
+    {
+      title: "Kundentermin Stadtwerke",
+      start: day(1, 14),
+      end: day(1, 15, 30),
+      location: "Stadtwerke, Haus B",
+      description: "Vorstellung des Organizers, Fragen zur Rechteverwaltung klären.",
+      reminderMinutes: 60,
+      share: true,
+    },
     { title: "Zahnarzt", start: day(2, 8, 30), end: day(2, 9, 15), location: "Praxis Dr. Weiß", reminderMinutes: 1440 },
-    { title: "Workshop: Prozesse digitalisieren", start: day(3, 13), end: day(3, 17), location: "Schulungsraum", description: "Mit allen Abteilungen. Laptop mitbringen.", reminderMinutes: 1440, share: true },
-    { title: "Betriebsversammlung", start: day(5, 10), end: day(5, 12), location: "Kantine", description: "Offen für alle Mitarbeitenden und Gäste.", isPublic: true, reminderMinutes: 1440 },
-    { title: "Projektabgabe Organizer", start: day(6), end: day(6, 23, 59), allDay: true, reminderMinutes: 2880, share: true },
-    { title: "Tag der offenen Tür", start: day(9, 10), end: day(9, 16), location: "Hauptgebäude", description: "Führungen jede volle Stunde.", isPublic: true, reminderMinutes: 1440 },
-    { title: "Weihnachtsfeier", start: day(14, 18), end: day(14, 23), location: "Restaurant Seeblick", description: "Anmeldung bis Monatsmitte.", isPublic: true, reminderMinutes: 2880 },
+    {
+      title: "Workshop: Prozesse digitalisieren",
+      start: day(3, 13),
+      end: day(3, 17),
+      location: "Schulungsraum",
+      description: "Mit allen Abteilungen. Laptop mitbringen.",
+      reminderMinutes: 1440,
+      share: true,
+    },
+    {
+      title: "Betriebsversammlung",
+      start: day(5, 10),
+      end: day(5, 12),
+      location: "Kantine",
+      description: "Offen für alle Mitarbeitenden und Gäste.",
+      isPublic: true,
+      reminderMinutes: 1440,
+    },
+    {
+      title: "Projektabgabe Organizer",
+      start: day(6),
+      end: day(6, 23, 59),
+      allDay: true,
+      reminderMinutes: 2880,
+      share: true,
+    },
+    {
+      title: "Tag der offenen Tür",
+      start: day(9, 10),
+      end: day(9, 16),
+      location: "Hauptgebäude",
+      description: "Führungen jede volle Stunde.",
+      isPublic: true,
+      reminderMinutes: 1440,
+    },
+    {
+      title: "Weihnachtsfeier",
+      start: day(14, 18),
+      end: day(14, 23),
+      location: "Restaurant Seeblick",
+      description: "Anmeldung bis Monatsmitte.",
+      isPublic: true,
+      reminderMinutes: 2880,
+    },
     { title: "Urlaub", start: day(18), end: day(24, 23, 59), allDay: true, reminderMinutes: null },
-    { title: "Messe Digital Days", start: day(30, 9), end: day(31, 17), location: "Messehalle 3, Hamburg", reminderMinutes: 2880, share: true },
+    {
+      title: "Messe Digital Days",
+      start: day(30, 9),
+      end: day(31, 17),
+      location: "Messehalle 3, Hamburg",
+      reminderMinutes: 2880,
+      share: true,
+    },
   ];
   for (const e of events) {
     const allDay = e.allDay ?? false;
@@ -115,7 +255,10 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
         recurrence: e.recurrence ?? null,
         // Nur künftige Erinnerungen planen, vergangene nicht nachträglich verschicken
         reminderAt: futureOnly(
-          nextReminderAt({ ...e, allDay, reminderMinutes, recurrence: e.recurrence ?? null, recurrenceUntil: null }, new Date()),
+          nextReminderAt(
+            { ...e, allDay, reminderMinutes, recurrence: e.recurrence ?? null, recurrenceUntil: null },
+            new Date(),
+          ),
         ),
         ownerId,
         shares: e.share ? { create: shareAll(true) } : undefined,
@@ -162,6 +305,8 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
       ],
     },
   ] as const;
+  // Anlagedatum über die letzten zwei Wochen verteilen, damit die Auswertungen realistisch aussehen
+  let n = 0;
   for (const l of lists) {
     const list = await db.todoList.create({
       data: { name: l.name, color: l.color, ownerId, shares: l.share ? { create: shareAll(true) } : undefined },
@@ -175,6 +320,7 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
           status,
           dueDate: "due" in t ? dateOnly(t.due) : null,
           completedAt: status === "ERLEDIGT" ? new Date() : null,
+          createdAt: addHours(new Date(), -((n++ * 31) % 336) - 1),
           assigneeId: ("assignee" in t && l.share && t.assignee) || null,
           listId: list.id,
           createdById: ownerId,
@@ -186,19 +332,95 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
   // ---------------- Kontakte ----------------
   await db.contact.createMany({
     data: [
-      { firstName: "Max", lastName: "Mustermann", company: "Musterfirma GmbH", email: "max@example.com", mobile: "+49 170 1234567", city: "Kiel", favorite: true, notes: "Ansprechpartner für das Pilotprojekt.", ownerId },
-      { firstName: "Erika", lastName: "Gabler", company: "Stadtwerke", email: "erika.gabler@example.com", phone: "0431 987654", street: "Holstenstraße 1", postalCode: "24103", city: "Kiel", birthday: new Date("1985-03-12T00:00:00Z"), ownerId },
-      { firstName: "Jonas", lastName: "Petersen", company: "IT-Service Nord", email: "support@example.net", phone: "040 555 0101", city: "Hamburg", notes: "Hotline Mo bis Fr 8 bis 18 Uhr.", ownerId },
-      { firstName: "Praxis", lastName: "Dr. Weiß", company: "Zahnarztpraxis", phone: "0431 555123", city: "Kiel", favorite: true, ownerId },
-      { firstName: "Lena", lastName: "Hoffmann", company: "Druckerei Hoffmann", email: "lena@example.org", mobile: "+49 151 2223344", city: "Rendsburg", ownerId },
-      { firstName: "Hausverwaltung", lastName: "Nord", email: "info@example.org", phone: "040 1234567", city: "Hamburg", ownerId },
-      { firstName: "Sophie", lastName: "Krüger", company: "Restaurant Seeblick", phone: "0431 777888", city: "Kiel", notes: "Weihnachtsfeier: Tisch für 25 Personen reserviert.", ownerId },
-      { firstName: "Oma", lastName: "Hilde", mobile: "+49 160 9876543", birthday: new Date("1948-12-20T00:00:00Z"), favorite: true, ownerId },
+      {
+        firstName: "Max",
+        lastName: "Mustermann",
+        company: "Musterfirma GmbH",
+        email: "max@example.com",
+        mobile: "+49 170 1234567",
+        city: "Kiel",
+        favorite: true,
+        notes: "Ansprechpartner für das Pilotprojekt.",
+        ownerId,
+      },
+      {
+        firstName: "Erika",
+        lastName: "Gabler",
+        company: "Stadtwerke",
+        email: "erika.gabler@example.com",
+        phone: "0431 987654",
+        street: "Holstenstraße 1",
+        postalCode: "24103",
+        city: "Kiel",
+        birthday: new Date("1985-03-12T00:00:00Z"),
+        ownerId,
+      },
+      {
+        firstName: "Jonas",
+        lastName: "Petersen",
+        company: "IT-Service Nord",
+        email: "support@example.net",
+        phone: "040 555 0101",
+        city: "Hamburg",
+        notes: "Hotline Mo bis Fr 8 bis 18 Uhr.",
+        ownerId,
+      },
+      {
+        firstName: "Praxis",
+        lastName: "Dr. Weiß",
+        company: "Zahnarztpraxis",
+        phone: "0431 555123",
+        city: "Kiel",
+        favorite: true,
+        ownerId,
+      },
+      {
+        firstName: "Lena",
+        lastName: "Hoffmann",
+        company: "Druckerei Hoffmann",
+        email: "lena@example.org",
+        mobile: "+49 151 2223344",
+        city: "Rendsburg",
+        ownerId,
+      },
+      {
+        firstName: "Hausverwaltung",
+        lastName: "Nord",
+        email: "info@example.org",
+        phone: "040 1234567",
+        city: "Hamburg",
+        ownerId,
+      },
+      {
+        firstName: "Sophie",
+        lastName: "Krüger",
+        company: "Restaurant Seeblick",
+        phone: "0431 777888",
+        city: "Kiel",
+        notes: "Weihnachtsfeier: Tisch für 25 Personen reserviert.",
+        ownerId,
+      },
+      {
+        firstName: "Oma",
+        lastName: "Hilde",
+        mobile: "+49 160 9876543",
+        birthday: new Date("1948-12-20T00:00:00Z"),
+        favorite: true,
+        ownerId,
+      },
     ],
   });
 
   // ---------------- Dokumente ----------------
-  const docs: { name: string; folder: string; tags: string[]; mimeType: string; data: Buffer; description?: string; share?: boolean }[] = [
+  const docs: {
+    name: string;
+    folder: string;
+    tags: string[];
+    mimeType: string;
+    data: Buffer;
+    description?: string;
+    share?: boolean;
+  }[] = [
     {
       name: "Projektplan Organizer.pdf",
       folder: "Projekte/Organizer",
@@ -229,14 +451,21 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
       folder: "Finanzen/2026",
       tags: ["rechnung"],
       mimeType: "application/pdf",
-      data: makePdf("Rechnung 2026-117", ["IT-Service Nord", "Wartung Netzwerk, November", "Betrag: 240,00 EUR", "Zahlbar bis 15.12."]),
+      data: makePdf("Rechnung 2026-117", [
+        "IT-Service Nord",
+        "Wartung Netzwerk, November",
+        "Betrag: 240,00 EUR",
+        "Zahlbar bis 15.12.",
+      ]),
     },
     {
       name: "Reisekosten November.csv",
       folder: "Finanzen/2026",
       tags: ["reisekosten", "tabelle"],
       mimeType: "text/csv",
-      data: Buffer.from("Datum;Ziel;Km;Betrag\n03.11.;Hamburg;96;28,80\n12.11.;Rendsburg;38;11,40\n21.11.;Lübeck;82;24,60\n"),
+      data: Buffer.from(
+        "Datum;Ziel;Km;Betrag\n03.11.;Hamburg;96;28,80\n12.11.;Rendsburg;38;11,40\n21.11.;Lübeck;82;24,60\n",
+      ),
     },
     {
       name: "Mietvertrag Büro.pdf",
@@ -244,7 +473,11 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
       tags: ["vertrag", "büro"],
       mimeType: "application/pdf",
       description: "Kündigungsfrist 6 Monate zum Quartalsende",
-      data: makePdf("Mietvertrag Buero", ["Mieter: Musterfirma GmbH", "Flaeche: 180 qm", "Kuendigungsfrist: 6 Monate zum Quartalsende"]),
+      data: makePdf("Mietvertrag Buero", [
+        "Mieter: Musterfirma GmbH",
+        "Flaeche: 180 qm",
+        "Kuendigungsfrist: 6 Monate zum Quartalsende",
+      ]),
     },
     {
       name: "Vorlage Besprechung.txt",
@@ -280,5 +513,5 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
     await storage.put(storageKey, doc.id, d.data, d.mimeType);
   }
 
-  return { created: true };
+  return true;
 }

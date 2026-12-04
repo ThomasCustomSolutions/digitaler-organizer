@@ -11,6 +11,7 @@ import {
   Users,
   ShieldCheck,
   History,
+  ChartLine,
 } from "lucide-react";
 import { cn } from "@/components/ui";
 
@@ -38,6 +39,7 @@ const visibleItems = (s: Sections) =>
 export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sections }) {
   const pathname = usePathname();
   const extra = [
+    { href: "/auswertungen", label: "Auswertungen", icon: ChartLine },
     { href: "/einstellungen", label: "Einstellungen", icon: Settings },
     ...(isAdmin
       ? [
