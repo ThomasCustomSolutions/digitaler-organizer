@@ -9,6 +9,8 @@ import { Avatar } from "@/components/user-menu";
 import { FileIcon } from "@/components/file-icon";
 import { fmt, fromNow, relativeDay } from "@/lib/format";
 import { TodoItem } from "./aufgaben/todo-item";
+import { Suspense } from "react";
+import { NewsCard, NewsCardSkeleton } from "@/components/news-card";
 
 export const metadata = { title: "Übersicht" };
 
@@ -329,6 +331,10 @@ export default async function Dashboard() {
             )}
           </Card>
         )}
+
+        <Suspense fallback={<NewsCardSkeleton />}>
+          <NewsCard userId={user.id} />
+        </Suspense>
       </div>
     </>
   );
@@ -388,6 +394,11 @@ async function SimpleDashboard({ user, now }: { user: Actor; now: Date }) {
           </ul>
         )}
       </Card>
+      <div className="mt-6 max-w-2xl">
+        <Suspense fallback={<NewsCardSkeleton />}>
+          <NewsCard userId={user.id} />
+        </Suspense>
+      </div>
     </>
   );
 }

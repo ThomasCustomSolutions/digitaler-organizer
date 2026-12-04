@@ -6,6 +6,7 @@ import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { PasswordForm, ProfileForm } from "./forms";
 import { PushSettings } from "./push-settings";
+import { NewsForm } from "./news-form";
 
 export const metadata = { title: "Einstellungen" };
 
@@ -14,7 +15,7 @@ export default async function SettingsPage() {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const profile = await db.user.findUniqueOrThrow({
     where: { id: user.id },
-    select: { position: true, phone: true, mobile: true },
+    select: { position: true, phone: true, mobile: true, newsTopics: true },
   });
   return (
     <div className="max-w-2xl">
@@ -31,6 +32,16 @@ export default async function SettingsPage() {
           <CardHeader title="Benachrichtigungen" />
           <div className="p-4">
             <PushSettings publicKey={process.env.VAPID_PUBLIC_KEY ?? null} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Nachrichten" />
+          <div className="flex flex-col gap-3 p-4">
+            <p className="text-sm text-muted">
+              Welche Themen sollen auf der Übersicht erscheinen? Quellen sind die offenen Nachrichten-Feeds von
+              tagesschau.de und Deutschlandfunk. Ohne Auswahl wird der Bereich ausgeblendet.
+            </p>
+            <NewsForm selected={profile.newsTopics} />
           </div>
         </Card>
         <Card>

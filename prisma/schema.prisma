@@ -21,6 +21,8 @@ model User {
   position      String?
   phone         String?
   mobile        String?
+  /// Gewählte Nachrichtenthemen fürs Dashboard (siehe src/lib/news.ts). Leer = aus
+  newsTopics    String[]  @default(["top"])
   emailVerified Boolean   @default(false)
   image         String?
   role          String    @default("user")

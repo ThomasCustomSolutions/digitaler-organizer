@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { sendPush } from "@/server/push";
+import { isNewsTopic } from "@/lib/news";
 import type { FormState } from "@/app/(auth)/actions";
 
 const opt = (max: number) =>
@@ -87,4 +88,12 @@ export async function sendTestPush() {
     url: "/einstellungen",
   });
   return { sent };
+}
+
+export async function saveNewsTopics(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const topics = [...new Set(formData.getAll("topic").map(String))].filter(isNewsTopic);
+  await db.user.update({ where: { id: user.id }, data: { newsTopics: topics } });
+  revalidatePath("/");
+  return { message: topics.length ? "Gespeichert." : "Gespeichert. Der Nachrichten-Bereich ist ausgeblendet." };
 }
