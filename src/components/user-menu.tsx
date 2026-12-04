@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ChartLine, History, LogOut, Settings, ShieldCheck } from "lucide-react";
-import { logout } from "@/app/(auth)/actions";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import type { Theme } from "@/lib/theme";
 
@@ -68,7 +67,7 @@ export function UserMenu({
             <History className="size-4" /> Protokoll
           </Link>
         )}
-        <form action={logout}>
+        <form action="/api/abmelden" method="post">
           <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-surface-2">
             <LogOut className="size-4" /> Abmelden
           </button>

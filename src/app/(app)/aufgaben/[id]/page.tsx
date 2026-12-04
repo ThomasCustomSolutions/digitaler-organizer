@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui";
 import { toDateInput } from "@/lib/format";
 import { deleteTodo } from "../actions";
 import { TodoForm } from "./todo-form";
+import { DetailShell } from "@/components/detail-shell";
 
 export const metadata = { title: "Aufgabe" };
 
@@ -37,7 +38,7 @@ export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) 
   });
 
   return (
-    <div className="max-w-2xl">
+    <DetailShell backHref={`/aufgaben?liste=${todo.listId}`} className="max-w-2xl">
       <PageHeader
         title="Aufgabe bearbeiten"
         description={readOnly ? "Du hast nur Leserechte für diese Liste." : undefined}
@@ -66,6 +67,6 @@ export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) 
           listId: todo.listId,
         }}
       />
-    </div>
+    </DetailShell>
   );
 }

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Trash2 } from "lucide-react";
@@ -8,8 +9,11 @@ import { listOtherUsers } from "@/server/users";
 import { linkOptions, visibleLinks } from "@/server/event-links";
 import { Badge, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
+import { EventExport } from "@/components/event-export";
+import { webCalendarLinks } from "@/server/ical";
 import { fmt } from "@/lib/format";
 import { EventForm } from "../event-form";
+import { DetailShell } from "@/components/detail-shell";
 import { deleteEvent, updateEvent } from "../actions";
 
 export const metadata = { title: "Termin" };
@@ -27,6 +31,9 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
   const share = canShare(e, user, "kalender");
   const otherUsers = share ? await listOtherUsers(e.ownerId) : [];
   const readOnly = permission === "read";
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  const web = webCalendarLinks(e, `${proto}://${h.get("x-forwarded-host") ?? h.get("host")}`);
   const [linked, options] = await Promise.all([
     visibleLinks(user, e.id),
     readOnly ? { contacts: [], documents: [] } : linkOptions(user),
@@ -36,7 +43,7 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
     opts === null || (readOnly && sel.length === 0) ? null : { options: opts, selected: sel };
 
   return (
-    <div className="max-w-2xl">
+    <DetailShell backHref={`/kalender?tag=${fmt(e.start, "yyyy-MM-dd")}`} className="max-w-2xl">
       <PageHeader
         title={permission === "read" ? "Termin" : "Termin bearbeiten"}
         action={
@@ -46,6 +53,7 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
                 von {e.owner.name} · {permission === "read" ? "nur lesen" : "kann bearbeiten"}
               </Badge>
             )}
+            <EventExport id={e.id} google={web.google} outlook={web.outlook} />
             {share && (
               <ShareDialog type="event" id={e.id} path={`/kalender/${e.id}`} users={otherUsers} shares={e.shares} />
             )}
@@ -89,6 +97,6 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
           recurrenceUntil: e.recurrenceUntil ? fmt(e.recurrenceUntil, "yyyy-MM-dd") : "",
         }}
       />
-    </div>
+    </DetailShell>
   );
 }

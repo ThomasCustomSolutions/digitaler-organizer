@@ -1,3 +1,4 @@
+import { AugenkrebsMusic } from "@/components/augenkrebs-music";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {children}
         <ServiceWorkerRegister />
+        <AugenkrebsMusic />
       </body>
     </html>
   );

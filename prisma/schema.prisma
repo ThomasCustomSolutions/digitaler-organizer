@@ -29,6 +29,8 @@ model User {
   weatherLon    Float     @default(13.41)
   /// Geheimer Schlüssel für das Kalender-Abo (iCal). null = Abo aus
   calendarToken String?   @unique
+  /// Ausgeblendete Bereiche der Übersicht (siehe src/lib/dashboard.ts)
+  dashboardHidden String[] @default([])
   activities    ActivityLog[]
   emailVerified Boolean   @default(false)
   image         String?

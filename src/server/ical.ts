@@ -43,7 +43,7 @@ const VTIMEZONE = [
 /** Kalendertag in lokaler Zeit (Server-Zeitzone) */
 const day = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
 const nextDay = (d: Date) => day(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
-const text = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const text = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 /** Zeilen nach 75 Bytes umbrechen (Fortsetzung beginnt mit Leerzeichen), ohne UTF-8-Zeichen zu zerteilen. */
 function fold(line: string) {
@@ -110,35 +110,7 @@ export async function calendarFeed(token: string, origin: string) {
     "X-PUBLISHED-TTL:PT1H",
     ...VTIMEZONE,
   ];
-  for (const e of events) {
-    lines.push(
-      "BEGIN:VEVENT",
-      `UID:${e.id}@${host}`,
-      `DTSTAMP:${now}`,
-      `LAST-MODIFIED:${utc(e.updatedAt)}`,
-      ...(e.allDay
-        ? [`DTSTART;VALUE=DATE:${day(e.start)}`, `DTEND;VALUE=DATE:${nextDay(e.end)}`]
-        : [`DTSTART;TZID=${TZID}:${local(e.start)}`, `DTEND;TZID=${TZID}:${local(e.end)}`]),
-      `SUMMARY:${text(e.title)}`,
-    );
-    if (e.location) lines.push(`LOCATION:${text(e.location)}`);
-    if (e.description) lines.push(`DESCRIPTION:${text(e.description)}`);
-    lines.push(`URL:${origin}/kalender/${e.id}`, `CLASS:${e.isPublic ? "PUBLIC" : "PRIVATE"}`);
-    if (e.recurrence && RRULE[e.recurrence]) {
-      const until = e.recurrenceUntil ? `;UNTIL=${e.allDay ? day(e.recurrenceUntil) : utc(e.recurrenceUntil)}` : "";
-      lines.push(`RRULE:${RRULE[e.recurrence]}${until}`);
-    }
-    if (e.reminderMinutes !== null) {
-      lines.push(
-        "BEGIN:VALARM",
-        "ACTION:DISPLAY",
-        `DESCRIPTION:${text(e.title)}`,
-        `TRIGGER:-PT${e.reminderMinutes}M`,
-        "END:VALARM",
-      );
-    }
-    lines.push("END:VEVENT");
-  }
+  for (const e of events) lines.push(...eventLines(e, host, origin, now));
   for (const c of contacts) {
     const b = c.birthday!;
     const year = b.getUTCFullYear() > 1900 ? b.getUTCFullYear() : 2000;
@@ -159,4 +131,89 @@ export async function calendarFeed(token: string, origin: string) {
   }
   lines.push("END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+type IcsEvent = {
+  id: string;
+  title: string;
+  description: string | null;
+  location: string | null;
+  start: Date;
+  end: Date;
+  allDay: boolean;
+  isPublic: boolean;
+  recurrence: string | null;
+  recurrenceUntil: Date | null;
+  reminderMinutes: number | null;
+  updatedAt: Date;
+};
+
+function eventLines(e: IcsEvent, host: string, origin: string, now: string) {
+  const lines = [
+    "BEGIN:VEVENT",
+    `UID:${e.id}@${host}`,
+    `DTSTAMP:${now}`,
+    `LAST-MODIFIED:${utc(e.updatedAt)}`,
+    ...(e.allDay
+      ? [`DTSTART;VALUE=DATE:${day(e.start)}`, `DTEND;VALUE=DATE:${nextDay(e.end)}`]
+      : [`DTSTART;TZID=${TZID}:${local(e.start)}`, `DTEND;TZID=${TZID}:${local(e.end)}`]),
+    `SUMMARY:${text(e.title)}`,
+  ];
+  if (e.location) lines.push(`LOCATION:${text(e.location)}`);
+  if (e.description) lines.push(`DESCRIPTION:${text(e.description)}`);
+  lines.push(`URL:${origin}/kalender/${e.id}`, `CLASS:${e.isPublic ? "PUBLIC" : "PRIVATE"}`);
+  const rrule = rruleOf(e);
+  if (rrule) lines.push(`RRULE:${rrule}`);
+  if (e.reminderMinutes !== null) {
+    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${text(e.title)}`, `TRIGGER:-PT${e.reminderMinutes}M`, "END:VALARM");
+  }
+  lines.push("END:VEVENT");
+  return lines;
+}
+
+/** Wiederholungsregel im iCalendar-Format (auch für den Google-Link). */
+export function rruleOf(e: Pick<IcsEvent, "recurrence" | "recurrenceUntil" | "allDay">) {
+  if (!e.recurrence || !RRULE[e.recurrence]) return null;
+  const until = e.recurrenceUntil ? `;UNTIL=${e.allDay ? day(e.recurrenceUntil) : utc(e.recurrenceUntil)}` : "";
+  return `${RRULE[e.recurrence]}${until}`;
+}
+
+/** Ein einzelner Termin als .ics-Datei (Export für Apple, Outlook und andere). */
+export function singleEventIcs(e: IcsEvent, origin: string) {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Organizer//Termin-Export//DE",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    ...VTIMEZONE,
+    ...eventLines(e, new URL(origin).host, origin, utc(new Date())),
+    "END:VCALENDAR",
+  ];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/** Links zum Anlegen des Termins im Google- und Outlook-Webkalender. */
+export function webCalendarLinks(e: IcsEvent, origin: string) {
+  const details = [e.description, `${origin}/kalender/${e.id}`].filter(Boolean).join("\n\n");
+  const dates = e.allDay ? `${day(e.start)}/${nextDay(e.end)}` : `${utc(e.start)}/${utc(e.end)}`;
+  const g = new URLSearchParams({ action: "TEMPLATE", text: e.title, dates, details, ctz: TZID });
+  if (e.location) g.set("location", e.location);
+  const rrule = rruleOf(e);
+  if (rrule) g.set("recur", `RRULE:${rrule}`);
+  const iso = (d: Date) => (e.allDay ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : d.toISOString());
+  const o = new URLSearchParams({
+    path: "/calendar/action/compose",
+    rru: "addevent",
+    subject: e.title,
+    startdt: iso(e.start),
+    enddt: e.allDay ? iso(new Date(e.end.getFullYear(), e.end.getMonth(), e.end.getDate() + 1)) : iso(e.end),
+    body: details,
+    ...(e.allDay && { allday: "true" }),
+    ...(e.location && { location: e.location }),
+  });
+  return {
+    google: `https://calendar.google.com/calendar/render?${g}`,
+    outlook: `https://outlook.live.com/calendar/0/action/compose?${o}`,
+  };
 }

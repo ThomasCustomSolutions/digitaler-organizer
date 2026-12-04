@@ -11,6 +11,7 @@ import { sendPush } from "@/server/push";
 import { isNewsTopic } from "@/lib/news";
 import { findPlace } from "@/server/weather";
 import { logActivity } from "@/server/activity";
+import { WIDGETS } from "@/lib/dashboard";
 import type { FormState } from "@/app/(auth)/actions";
 
 const opt = (max: number) =>
@@ -147,4 +148,14 @@ export async function setCalendarFeed(enabled: boolean) {
     data: { calendarToken: enabled ? randomBytes(24).toString("base64url") : null },
   });
   revalidatePath("/einstellungen");
+}
+
+/** Übersicht anpassen: welche Bereiche ausgeblendet sind. */
+export async function saveDashboard(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const shown = new Set(formData.getAll("widget").map(String));
+  const hidden = WIDGETS.map((w) => w.key).filter((k) => !shown.has(k));
+  await db.user.update({ where: { id: user.id }, data: { dashboardHidden: hidden } });
+  revalidatePath("/");
+  return { message: "Gespeichert." };
 }

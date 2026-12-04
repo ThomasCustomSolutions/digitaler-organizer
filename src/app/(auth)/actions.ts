@@ -133,10 +133,3 @@ export async function resetPassword(_: FormState, formData: FormData): Promise<F
   }
   redirect("/login?reset=1");
 }
-
-export async function logout() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  await auth.api.signOut({ headers: await headers() });
-  if (session) await logActivity({ actor: session.user, action: "abgemeldet", area: "konto", title: "Abmeldung" });
-  redirect("/login");
-}

@@ -13,6 +13,8 @@ import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { Suspense } from "react";
 import { NewsCard, NewsCardSkeleton } from "@/components/news-card";
 import { DayCard } from "@/components/day-card";
+import { DashboardCustomizer } from "@/components/dashboard-customizer";
+import { isWidget, type Widget } from "@/lib/dashboard";
 
 export const metadata = { title: "Übersicht" };
 
@@ -31,8 +33,16 @@ export default async function Dashboard() {
     kontakte: can(user, "kontakte.sehen"),
     dokumente: can(user, "dokumente.sehen"),
   };
+  const hiddenList = await hiddenWidgets(user.id);
+  const hidden = new Set(hiddenList);
+  const on = (w: Widget) => !hidden.has(w);
+  const available: Widget[] = ["tag", "zahlen", "schnell", "termine", "nachrichten"];
+  if (show.aufgaben) available.push("aufgaben");
+  if (show.dokumente) available.push("dokumente");
+  if (show.kontakte) available.push("favoriten");
   // Wer nur Termine sehen darf (z. B. Gäste), bekommt eine schlanke Übersicht
-  if (!show.aufgaben && !show.kontakte && !show.dokumente) return <SimpleDashboard user={user} now={now} />;
+  if (!show.aufgaben && !show.kontakte && !show.dokumente)
+    return <SimpleDashboard user={user} now={now} hidden={hiddenList} />;
 
   // Offene Aufgaben: aus sichtbaren Listen, die mir zugewiesen oder nicht zugewiesen sind
   const openTodoWhere = {
@@ -136,41 +146,46 @@ export default async function Dashboard() {
 
   return (
     <>
-      <div className="mb-6">
-        <p className="text-sm text-muted">{fmt(now, "EEEE, d. MMMM yyyy")}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {greeting(now)}, {user.name.split(" ")[0]}
-        </h1>
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">{fmt(now, "EEEE, d. MMMM yyyy")}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {greeting(now)}, {user.name.split(" ")[0]}
+          </h1>
+        </div>
+        <DashboardCustomizer hidden={hiddenList} available={available} />
       </div>
 
-      <DayCard user={user} now={now} />
+      {on("tag") && <DayCard user={user} now={now} />}
 
       {/* Kennzahlen */}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon, href, tone }) => (
-          <Link
-            key={label}
-            href={href}
-            className="rounded-xl border border-border bg-surface p-4 transition hover:border-accent/50"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted">{label}</span>
-              <Icon
-                className={cn(
-                  "size-4",
-                  tone === "danger" ? "text-danger" : tone === "muted" ? "text-muted" : "text-accent",
-                )}
-              />
-            </div>
-            <p className={cn("mt-2 text-3xl font-semibold tabular-nums", tone === "danger" && "text-danger")}>
-              {value}
-            </p>
-          </Link>
-        ))}
-      </div>
+      {on("zahlen") && (
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {stats.map(({ label, value, icon: Icon, href, tone }) => (
+            <Link
+              key={label}
+              href={href}
+              className="rounded-xl border border-border bg-surface p-4 transition hover:border-accent/50"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted">{label}</span>
+                <Icon
+                  className={cn(
+                    "size-4",
+                    tone === "danger" ? "text-danger" : tone === "muted" ? "text-muted" : "text-accent",
+                  )}
+                />
+              </div>
+              <p className={cn("mt-2 text-3xl font-semibold tabular-nums", tone === "danger" && "text-danger")}>
+                {value}
+              </p>
+            </Link>
+          ))}
+        </div>
+      )}
 
       {/* Schnellaktionen */}
-      {quick.length > 0 && (
+      {on("schnell") && quick.length > 0 && (
         <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
           {quick.map(({ href, label, icon: Icon }) => (
             <Link key={label} href={href} className={cn(buttonClass("secondary", "sm"), "shrink-0")}>
@@ -181,50 +196,52 @@ export default async function Dashboard() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Nächste Termine"
-            icon={<CalendarDays className="size-4 text-accent" />}
-            action={
-              <Link href="/kalender" className="text-sm text-accent hover:underline">
-                Kalender
-              </Link>
-            }
-          />
-          {upcoming.length === 0 ? (
-            <EmptyState title="Keine Termine in den nächsten Tagen" />
-          ) : (
-            <ul className="divide-y divide-border">
-              {upcoming.map((e) => {
-                const running = e.start <= now;
-                return (
-                  <li key={e.key}>
-                    <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
-                      <div className="w-14 shrink-0 text-center">
-                        <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>
-                        <p className="text-lg leading-none font-semibold">{fmt(e.start, "d")}</p>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{e.title}</p>
-                        <p className="truncate text-xs text-muted">
-                          {running
-                            ? "läuft gerade"
-                            : `${relativeDay(e.start)}${e.allDay ? ", ganztags" : `, ${fmt(e.start, "HH:mm")} Uhr`}`}
-                          {e.location && ` · ${e.location}`}
-                        </p>
-                      </div>
-                      {!running && isSameDay(e.start, now) && !e.allDay && (
-                        <span className="shrink-0 text-xs text-accent">{fromNow(e.start)}</span>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
+        {on("termine") && (
+          <Card>
+            <CardHeader
+              title="Nächste Termine"
+              icon={<CalendarDays className="size-4 text-accent" />}
+              action={
+                <Link href="/kalender" className="text-sm text-accent hover:underline">
+                  Kalender
+                </Link>
+              }
+            />
+            {upcoming.length === 0 ? (
+              <EmptyState title="Keine Termine in den nächsten Tagen" />
+            ) : (
+              <ul className="divide-y divide-border">
+                {upcoming.map((e) => {
+                  const running = e.start <= now;
+                  return (
+                    <li key={e.key}>
+                      <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                        <div className="w-14 shrink-0 text-center">
+                          <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>
+                          <p className="text-lg leading-none font-semibold">{fmt(e.start, "d")}</p>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{e.title}</p>
+                          <p className="truncate text-xs text-muted">
+                            {running
+                              ? "läuft gerade"
+                              : `${relativeDay(e.start)}${e.allDay ? ", ganztags" : `, ${fmt(e.start, "HH:mm")} Uhr`}`}
+                            {e.location && ` · ${e.location}`}
+                          </p>
+                        </div>
+                        {!running && isSameDay(e.start, now) && !e.allDay && (
+                          <span className="shrink-0 text-xs text-accent">{fromNow(e.start)}</span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        )}
 
-        {show.aufgaben && (
+        {show.aufgaben && on("aufgaben") && (
           <Card>
             <CardHeader
               title="Meine Aufgaben"
@@ -259,7 +276,7 @@ export default async function Dashboard() {
           </Card>
         )}
 
-        {show.dokumente && (
+        {show.dokumente && on("dokumente") && (
           <Card>
             <CardHeader
               title="Zuletzt abgelegt"
@@ -291,7 +308,7 @@ export default async function Dashboard() {
           </Card>
         )}
 
-        {show.kontakte && (
+        {show.kontakte && on("favoriten") && (
           <Card>
             <CardHeader
               title="Favoriten"
@@ -331,16 +348,27 @@ export default async function Dashboard() {
           </Card>
         )}
 
-        <Suspense fallback={<NewsCardSkeleton />}>
-          <NewsCard userId={user.id} />
-        </Suspense>
+        {on("nachrichten") && (
+          <Suspense fallback={<NewsCardSkeleton />}>
+            <NewsCard userId={user.id} />
+          </Suspense>
+        )}
       </div>
+      {available.every((w) => hidden.has(w)) && (
+        <p className="text-sm text-muted">Alle Bereiche sind ausgeblendet. Über „Anpassen“ holst du sie zurück.</p>
+      )}
     </>
   );
 }
 
 /** Schlanke Übersicht (z. B. für Gäste: nur die kommenden öffentlichen Termine. */
-async function SimpleDashboard({ user, now }: { user: Actor; now: Date }) {
+async function hiddenWidgets(userId: string): Promise<Widget[]> {
+  const u = await db.user.findUnique({ where: { id: userId }, select: { dashboardHidden: true } });
+  return (u?.dashboardHidden ?? []).filter(isWidget);
+}
+
+async function SimpleDashboard({ user, now, hidden }: { user: Actor; now: Date; hidden: Widget[] }) {
+  const on = (w: Widget) => !hidden.includes(w);
   const own = can(user, "kalender.sehen");
   const horizon = addDays(now, 90);
   const events = expandEvents(
@@ -352,58 +380,67 @@ async function SimpleDashboard({ user, now }: { user: Actor; now: Date }) {
     .slice(0, 10);
   return (
     <>
-      <div className="mb-6">
-        <p className="text-sm text-muted">{fmt(now, "EEEE, d. MMMM yyyy")}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {greeting(now)}, {user.name.split(" ")[0]}
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          {own ? "Hier siehst du deine nächsten Termine." : "Du siehst die öffentlichen Termine."}
-        </p>
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">{fmt(now, "EEEE, d. MMMM yyyy")}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {greeting(now)}, {user.name.split(" ")[0]}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {own ? "Hier siehst du deine nächsten Termine." : "Du siehst die öffentlichen Termine."}
+          </p>
+        </div>
+        <DashboardCustomizer hidden={hidden} available={["tag", "termine", "nachrichten"]} />
       </div>
-      <div className="max-w-2xl">
-        <DayCard user={user} now={now} />
-      </div>
-      <Card className="max-w-2xl">
-        <CardHeader
-          title={own ? "Kommende Termine" : "Kommende öffentliche Termine"}
-          icon={<CalendarDays className="size-4 text-accent" />}
-          action={
-            <Link href="/kalender" className="text-sm text-accent hover:underline">
-              Kalender
-            </Link>
-          }
-        />
-        {events.length === 0 ? (
-          <EmptyState title="Keine Termine geplant" />
-        ) : (
-          <ul className="divide-y divide-border">
-            {events.map((e) => (
-              <li key={e.key}>
-                <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
-                  <div className="w-14 shrink-0 text-center">
-                    <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>
-                    <p className="text-lg leading-none font-semibold">{fmt(e.start, "d")}</p>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{e.title}</p>
-                    <p className="truncate text-xs text-muted">
-                      {relativeDay(e.start)}
-                      {e.allDay ? ", ganztags" : `, ${fmt(e.start, "HH:mm")} Uhr`}
-                      {e.location && ` · ${e.location}`}
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <div className="mt-6 max-w-2xl">
-        <Suspense fallback={<NewsCardSkeleton />}>
-          <NewsCard userId={user.id} />
-        </Suspense>
-      </div>
+      {on("tag") && (
+        <div className="max-w-2xl">
+          <DayCard user={user} now={now} />
+        </div>
+      )}
+      {on("termine") && (
+        <Card className="max-w-2xl">
+          <CardHeader
+            title={own ? "Kommende Termine" : "Kommende öffentliche Termine"}
+            icon={<CalendarDays className="size-4 text-accent" />}
+            action={
+              <Link href="/kalender" className="text-sm text-accent hover:underline">
+                Kalender
+              </Link>
+            }
+          />
+          {events.length === 0 ? (
+            <EmptyState title="Keine Termine geplant" />
+          ) : (
+            <ul className="divide-y divide-border">
+              {events.map((e) => (
+                <li key={e.key}>
+                  <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                    <div className="w-14 shrink-0 text-center">
+                      <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>
+                      <p className="text-lg leading-none font-semibold">{fmt(e.start, "d")}</p>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{e.title}</p>
+                      <p className="truncate text-xs text-muted">
+                        {relativeDay(e.start)}
+                        {e.allDay ? ", ganztags" : `, ${fmt(e.start, "HH:mm")} Uhr`}
+                        {e.location && ` · ${e.location}`}
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+      {on("nachrichten") && (
+        <div className="mt-6 max-w-2xl">
+          <Suspense fallback={<NewsCardSkeleton />}>
+            <NewsCard userId={user.id} />
+          </Suspense>
+        </div>
+      )}
     </>
   );
 }
