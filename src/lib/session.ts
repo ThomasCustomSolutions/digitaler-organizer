@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { effectivePermissions, type Perm } from "@/lib/permissions";
+import { loginLabel } from "@/lib/login-name";
 
 export const getSession = cache(async () => {
   return auth.api.getSession({ headers: await headers() });
@@ -14,6 +15,9 @@ export type Actor = {
   id: string;
   name: string;
   email: string;
+  username: string | null;
+  /** E-Mail oder, bei Konten ohne E-Mail, der Benutzername */
+  loginName: string;
   role: string;
   perms: Set<Perm>;
 };
@@ -24,10 +28,18 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   if (!session) return null;
   const u = await db.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, role: true, permissions: true, customPermissions: true },
+    select: { id: true, name: true, email: true, username: true, role: true, permissions: true, customPermissions: true },
   });
   if (!u) return null;
-  return { id: u.id, name: u.name, email: u.email, role: u.role, perms: effectivePermissions(u) };
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    username: u.username,
+    loginName: loginLabel(u),
+    role: u.role,
+    perms: effectivePermissions(u),
+  };
 });
 
 /** Liefert den angemeldeten Nutzer oder leitet zur Anmeldung um. */

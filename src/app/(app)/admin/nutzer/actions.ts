@@ -8,6 +8,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalize } from "@/lib/permissions";
+import { placeholderEmail, USERNAME_RE } from "@/lib/login-name";
 import { requireAdmin } from "@/lib/session";
 import type { FormState } from "@/app/(auth)/actions";
 
@@ -25,19 +26,37 @@ function errorText(e: unknown) {
   throw e;
 }
 
-const createSchema = z.object({
-  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100),
-  email: z.email("Bitte eine gültige E-Mail-Adresse eingeben."),
-  password: z.string().min(8, "Das Passwort braucht mindestens 8 Zeichen."),
-  role: z.enum(["user", "admin", "guest"]),
-});
+const createSchema = z
+  .object({
+    name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100),
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .refine((v) => !v || USERNAME_RE.test(v), "Benutzername: 3 bis 30 Zeichen, nur a-z, 0-9, Punkt, - und _."),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .refine((v) => !v || z.email().safeParse(v).success, "Bitte eine gültige E-Mail-Adresse eingeben."),
+    password: z.string().min(8, "Das Passwort braucht mindestens 8 Zeichen."),
+    role: z.enum(["user", "admin", "guest"]),
+  })
+  .refine((d) => d.username || d.email, "Bitte einen Benutzernamen oder eine E-Mail-Adresse angeben.");
 
 export async function createUser(_: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { username, email, ...rest } = parsed.data;
+  if (username && (await db.user.findUnique({ where: { username } })))
+    return { error: "Dieser Benutzername ist bereits vergeben." };
   try {
-    await auth.api.createUser({ body: parsed.data, headers: await headers() });
+    const { user } = await auth.api.createUser({
+      body: { ...rest, email: email || placeholderEmail(username) },
+      headers: await headers(),
+    });
+    if (username) await db.user.update({ where: { id: user.id }, data: { username } });
   } catch (e) {
     return { error: errorText(e) };
   }

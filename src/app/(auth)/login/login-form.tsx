@@ -20,8 +20,8 @@ export function LoginForm({ resetDone = false }: { resetDone?: boolean }) {
         </p>
       )}
       <ActionForm action={action} className="flex flex-col gap-4">
-        <Field label="E-Mail">
-          <Input name="email" type="email" autoComplete="email" required autoFocus />
+        <Field label="E-Mail oder Benutzername">
+          <Input name="login" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
         </Field>
         <Field label="Passwort">
           <Input name="password" type="password" autoComplete="current-password" required />

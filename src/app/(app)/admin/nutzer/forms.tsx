@@ -9,7 +9,13 @@ import { SubmitButton } from "@/components/submit-button";
 
 export function CreateUserForm() {
   const [open, setOpen] = useState(false);
-  const [state, action] = useActionState(createUser, undefined);
+  // Nach erfolgreichem Anlegen das Formular leeren, bei Fehlern die Eingaben behalten
+  const [created, setCreated] = useState(0);
+  const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof createUser>>, data: FormData) => {
+    const result = await createUser(prev, data);
+    if (result?.message) setCreated((n) => n + 1);
+    return result;
+  }, undefined);
   if (!open)
     return (
       <Button onClick={() => setOpen(true)}>
@@ -24,12 +30,15 @@ export function CreateUserForm() {
           <X className="size-5" />
         </button>
       </div>
-      <ActionForm action={action} className="grid gap-4 sm:grid-cols-2" key={state?.message}>
+      <ActionForm action={action} className="grid gap-4 sm:grid-cols-2" key={created}>
         <Field label="Name">
           <Input name="name" required autoComplete="off" />
         </Field>
-        <Field label="E-Mail">
-          <Input name="email" type="email" required autoComplete="off" />
+        <Field label="Benutzername" hint="Zum Anmelden ohne E-Mail, z. B. test1. Optional, wenn eine E-Mail angegeben ist.">
+          <Input name="username" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} />
+        </Field>
+        <Field label="E-Mail" hint="Optional. Nötig für „Passwort vergessen“ per Mail.">
+          <Input name="email" type="email" autoComplete="off" />
         </Field>
         <Field label="Startpasswort" hint="Mindestens 8 Zeichen. Der Nutzer kann es später ändern.">
           <Input name="password" type="text" minLength={8} required autoComplete="new-password" />

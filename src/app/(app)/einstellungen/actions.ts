@@ -10,11 +10,27 @@ import { requireUser } from "@/lib/session";
 import { sendPush } from "@/server/push";
 import type { FormState } from "@/app/(auth)/actions";
 
-export async function updateName(_: FormState, formData: FormData): Promise<FormState> {
-  await requireUser();
-  const name = z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100).safeParse(formData.get("name"));
-  if (!name.success) return { error: name.error.issues[0].message };
-  await auth.api.updateUser({ body: { name: name.data }, headers: await headers() });
+const opt = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null);
+
+const profileSchema = z.object({
+  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100),
+  position: opt(100),
+  phone: opt(50),
+  mobile: opt(50),
+});
+
+export async function updateProfile(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = profileSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { name, ...contact } = parsed.data;
+  await auth.api.updateUser({ body: { name }, headers: await headers() });
+  await db.user.update({ where: { id: user.id }, data: contact });
   revalidatePath("/", "layout");
   return { message: "Gespeichert." };
 }

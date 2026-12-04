@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </span>
             Organizer
           </Link>
-          <UserMenu name={user.name} email={user.email} isAdmin={isAdmin} theme={theme} />
+          <UserMenu name={user.name} email={user.loginName} isAdmin={isAdmin} theme={theme} />
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-10">
           {children}

@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/session";
 import { Badge, Button, buttonClass, Card, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { fmt } from "@/lib/format";
+import { hasRealEmail } from "@/lib/login-name";
 import { removeUser, toggleBan } from "./actions";
 import { CreateUserForm, ResetPasswordForm, RoleSelect } from "./forms";
 
@@ -47,7 +48,8 @@ export default async function UsersPage() {
                     {self && <Badge tone="success">Du</Badge>}
                   </p>
                   <p className="truncate text-sm text-muted">
-                    {u.email} · seit {fmt(u.createdAt, "d.M.yyyy")}
+                    {[u.username, hasRealEmail(u.email) ? u.email : "keine E-Mail"].filter(Boolean).join(" · ")} · seit{" "}
+                    {fmt(u.createdAt, "d.M.yyyy")}
                   </p>
                 </div>
                 {!self && (

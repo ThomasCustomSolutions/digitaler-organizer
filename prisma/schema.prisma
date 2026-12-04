@@ -15,6 +15,12 @@ model User {
   id            String    @id
   name          String
   email         String    @unique
+  /// Optionaler Benutzername zum Anmelden (für Konten ohne E-Mail)
+  username      String?   @unique
+  /// Kontaktdaten für die Team-Ansicht unter Kontakte (pflegt jeder selbst)
+  position      String?
+  phone         String?
+  mobile        String?
   emailVerified Boolean   @default(false)
   image         String?
   role          String    @default("user")

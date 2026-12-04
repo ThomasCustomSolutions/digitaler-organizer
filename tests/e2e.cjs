@@ -138,10 +138,10 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   globalThis.cur = p2;
   await step('anna login + permissions', async () => {
     await p2.goto(B + '/login');
-    await p2.fill('input[name=email]', 'anna@example.com');
+    await p2.fill('input[name=login]', 'anna@example.com');
     await p2.fill('input[name=password]', 'falsch');
     await p2.click('button[type=submit]');
-    await p2.getByText('E-Mail oder Passwort ist falsch.').waitFor();
+    await p2.getByText('Anmeldedaten sind falsch.').waitFor();
     await p2.fill('input[name=password]', 'anna1234');
     await p2.click('button[type=submit]');
     await p2.waitForURL(B + '/');

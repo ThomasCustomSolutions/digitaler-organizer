@@ -2,17 +2,30 @@
 
 import { ActionForm } from "@/components/action-form";
 import { useActionState } from "react";
-import { changePassword, updateName } from "./actions";
+import { changePassword, updateProfile } from "./actions";
 import { ErrorText, Field, Input } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
-export function NameForm({ name }: { name: string }) {
-  const [state, action] = useActionState(updateName, undefined);
+export type ProfileValues = { name: string; position: string; phone: string; mobile: string };
+
+export function ProfileForm({ values }: { values: ProfileValues }) {
+  const [state, action] = useActionState(updateProfile, undefined);
   return (
     <ActionForm action={action} className="flex flex-col gap-4">
       <Field label="Name">
-        <Input name="name" defaultValue={name} required maxLength={100} />
+        <Input name="name" defaultValue={values.name} required maxLength={100} />
       </Field>
+      <Field label="Funktion oder Abteilung" hint="Optional. Erscheint mit Telefon und Mobil im Team unter Kontakte.">
+        <Input name="position" defaultValue={values.position} maxLength={100} />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Telefon">
+          <Input name="phone" type="tel" defaultValue={values.phone} maxLength={50} />
+        </Field>
+        <Field label="Mobil">
+          <Input name="mobile" type="tel" defaultValue={values.mobile} maxLength={50} />
+        </Field>
+      </div>
       <ErrorText>{state?.error}</ErrorText>
       <div className="flex items-center gap-3">
         <SubmitButton>Speichern</SubmitButton>

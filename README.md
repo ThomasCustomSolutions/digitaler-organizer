@@ -7,11 +7,11 @@ Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installie
 
 | Bereich | Was geht |
 | --- | --- |
-| **Nutzerverwaltung** | Anmeldung mit E-Mail und Passwort, mehrere Nutzer, Rollen *Admin*, *Nutzer* und *Gast*. Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
+| **Nutzerverwaltung** | Anmeldung mit E-Mail oder Benutzername und Passwort (Konten ohne E-Mail möglich, z. B. für Testnutzer), mehrere Nutzer, Rollen *Admin*, *Nutzer* und *Gast*. Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
 | **Rechte** | Einzelrechte pro Nutzer, vom Admin an- und ausschaltbar: je Bereich *Ansehen*, *Anlegen und bearbeiten* und *Alle verwalten*, dazu *Freigeben*. Standard: Admin darf alles, Nutzer alles außer Rechteverwaltung und Einträge anderer löschen, Gast zunächst nichts. Einträge gehören ihrem Ersteller und können einzeln zum *Lesen* oder *Bearbeiten* freigegeben werden. |
 | **Öffentlicher Zugang** | Unter `/oeffentlich` (Link auf der Anmeldeseite) sieht jeder ohne Anmeldung die als öffentlich markierten Termine. |
 | **Kalender** | Monatsansicht mit Tagesliste, Termine anlegen, bearbeiten und löschen, ganztägig oder mit Uhrzeit, Ort und Beschreibung, **privat oder öffentlich** (öffentlich = für alle angemeldeten Nutzer und Gäste sichtbar). **Erinnerung** wählbar (zum Beginn bis 1 Woche vorher) und kommt als Push-Nachricht aufs Handy oder den PC. |
-| **Kontakte** | Anlegen, bearbeiten, löschen, Favoriten. **Suche** über Name, Firma, E-Mail, Telefon, Ort und Notizen, mehrere Suchwörter möglich. Telefonnummern und E-Mails sind direkt antippbar. |
+| **Kontakte** | Anlegen, bearbeiten, löschen, Favoriten. **Suche** über Name, Firma, E-Mail, Telefon, Ort und Notizen, mehrere Suchwörter möglich. Telefonnummern und E-Mails sind direkt antippbar. **Team:** Alle Nutzer der App stehen automatisch mit Funktion, E-Mail und Telefon (pflegt jeder selbst in den Einstellungen) in den Kontakten, mit gemeinsamen Terminen und offenen Aufgaben der Person. |
 | **To-do-Listen** | Mehrere Listen, Aufgaben mit **Status** (Offen, In Arbeit, Erledigt), Priorität, Fälligkeit und zuständiger Person. Abhaken mit einem Klick. Überfällige Aufgaben werden rot markiert. |
 | **Dashboard** | Kennzahlen (Termine heute, offene und überfällige Aufgaben, Dokumente), nächste Termine, eigene Aufgaben, zuletzt abgelegte Dokumente, Favoriten-Kontakte, Schnellaktionen. |
 | **Darstellung** | Umschalter im Profilmenü und in den Einstellungen: System, Hell, Dunkel und *Absolut geisteskranker lustiger Augenkrebs*. Die Wahl wird im Browser gespeichert. |

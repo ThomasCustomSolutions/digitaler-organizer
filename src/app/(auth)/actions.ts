@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 export type FormState = { error?: string; message?: string } | undefined;
 
 const loginSchema = z.object({
-  email: z.email("Bitte eine gültige E-Mail-Adresse eingeben."),
+  login: z.string().trim().min(1, "Bitte E-Mail oder Benutzername eingeben."),
   password: z.string().min(1, "Bitte das Passwort eingeben."),
 });
 
@@ -18,12 +18,20 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
+  // Ohne @ ist es ein Benutzername: zugehörige (ggf. Platzhalter-)Adresse nachschlagen
+  let email = parsed.data.login.toLowerCase();
+  if (!email.includes("@")) {
+    const u = await db.user.findUnique({ where: { username: email }, select: { email: true } });
+    if (!u) return { error: "Benutzername oder Passwort ist falsch." };
+    email = u.email;
+  }
+
   try {
-    await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
+    await auth.api.signInEmail({ body: { email, password: parsed.data.password }, headers: await headers() });
   } catch (e) {
     if (e instanceof APIError) {
       if (e.body?.code === "BANNED_USER") return { error: "Dieses Konto ist gesperrt." };
-      return { error: "E-Mail oder Passwort ist falsch." };
+      return { error: "Anmeldedaten sind falsch." };
     }
     throw e;
   }

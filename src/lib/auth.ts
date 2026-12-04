@@ -15,6 +15,7 @@ const roles = {
 };
 import { db } from "@/lib/db";
 import { resetPasswordMail, sendMail } from "@/server/mail";
+import { hasRealEmail } from "@/lib/login-name";
 
 export const auth = betterAuth({
   // Öffentliche Adresse der App. Auf Render wird RENDER_EXTERNAL_URL automatisch gesetzt.
@@ -29,6 +30,8 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 60,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
+      // Konten ohne echte E-Mail: Passwort setzt ein Admin neu
+      if (!hasRealEmail(user.email)) return;
       // Fehler selbst protokollieren: Better Auth verschluckt sie, damit niemand
       // über die Antwort herausfinden kann, ob eine Adresse registriert ist.
       try {
