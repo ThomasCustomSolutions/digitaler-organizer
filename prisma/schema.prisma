@@ -102,6 +102,8 @@ model Event {
   start             DateTime
   end               DateTime
   allDay            Boolean      @default(false)
+  /// Öffentlich = für alle angemeldeten Nutzer und Gäste sichtbar (nur lesen)
+  isPublic          Boolean      @default(false)
   /// Minuten vor Beginn, zu denen erinnert wird. null = keine Erinnerung
   reminderMinutes   Int?
   /// Zeitpunkt, zu dem erinnert werden soll (start - reminderMinutes)

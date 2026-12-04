@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canEdit, canSee } from "@/server/access";
 import type { FormState } from "@/app/(auth)/actions";
 
@@ -16,27 +16,27 @@ async function editableList(listId: string, userId: string) {
 }
 
 export async function createList(formData: FormData) {
-  const user = await requireUser();
+  const user = await requireMember();
   const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
   const list = await db.todoList.create({ data: { name, ownerId: user.id } });
   redirect(`/aufgaben?liste=${list.id}`);
 }
 
 export async function renameList(listId: string, formData: FormData) {
-  const user = await requireUser();
+  const user = await requireMember();
   const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
   await db.todoList.updateMany({ where: { id: listId, ownerId: user.id }, data: { name } });
   revalidatePath("/aufgaben");
 }
 
 export async function deleteList(listId: string) {
-  const user = await requireUser();
+  const user = await requireMember();
   await db.todoList.deleteMany({ where: { id: listId, ownerId: user.id } });
   redirect("/aufgaben");
 }
 
 export async function quickAddTodo(listId: string, formData: FormData) {
-  const user = await requireUser();
+  const user = await requireMember();
   const title = z.string().trim().min(1).max(200).safeParse(formData.get("title"));
   if (!title.success) return;
   if (!(await editableList(listId, user.id))) return;
@@ -45,7 +45,7 @@ export async function quickAddTodo(listId: string, formData: FormData) {
 }
 
 export async function setTodoStatus(todoId: string, status: z.infer<typeof statusEnum>) {
-  const user = await requireUser();
+  const user = await requireMember();
   statusEnum.parse(status);
   await db.todo.updateMany({
     where: { id: todoId, list: canEdit(user.id) },
@@ -66,7 +66,7 @@ const todoSchema = z.object({
 });
 
 export async function updateTodo(todoId: string, _: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireMember();
   const parsed = todoSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
@@ -102,7 +102,7 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
 }
 
 export async function deleteTodo(todoId: string) {
-  const user = await requireUser();
+  const user = await requireMember();
   const todo = await db.todo.findFirst({ where: { id: todoId, list: canEdit(user.id) } });
   if (todo) await db.todo.delete({ where: { id: todoId } });
   redirect(`/aufgaben${todo ? `?liste=${todo.listId}` : ""}`);

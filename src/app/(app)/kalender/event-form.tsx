@@ -18,6 +18,7 @@ export type EventValues = {
   endDate: string;
   endTime: string;
   reminder: string;
+  isPublic: boolean;
 };
 
 export function EventForm({
@@ -91,6 +92,16 @@ export function EventForm({
               {reminderOptions.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
+            </Select>
+          </Field>
+          <Field
+            label="Sichtbarkeit"
+            hint="Öffentliche Termine sehen alle Nutzer und Gäste (nur lesen)."
+            className="sm:col-span-2"
+          >
+            <Select name="visibility" defaultValue={values.isPublic ? "oeffentlich" : "privat"}>
+              <option value="privat">Privat (nur ich und Personen, mit denen ich teile)</option>
+              <option value="oeffentlich">Öffentlich</option>
             </Select>
           </Field>
           <Field label="Beschreibung" className="sm:col-span-2">

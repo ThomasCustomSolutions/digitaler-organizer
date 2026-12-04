@@ -7,6 +7,7 @@ import { storage } from "@/server/storage";
 export async function GET(request: Request, { params }: RouteContext<"/api/dokumente/[id]">) {
   const session = await getSession();
   if (!session) return new Response("Nicht angemeldet", { status: 401 });
+  if (session.user.role === "guest") return new Response("Kein Zugriff", { status: 403 });
   const { id } = await params;
 
   const doc = await db.document.findFirst({ where: { id, ...canSee(session.user.id) } });

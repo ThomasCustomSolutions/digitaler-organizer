@@ -1,12 +1,12 @@
-import { Ban, ShieldCheck, ShieldOff, Trash2, UserCheck } from "lucide-react";
+import { Ban, Trash2, UserCheck } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { fmt } from "@/lib/format";
-import { removeUser, setRole, toggleBan } from "./actions";
-import { CreateUserForm, ResetPasswordForm } from "./forms";
+import { removeUser, toggleBan } from "./actions";
+import { CreateUserForm, ResetPasswordForm, RoleSelect } from "./forms";
 
 export const metadata = { title: "Nutzerverwaltung" };
 
@@ -34,7 +34,13 @@ export default async function UsersPage() {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     {u.name}
-                    {u.role === "admin" ? <Badge tone="accent">Administrator</Badge> : <Badge>Nutzer</Badge>}
+                    {u.role === "admin" ? (
+                      <Badge tone="accent">Administrator</Badge>
+                    ) : u.role === "guest" ? (
+                      <Badge tone="warning">Gast</Badge>
+                    ) : (
+                      <Badge>Nutzer</Badge>
+                    )}
                     {u.banned && <Badge tone="danger">Gesperrt</Badge>}
                     {self && <Badge tone="success">Du</Badge>}
                   </p>
@@ -45,11 +51,7 @@ export default async function UsersPage() {
                 {!self && (
                   <div className="flex flex-wrap items-center gap-1">
                     <ResetPasswordForm userId={u.id} />
-                    <form action={setRole.bind(null, u.id, u.role === "admin" ? "user" : "admin")}>
-                      <Button variant="ghost" size="sm" title={u.role === "admin" ? "Admin-Rechte entziehen" : "Zum Admin machen"}>
-                        {u.role === "admin" ? <ShieldOff className="size-4" /> : <ShieldCheck className="size-4" />}
-                      </Button>
-                    </form>
+                    <RoleSelect userId={u.id} role={u.role} />
                     <form action={toggleBan.bind(null, u.id, u.banned)}>
                       <Button variant="ghost" size="sm" title={u.banned ? "Entsperren" : "Sperren"}>
                         {u.banned ? <UserCheck className="size-4" /> : <Ban className="size-4" />}
@@ -68,7 +70,7 @@ export default async function UsersPage() {
         </ul>
       </Card>
       <p className="mt-4 text-xs text-muted">
-        Rechte: Administratoren verwalten Konten. Termine, Kontakte, Aufgabenlisten und Dokumente sind privat und
+        Rechte: Administratoren verwalten Konten. Gäste sehen nur öffentliche Termine und können nichts ändern. Termine, Kontakte, Aufgabenlisten und Dokumente sind privat und
         werden vom jeweiligen Eigentümer gezielt zum Lesen oder Bearbeiten freigegeben.
       </p>
     </>

@@ -3,6 +3,7 @@
  * Legt zwei Konten an (falls noch nicht vorhanden):
  *   admin@demo.de / demo1234  (Administrator)
  *   anna@demo.de  / demo1234  (Nutzerin)
+ *   gast@demo.de  / demo1234  (Gast, sieht nur öffentliche Termine)
  */
 import "dotenv/config";
 import { addDays, setHours, setMinutes, startOfDay } from "date-fns";
@@ -12,7 +13,7 @@ import { computeReminderAt } from "@/lib/reminders";
 
 const at = (dayOffset: number, h: number, m = 0) => setMinutes(setHours(addDays(startOfDay(new Date()), dayOffset), h), m);
 
-async function ensureUser(name: string, email: string, role: "admin" | "user") {
+async function ensureUser(name: string, email: string, role: "admin" | "user" | "guest") {
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) return existing;
   await auth.api.createUser({ body: { name, email, password: "demo1234", role } });
@@ -22,6 +23,7 @@ async function ensureUser(name: string, email: string, role: "admin" | "user") {
 async function main() {
   const admin = await ensureUser("Thomas Demo", "admin@demo.de", "admin");
   const anna = await ensureUser("Anna Beispiel", "anna@demo.de", "user");
+  await ensureUser("Gerd Gast", "gast@demo.de", "guest");
 
   if (await db.event.count({ where: { ownerId: admin.id } })) {
     console.log("Demodaten sind schon vorhanden.");
@@ -32,7 +34,8 @@ async function main() {
   const events = [
     { title: "Team-Meeting", start: at(0, 10), end: at(0, 11), location: "Büro, Raum 2", reminderMinutes: 15 },
     { title: "Zahnarzt", start: at(1, 8, 30), end: at(1, 9, 15), location: "Praxis Dr. Weiß", reminderMinutes: 60 },
-    { title: "Elternabend", start: at(3, 19), end: at(3, 20, 30), location: "Grundschule", reminderMinutes: 1440 },
+    { title: "Elternabend", start: at(3, 19), end: at(3, 20, 30), location: "Grundschule", reminderMinutes: 1440, isPublic: true },
+    { title: "Sommerfest im Verein", start: at(8, 15), end: at(8, 22), location: "Vereinsheim", reminderMinutes: 1440, isPublic: true },
     { title: "Urlaub", start: at(10, 0), end: setHours(at(14, 0), 23), allDay: true, reminderMinutes: 2880 },
     { title: "Projektabgabe", start: at(6, 0), end: setHours(at(6, 0), 23), allDay: true, reminderMinutes: 1440 },
   ];

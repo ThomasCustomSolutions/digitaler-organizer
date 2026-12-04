@@ -3,7 +3,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { canSee, permissionOf } from "@/server/access";
+import { canSeeEvent, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
@@ -17,7 +17,7 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
   const user = await requireUser();
   const { id } = await params;
   const e = await db.event.findFirst({
-    where: { id, ...canSee(user.id) },
+    where: { AND: [{ id }, canSeeEvent(user)] },
     include: { shares: true, owner: { select: { name: true } } },
   });
   if (!e) notFound();
@@ -63,6 +63,7 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
           endDate: fmt(e.end, "yyyy-MM-dd"),
           endTime: fmt(e.end, "HH:mm"),
           reminder: e.reminderMinutes === null ? "" : String(e.reminderMinutes),
+          isPublic: e.isPublic,
         }}
       />
     </div>

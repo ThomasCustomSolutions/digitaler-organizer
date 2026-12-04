@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Folder, FolderOpen, Search, Tag, Users, FileText } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canSee } from "@/server/access";
 import { Badge, Card, EmptyState, Input, PageHeader, cn } from "@/components/ui";
 import { FileIcon } from "@/components/file-icon";
@@ -11,7 +11,7 @@ import { UploadForm } from "./upload-form";
 export const metadata = { title: "Dokumente" };
 
 export default async function DocumentsPage({ searchParams }: PageProps<"/dokumente">) {
-  const user = await requireUser();
+  const user = await requireMember();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const folder = typeof sp.ordner === "string" ? sp.ordner : null;

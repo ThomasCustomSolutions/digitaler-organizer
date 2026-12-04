@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus, Search, Star, Users } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canSee } from "@/server/access";
 import { Badge, buttonClass, Card, EmptyState, Input, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
@@ -9,7 +9,7 @@ import { Avatar } from "@/components/user-menu";
 export const metadata = { title: "Kontakte" };
 
 export default async function ContactsPage({ searchParams }: PageProps<"/kontakte">) {
-  const user = await requireUser();
+  const user = await requireMember();
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim() : "";
 

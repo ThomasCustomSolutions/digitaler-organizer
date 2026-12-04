@@ -1,5 +1,5 @@
 import { addHours, startOfHour } from "date-fns";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { fmt } from "@/lib/format";
 import { EventForm } from "../event-form";
@@ -8,7 +8,7 @@ import { createEvent } from "../actions";
 export const metadata = { title: "Neuer Termin" };
 
 export default async function NewEventPage({ searchParams }: PageProps<"/kalender/neu">) {
-  await requireUser();
+  await requireMember();
   const { datum } = await searchParams;
   const day = typeof datum === "string" && /^\d{4}-\d{2}-\d{2}$/.test(datum) ? datum : fmt(new Date(), "yyyy-MM-dd");
 
@@ -30,6 +30,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
           endDate: day,
           endTime: fmt(addHours(start, 1), "HH:mm"),
           reminder: "15",
+          isPublic: false,
         }}
       />
     </div>

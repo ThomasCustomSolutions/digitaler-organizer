@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 
 const shareSchema = z.object({
   type: z.enum(["event", "contact", "todoList", "document"]),
@@ -16,7 +16,7 @@ export type ShareInput = z.infer<typeof shareSchema>;
 
 /** Setzt die Freigaben eines Eintrags neu. Nur der Eigentümer darf das. */
 export async function saveShares(input: ShareInput): Promise<{ error?: string }> {
-  const user = await requireUser();
+  const user = await requireMember();
   const { type, id, entries, path } = shareSchema.parse(input);
 
   const owner = await findOwner(type, id);

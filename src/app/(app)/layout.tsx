@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { CalendarCheck } from "lucide-react";
+import { cookies } from "next/headers";
 import { requireUser } from "@/lib/session";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { BottomNav, SideNav } from "@/components/nav";
 import { UserMenu } from "@/components/user-menu";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const isAdmin = user.role === "admin";
+  const isGuest = user.role === "guest";
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
     <div className="flex min-h-dvh">
@@ -17,7 +21,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </span>
           Organizer
         </Link>
-        <SideNav isAdmin={isAdmin} />
+        <SideNav isAdmin={isAdmin} isGuest={isGuest} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -28,14 +32,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </span>
             Organizer
           </Link>
-          <UserMenu name={user.name} email={user.email} isAdmin={isAdmin} />
+          <UserMenu name={user.name} email={user.email} isAdmin={isAdmin} theme={theme} />
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-10">
           {children}
         </main>
       </div>
 
-      <BottomNav />
+      <BottomNav isGuest={isGuest} />
     </div>
   );
 }

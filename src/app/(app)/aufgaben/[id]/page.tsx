@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canEdit, canSee, permissionOf } from "@/server/access";
 import { PageHeader } from "@/components/ui";
 import { toDateInput } from "@/lib/format";
@@ -12,7 +12,7 @@ import { TodoForm } from "./todo-form";
 export const metadata = { title: "Aufgabe" };
 
 export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) {
-  const user = await requireUser();
+  const user = await requireMember();
   const { id } = await params;
 
   const todo = await db.todo.findFirst({

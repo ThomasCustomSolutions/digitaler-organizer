@@ -15,6 +15,15 @@ export async function requireUser() {
   return session.user;
 }
 
+export const isGuest = (user: { role?: string | null }) => user.role === "guest";
+
+/** Wie requireUser, aber keine Gäste. Gäste landen im Kalender. */
+export async function requireMember() {
+  const user = await requireUser();
+  if (isGuest(user)) redirect("/kalender");
+  return user;
+}
+
 /** Wie requireUser, verlangt aber die Rolle Admin. */
 export async function requireAdmin() {
   const user = await requireUser();

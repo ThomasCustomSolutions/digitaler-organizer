@@ -3,6 +3,16 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
+import { createAccessControl } from "better-auth/plugins/access";
+import { adminAc, defaultStatements } from "better-auth/plugins/admin/access";
+
+// Rollen: admin (verwaltet Konten), user (normaler Nutzer), guest (sieht nur öffentliche Termine)
+const ac = createAccessControl(defaultStatements);
+const roles = {
+  admin: ac.newRole(adminAc.statements),
+  user: ac.newRole({ user: [], session: [] }),
+  guest: ac.newRole({ user: [], session: [] }),
+};
 import { db } from "@/lib/db";
 import { resetPasswordMail, sendMail } from "@/server/mail";
 
@@ -32,7 +42,15 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 30, // 30 Tage angemeldet bleiben
     updateAge: 60 * 60 * 24,
   },
-  plugins: [admin({ defaultRole: "user", adminRoles: ["admin"] }), nextCookies()],
+  plugins: [
+    admin({
+      defaultRole: "user",
+      adminRoles: ["admin"],
+      ac,
+      roles,
+    }),
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

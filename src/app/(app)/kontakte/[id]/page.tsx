@@ -3,7 +3,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
 import { Cake, Mail, MapPin, Pencil, Phone, Smartphone, Star, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canSee, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
@@ -16,7 +16,7 @@ import { deleteContact, updateContact } from "../actions";
 export const metadata = { title: "Kontakt" };
 
 export default async function ContactPage({ params, searchParams }: PageProps<"/kontakte/[id]">) {
-  const user = await requireUser();
+  const user = await requireMember();
   const { id } = await params;
   const { bearbeiten } = await searchParams;
 

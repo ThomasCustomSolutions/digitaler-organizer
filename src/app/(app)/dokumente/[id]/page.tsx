@@ -3,7 +3,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, ExternalLink, Folder, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canSee, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
@@ -16,7 +16,7 @@ import { DocumentForm } from "./document-form";
 export const metadata = { title: "Dokument" };
 
 export default async function DocumentPage({ params }: PageProps<"/dokumente/[id]">) {
-  const user = await requireUser();
+  const user = await requireMember();
   const { id } = await params;
   const d = await db.document.findFirst({
     where: { id, ...canSee(user.id) },

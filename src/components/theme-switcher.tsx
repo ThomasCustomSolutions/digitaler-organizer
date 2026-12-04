@@ -1,0 +1,53 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Laptop, Moon, Sparkles, Sun } from "lucide-react";
+import { setTheme } from "@/app/theme-actions";
+import { themes, type Theme } from "@/lib/theme";
+import { cn } from "@/components/ui";
+
+const icons = { system: Laptop, hell: Sun, dunkel: Moon, augenkrebs: Sparkles } as const;
+
+export function ThemeSwitcher({ current, compact = false }: { current: Theme; compact?: boolean }) {
+  const [theme, setLocal] = useState<Theme>(current);
+  const [, start] = useTransition();
+
+  function choose(t: Theme) {
+    setLocal(t);
+    // sofort umschalten, ohne auf den Server zu warten
+    const root = document.documentElement;
+    if (t === "system") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", t);
+    start(() => setTheme(t));
+  }
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Farbschema"
+      className={cn("grid gap-1 rounded-lg bg-surface-2 p-1", compact ? "grid-cols-4" : "grid-cols-2 sm:grid-cols-4")}
+    >
+      {themes.map(({ value, label }) => {
+        const Icon = icons[value];
+        const active = theme === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={label}
+            onClick={() => choose(value)}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition",
+              active ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
+            )}
+          >
+            <Icon className="size-4 shrink-0" />
+            {!compact && <span className="truncate">{value === "augenkrebs" ? "Augenkrebs" : label}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

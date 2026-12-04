@@ -7,12 +7,13 @@ Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installie
 
 | Bereich | Was geht |
 | --- | --- |
-| **Nutzerverwaltung** | Anmeldung mit E-Mail und Passwort, mehrere Nutzer, Rollen *Administrator* und *Nutzer*. Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
+| **Nutzerverwaltung** | Anmeldung mit E-Mail und Passwort, mehrere Nutzer, Rollen *Administrator*, *Nutzer* und *Gast*. Gäste sehen nur öffentliche Termine (Übersicht und Kalender, nur lesen). Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
 | **Rechte** | Jeder Eintrag gehört seinem Ersteller. Der Eigentümer kann Termine, Kontakte, Aufgabenlisten und Dokumente einzeln für andere freigeben, entweder *Lesen* oder *Bearbeiten*. Löschen und Freigeben darf nur der Eigentümer. |
-| **Kalender** | Monatsansicht mit Tagesliste, Termine anlegen, bearbeiten und löschen, ganztägig oder mit Uhrzeit, Ort und Beschreibung. **Erinnerung** wählbar (zum Beginn bis 1 Woche vorher) und kommt als Push-Nachricht aufs Handy oder den PC. |
+| **Kalender** | Monatsansicht mit Tagesliste, Termine anlegen, bearbeiten und löschen, ganztägig oder mit Uhrzeit, Ort und Beschreibung, **privat oder öffentlich** (öffentlich = für alle angemeldeten Nutzer und Gäste sichtbar). **Erinnerung** wählbar (zum Beginn bis 1 Woche vorher) und kommt als Push-Nachricht aufs Handy oder den PC. |
 | **Kontakte** | Anlegen, bearbeiten, löschen, Favoriten. **Suche** über Name, Firma, E-Mail, Telefon, Ort und Notizen, mehrere Suchwörter möglich. Telefonnummern und E-Mails sind direkt antippbar. |
 | **To-do-Listen** | Mehrere Listen, Aufgaben mit **Status** (Offen, In Arbeit, Erledigt), Priorität, Fälligkeit und zuständiger Person. Abhaken mit einem Klick. Überfällige Aufgaben werden rot markiert. |
 | **Dashboard** | Kennzahlen (Termine heute, offene und überfällige Aufgaben, Dokumente), nächste Termine, eigene Aufgaben, zuletzt abgelegte Dokumente, Favoriten-Kontakte, Schnellaktionen. |
+| **Darstellung** | Umschalter im Profilmenü und in den Einstellungen: System, Hell, Dunkel und *Absolut geisteskranker lustiger Augenkrebs*. Die Wahl wird im Browser gespeichert. |
 | **Dokumente** | Hochladen (mehrere Dateien, bis 20 MB), Ordner (z. B. `Finanzen/2026`) und Schlagwörter, **Suche** nach Name, Beschreibung, Ordner und Schlagwort, Vorschau für Bilder und PDFs, Download. |
 
 ## Technik
@@ -20,7 +21,7 @@ Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installie
 | Baustein | Wahl | Warum |
 | --- | --- | --- |
 | Framework | **Next.js 16** (App Router) mit **TypeScript** | Frontend und Backend in einem Projekt, Server Components laden Daten direkt auf dem Server, Server Actions ersetzen eine eigene REST-API. |
-| Oberfläche | **Tailwind CSS 4**, Icons von **lucide** | Responsive ohne eigene CSS-Dateien. Am Handy gibt es eine untere Navigationsleiste, am PC eine Seitenleiste. Hell- und Dunkelmodus folgen dem System. |
+| Oberfläche | **Tailwind CSS 4**, Icons von **lucide** | Responsive ohne eigene CSS-Dateien. Am Handy gibt es eine untere Navigationsleiste, am PC eine Seitenleiste. Hell- und Dunkelmodus folgen dem System oder werden manuell gewählt. |
 | Datenbank | **PostgreSQL** mit **Prisma 7** | Relationale Daten (Nutzer, Freigaben) passen gut zu SQL, Prisma liefert typsichere Abfragen und Migrationen. |
 | Anmeldung | **Better Auth** mit Admin-Plugin | Sichere Passwort-Speicherung, Sitzungen und Rollenverwaltung, ohne das selbst bauen zu müssen. |
 | Erinnerungen | **Web Push** (VAPID) und **Service Worker** | Benachrichtigungen kommen auch an, wenn die App geschlossen ist. |
@@ -78,7 +79,7 @@ cp .env.example .env          # Werte eintragen (siehe Kommentare)
 npx web-push generate-vapid-keys   # Schlüssel in .env übernehmen
 npm install
 npm run db:migrate            # Tabellen anlegen
-npm run db:seed               # optional: Demodaten (admin@demo.de / demo1234)
+npm run db:seed               # optional: Demodaten (admin@demo.de, anna@demo.de, gast@demo.de, alle demo1234)
 npm run dev                   # http://localhost:3000
 ```
 

@@ -25,7 +25,9 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 }
 
-export function SideNav({ isAdmin }: { isAdmin: boolean }) {
+const guestItems = mainItems.filter((i) => i.href === "/" || i.href === "/kalender");
+
+export function SideNav({ isAdmin, isGuest = false }: { isAdmin: boolean; isGuest?: boolean }) {
   const pathname = usePathname();
   const extra = [
     { href: "/einstellungen", label: "Einstellungen", icon: Settings },
@@ -49,19 +51,20 @@ export function SideNav({ isAdmin }: { isAdmin: boolean }) {
     ));
   return (
     <nav className="flex flex-1 flex-col gap-1">
-      {render(mainItems)}
+      {render(isGuest ? guestItems : mainItems)}
       <div className="my-3 border-t border-border" />
       {render(extra)}
     </nav>
   );
 }
 
-export function BottomNav() {
+export function BottomNav({ isGuest = false }: { isGuest?: boolean }) {
   const pathname = usePathname();
+  const items = isGuest ? [...guestItems, { href: "/einstellungen", label: "Einstellungen", icon: Settings }] : mainItems;
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-      <ul className="grid grid-cols-5">
-        {mainItems.map(({ href, label, icon: Icon }) => (
+      <ul className={cn("grid", isGuest ? "grid-cols-3" : "grid-cols-5")}>
+        {items.map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <Link
               href={href}

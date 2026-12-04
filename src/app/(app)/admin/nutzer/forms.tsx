@@ -3,7 +3,7 @@
 import { ActionForm } from "@/components/action-form";
 import { useActionState, useState } from "react";
 import { KeyRound, UserPlus, X } from "lucide-react";
-import { createUser, resetPassword } from "./actions";
+import { createUser, resetPassword, setRole } from "./actions";
 import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -38,6 +38,7 @@ export function CreateUserForm() {
           <Select name="role" defaultValue="user">
             <option value="user">Nutzer</option>
             <option value="admin">Administrator</option>
+            <option value="guest">Gast (sieht nur öffentliche Termine)</option>
           </Select>
         </Field>
         <div className="sm:col-span-2">
@@ -71,5 +72,24 @@ export function ResetPasswordForm({ userId }: { userId: string }) {
       {state?.error && <span className="text-xs text-danger">{state.error}</span>}
       {state?.message && <span className="text-xs text-success">{state.message}</span>}
     </ActionForm>
+  );
+}
+
+/** Rollenauswahl, speichert direkt beim Ändern. */
+export function RoleSelect({ userId, role }: { userId: string; role: string }) {
+  return (
+    <form action={setRole.bind(null, userId)}>
+      <Select
+        name="role"
+        defaultValue={role}
+        aria-label="Rolle"
+        className="h-8 w-36 text-xs!"
+        onChange={(e) => e.currentTarget.form?.requestSubmit()}
+      >
+        <option value="user">Nutzer</option>
+        <option value="admin">Administrator</option>
+        <option value="guest">Gast</option>
+      </Select>
+    </form>
   );
 }

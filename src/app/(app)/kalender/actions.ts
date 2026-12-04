@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canEdit } from "@/server/access";
 import { computeReminderAt } from "@/lib/reminders";
 import { fmt } from "@/lib/format";
@@ -24,6 +24,7 @@ const eventSchema = z
     endDate: z.string().min(1, "Bitte ein Enddatum angeben."),
     endTime: z.string().optional(),
     reminder: z.string().optional(),
+    visibility: z.enum(["privat", "oeffentlich"]).default("privat"),
   })
   .transform((d) => {
     // Datum und Uhrzeit werden in der Server-Zeitzone (TZ, Standard Europe/Berlin) interpretiert
@@ -35,6 +36,7 @@ const eventSchema = z
       description: d.description || null,
       location: d.location || null,
       allDay: d.allDay,
+      isPublic: d.visibility === "oeffentlich",
       start,
       end,
       reminderMinutes,
@@ -45,7 +47,7 @@ const eventSchema = z
   .refine((d) => d.end >= d.start, "Das Ende darf nicht vor dem Beginn liegen.");
 
 export async function createEvent(_: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireMember();
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   await db.event.create({ data: { ...parsed.data, ownerId: user.id } });
@@ -54,7 +56,7 @@ export async function createEvent(_: FormState, formData: FormData): Promise<For
 }
 
 export async function updateEvent(id: string, _: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireMember();
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
@@ -72,7 +74,7 @@ export async function updateEvent(id: string, _: FormState, formData: FormData):
 }
 
 export async function deleteEvent(id: string) {
-  const user = await requireUser();
+  const user = await requireMember();
   await db.event.deleteMany({ where: { id, ownerId: user.id } });
   revalidatePath("/kalender");
   redirect("/kalender");

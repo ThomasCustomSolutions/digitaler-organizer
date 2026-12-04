@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canEdit } from "@/server/access";
 import { MAX_FILE_BYTES, storage } from "@/server/storage";
 import type { FormState } from "@/app/(auth)/actions";
@@ -33,7 +33,7 @@ function parseTags(v: unknown) {
 }
 
 export async function uploadDocuments(_: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireMember();
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return { error: "Bitte mindestens eine Datei auswählen." };
   const tooBig = files.find((f) => f.size > MAX_FILE_BYTES);
@@ -65,7 +65,7 @@ const metaSchema = z.object({
 });
 
 export async function updateDocument(id: string, _: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireMember();
   const parsed = metaSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const res = await db.document.updateMany({
@@ -83,7 +83,7 @@ export async function updateDocument(id: string, _: FormState, formData: FormDat
 }
 
 export async function deleteDocument(id: string) {
-  const user = await requireUser();
+  const user = await requireMember();
   const doc = await db.document.findFirst({ where: { id, ownerId: user.id } });
   if (doc) {
     await storage.remove(doc.storageKey);

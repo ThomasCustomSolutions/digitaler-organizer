@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { LogOut, Settings, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/(auth)/actions";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import type { Theme } from "@/lib/theme";
 
 export function Avatar({ name, className = "size-8 text-sm" }: { name: string; className?: string }) {
   const initials = name
@@ -19,7 +21,17 @@ export function Avatar({ name, className = "size-8 text-sm" }: { name: string; c
 }
 
 /** Nutzer-Menü als natives <details>, funktioniert ohne JavaScript. */
-export function UserMenu({ name, email, isAdmin }: { name: string; email: string; isAdmin: boolean }) {
+export function UserMenu({
+  name,
+  email,
+  isAdmin,
+  theme,
+}: {
+  name: string;
+  email: string;
+  isAdmin: boolean;
+  theme: Theme;
+}) {
   return (
     <details className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
@@ -29,6 +41,9 @@ export function UserMenu({ name, email, isAdmin }: { name: string; email: string
         <div className="px-3 py-2">
           <p className="truncate text-sm font-medium">{name}</p>
           <p className="truncate text-xs text-muted">{email}</p>
+        </div>
+        <div className="px-2 pb-2">
+          <ThemeSwitcher current={theme} compact />
         </div>
         <div className="my-1 border-t border-border" />
         <Link href="/einstellungen" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">

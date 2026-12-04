@@ -2,8 +2,8 @@ import Link from "next/link";
 import { addDays, endOfDay, isBefore, isSameDay, startOfDay, startOfToday } from "date-fns";
 import { AlertTriangle, CalendarDays, CheckSquare, FileText, Phone, Plus, Star, Upload, UserPlus } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
-import { canSee } from "@/server/access";
+import { isGuest, requireUser } from "@/lib/session";
+import { canSee, canSeeEvent } from "@/server/access";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { FileIcon } from "@/components/file-icon";
@@ -22,6 +22,8 @@ export default async function Dashboard() {
   const now = new Date();
   const today = startOfToday();
 
+  if (isGuest(user)) return <GuestDashboard user={user} now={now} />;
+
   // Offene Aufgaben: aus sichtbaren Listen, die mir zugewiesen oder nicht zugewiesen sind
   const openTodoWhere = {
     status: { not: "ERLEDIGT" as const },
@@ -30,9 +32,9 @@ export default async function Dashboard() {
   };
 
   const [todayEvents, upcoming, openCount, overdueCount, todos, docs, docCount, favorites] = await Promise.all([
-    db.event.count({ where: { AND: [canSee(user.id), { start: { lte: endOfDay(now) } }, { end: { gte: startOfDay(now) } }] } }),
+    db.event.count({ where: { AND: [canSeeEvent(user), { start: { lte: endOfDay(now) } }, { end: { gte: startOfDay(now) } }] } }),
     db.event.findMany({
-      where: { AND: [canSee(user.id), { end: { gte: now } }, { start: { lte: addDays(today, 8) } }] },
+      where: { AND: [canSeeEvent(user), { end: { gte: now } }, { start: { lte: addDays(today, 8) } }] },
       orderBy: { start: "asc" },
       take: 6,
     }),
@@ -217,6 +219,57 @@ export default async function Dashboard() {
           )}
         </Card>
       </div>
+    </>
+  );
+}
+
+/** Übersicht für Gäste: nur die kommenden öffentlichen Termine. */
+async function GuestDashboard({ user, now }: { user: { id: string; name: string; role?: string | null }; now: Date }) {
+  const events = await db.event.findMany({
+    where: { AND: [canSeeEvent(user), { end: { gte: now } }] },
+    orderBy: { start: "asc" },
+    take: 10,
+  });
+  return (
+    <>
+      <div className="mb-6">
+        <p className="text-sm text-muted">{fmt(now, "EEEE, d. MMMM yyyy")}</p>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {greeting(now)}, {user.name.split(" ")[0]}
+        </h1>
+        <p className="mt-1 text-sm text-muted">Du bist als Gast angemeldet und siehst die öffentlichen Termine.</p>
+      </div>
+      <Card className="max-w-2xl">
+        <CardHeader
+          title="Kommende öffentliche Termine"
+          icon={<CalendarDays className="size-4 text-accent" />}
+          action={<Link href="/kalender" className="text-sm text-accent hover:underline">Kalender</Link>}
+        />
+        {events.length === 0 ? (
+          <EmptyState title="Keine öffentlichen Termine geplant" />
+        ) : (
+          <ul className="divide-y divide-border">
+            {events.map((e) => (
+              <li key={e.id}>
+                <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                  <div className="w-14 shrink-0 text-center">
+                    <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>
+                    <p className="text-lg leading-none font-semibold">{fmt(e.start, "d")}</p>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{e.title}</p>
+                    <p className="truncate text-xs text-muted">
+                      {relativeDay(e.start)}
+                      {e.allDay ? ", ganztags" : `, ${fmt(e.start, "HH:mm")} Uhr`}
+                      {e.location && ` · ${e.location}`}
+                    </p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }

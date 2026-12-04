@@ -3,7 +3,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { isBefore, startOfToday } from "date-fns";
 import { CheckSquare, Plus, Trash2, Users } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/session";
 import { canSee, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, cn } from "@/components/ui";
@@ -18,7 +18,7 @@ export const metadata = { title: "Aufgaben" };
 const priorityOrder = { HOCH: 0, MITTEL: 1, NIEDRIG: 2 } as const;
 
 export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">) {
-  const user = await requireUser();
+  const user = await requireMember();
   const { liste } = await searchParams;
 
   let lists = await db.todoList.findMany({

@@ -14,10 +14,10 @@ import {
   startOfWeek,
   subMonths,
 } from "date-fns";
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, Users } from "lucide-react";
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, Globe, MapPin, Plus, Users } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
-import { canSee } from "@/server/access";
+import { isGuest, requireUser } from "@/lib/session";
+import { canSeeEvent } from "@/server/access";
 import { buttonClass, Card, CardHeader, EmptyState, PageHeader, cn } from "@/components/ui";
 import { fmt, relativeDay } from "@/lib/format";
 import { reminderLabel } from "@/lib/reminders";
@@ -43,7 +43,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
   const days = eachDayOfInterval({ start: gridStart, end: gridEnd });
 
   const events = await db.event.findMany({
-    where: { AND: [canSee(user.id), { start: { lte: gridEnd } }, { end: { gte: gridStart } }] },
+    where: { AND: [canSeeEvent(user), { start: { lte: gridEnd } }, { end: { gte: gridStart } }] },
     include: { owner: { select: { name: true } } },
     orderBy: [{ allDay: "desc" }, { start: "asc" }],
   });
@@ -52,6 +52,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
     events.filter((e) => e.start <= endOfDay(day) && e.end >= startOfDay(day));
   const selectedEvents = eventsOn(selected);
 
+  const guest = isGuest(user);
   const monthParam = (d: Date) => fmt(d, "yyyy-MM");
   const dayHref = (d: Date) => `/kalender?tag=${fmt(d, "yyyy-MM-dd")}${isSameMonth(d, month) ? `&monat=${monthParam(month)}` : ""}`;
 
@@ -59,8 +60,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
     <>
       <PageHeader
         title="Kalender"
+        description={guest ? "Als Gast siehst du alle öffentlichen Termine." : undefined}
         action={
-          <Link href={`/kalender/neu?datum=${fmt(selected, "yyyy-MM-dd")}`} className={buttonClass()}>
+          !guest && <Link href={`/kalender/neu?datum=${fmt(selected, "yyyy-MM-dd")}`} className={buttonClass()}>
             <Plus className="size-4" /> Neuer Termin
           </Link>
         }
@@ -137,7 +139,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
           <CardHeader
             title={`${relativeDay(selected)}${relativeDay(selected).includes(",") ? "" : `, ${fmt(selected, "d. MMMM")}`}`}
             action={
-              <Link href={`/kalender/neu?datum=${fmt(selected, "yyyy-MM-dd")}`} className={buttonClass("ghost", "sm")} aria-label="Termin an diesem Tag anlegen">
+              !guest && <Link href={`/kalender/neu?datum=${fmt(selected, "yyyy-MM-dd")}`} className={buttonClass("ghost", "sm")} aria-label="Termin an diesem Tag anlegen">
                 <Plus className="size-4" />
               </Link>
             }
@@ -166,6 +168,12 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
                           <span className="inline-flex items-center gap-1">
                             <Bell className="size-3" />
                             {reminderLabel(e.reminderMinutes)}
+                          </span>
+                        )}
+                        {e.isPublic && (
+                          <span className="inline-flex items-center gap-1">
+                            <Globe className="size-3" />
+                            öffentlich
                           </span>
                         )}
                         {e.ownerId !== user.id && (

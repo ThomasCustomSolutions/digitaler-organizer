@@ -26,7 +26,7 @@ const createSchema = z.object({
   name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100),
   email: z.email("Bitte eine gültige E-Mail-Adresse eingeben."),
   password: z.string().min(8, "Das Passwort braucht mindestens 8 Zeichen."),
-  role: z.enum(["user", "admin"]),
+  role: z.enum(["user", "admin", "guest"]),
 });
 
 export async function createUser(_: FormState, formData: FormData): Promise<FormState> {
@@ -47,8 +47,9 @@ async function guardSelf(userId: string) {
   if (admin.id === userId) throw new Error("Das eigene Konto kann hier nicht geändert werden.");
 }
 
-export async function setRole(userId: string, role: "user" | "admin") {
+export async function setRole(userId: string, formData: FormData) {
   await guardSelf(userId);
+  const role = z.enum(["user", "admin", "guest"]).parse(formData.get("role"));
   await auth.api.setRole({ body: { userId, role }, headers: await headers() });
   revalidatePath("/admin/nutzer");
 }

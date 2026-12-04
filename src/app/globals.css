@@ -20,8 +20,9 @@
   --warning-soft: #fffaeb;
 }
 
+/* Dunkel: automatisch nach System-Einstellung, oder fest gewählt */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #0f1115;
     --surface: #171a21;
     --surface-2: #1f232c;
@@ -38,6 +39,51 @@
     --warning: #fdb022;
     --warning-soft: #33250a;
   }
+}
+
+:root[data-theme="dunkel"] {
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1f232c;
+  --border: #2a2f3a;
+  --text: #e8eaee;
+  --muted: #98a2b3;
+  --accent: #818cf8;
+  --accent-soft: #23264a;
+  --accent-text: #0f1115;
+  --danger: #f97066;
+  --danger-soft: #3a1a18;
+  --success: #47cd89;
+  --success-soft: #12291d;
+  --warning: #fdb022;
+  --warning-soft: #33250a;
+}
+
+:root[data-theme="hell"],
+:root[data-theme="augenkrebs"] {
+  color-scheme: light;
+}
+:root[data-theme="dunkel"] {
+  color-scheme: dark;
+}
+
+/* „Absolut geisteskranker lustiger Augenkrebs“ */
+:root[data-theme="augenkrebs"] {
+  --bg: #ff00e6;
+  --surface: #fffb00;
+  --surface-2: #00ffea;
+  --border: #00ff2a;
+  --text: #2b00ff;
+  --muted: #b40000;
+  --accent: #ff4d00;
+  --accent-soft: #b6ff00;
+  --accent-text: #ffffff;
+  --danger: #ff0000;
+  --danger-soft: #00ff6a;
+  --success: #6a00ff;
+  --success-soft: #ffb3f6;
+  --warning: #0011ff;
+  --warning-soft: #ff9d00;
 }
 
 @theme inline {
@@ -81,5 +127,59 @@ textarea {
   select,
   textarea {
     font-size: 14px;
+  }
+}
+
+/* ---- Augenkrebs-Effekte ---- */
+[data-theme="augenkrebs"] body {
+  font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive;
+  background: linear-gradient(90deg, #ff00e6, #ffea00, #00ffd5, #7a00ff, #ff00e6);
+  background-size: 400% 400%;
+  animation: augenkrebs-bg 6s linear infinite;
+}
+[data-theme="augenkrebs"] h1 {
+  background: linear-gradient(90deg, red, orange, yellow, lime, cyan, blue, magenta, red);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: augenkrebs-rainbow 2s linear infinite;
+  text-shadow: none;
+  transform: rotate(-1.5deg);
+}
+[data-theme="augenkrebs"] .rounded-xl {
+  border-width: 4px;
+  border-style: dashed;
+  box-shadow: 6px 6px 0 #000;
+}
+[data-theme="augenkrebs"] aside,
+[data-theme="augenkrebs"] header {
+  background: repeating-linear-gradient(45deg, #00ff2a 0 20px, #fffb00 20px 40px) !important;
+}
+[data-theme="augenkrebs"] button,
+[data-theme="augenkrebs"] a {
+  transition: transform 0.15s;
+}
+[data-theme="augenkrebs"] button:hover,
+[data-theme="augenkrebs"] a:hover {
+  transform: rotate(-3deg) scale(1.06);
+}
+
+@keyframes augenkrebs-bg {
+  to {
+    background-position: 400% 0;
+  }
+}
+@keyframes augenkrebs-rainbow {
+  to {
+    background-position: 200% center;
+  }
+}
+
+/* Wer Bewegung reduziert haben möchte, bekommt nur die Farben */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="augenkrebs"] body,
+  [data-theme="augenkrebs"] h1 {
+    animation: none;
   }
 }
