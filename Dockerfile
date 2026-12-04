@@ -2,7 +2,8 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# --ignore-scripts: "prisma generate" läuft erst im Build-Schritt, wenn das Schema da ist
+RUN npm ci --ignore-scripts
 
 # --- App bauen ---
 FROM node:22-alpine AS build
@@ -10,7 +11,10 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npx prisma generate && npm run build
+# Platzhalter nur für den Build (Next.js lädt dabei die Module einmal).
+# Zur Laufzeit kommen die echten Werte aus den Umgebungsvariablen von Render.
+RUN npx prisma generate && \
+    BETTER_AUTH_SECRET=build-placeholder-build-placeholder-0000 npm run build
 
 # --- Nur das Nötigste für den Betrieb ---
 FROM node:22-alpine AS run
