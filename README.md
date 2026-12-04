@@ -122,7 +122,13 @@ Aufruf etwa eine Minute. Für den Dauerbetrieb lohnt sich der kleinste bezahlte 
   [Brevo](https://www.brevo.com)-Konto: dort die Absenderadresse bestätigen, unter *SMTP & API → API Keys* einen
   Schlüssel erzeugen und bei Render `BREVO_API_KEY` und `MAIL_FROM` (die bestätigte Adresse) eintragen.
   SMTP, zum Beispiel Gmail, geht nicht, weil Render im kostenlosen Tarif die Mail-Ports blockt.
-- **Durch einen Admin:** In der Nutzerverwaltung über das Schlüssel-Symbol ein neues Passwort setzen.
+- **Konten ohne E-Mail:** Bei „Passwort vergessen?“ den Benutzernamen eingeben. Die Anfrage geht an die Admins
+  (Push-Nachricht, Hinweis oben auf jeder Seite und in der Nutzerverwaltung, höchstens einmal pro Stunde). Der Admin
+  setzt ein Einmal-Passwort (wird zufällig erzeugt) und gibt es persönlich weiter. Beim nächsten Login muss der Nutzer
+  ein eigenes Passwort wählen, vorher kommt er nirgends hin. Die Antwort auf der Seite ist immer gleich, sie verrät
+  also nicht, ob es ein Konto gibt.
+- **Durch einen Admin:** In der Nutzerverwaltung über das Schlüssel-Symbol ein neues Passwort setzen, wahlweise als
+  Einmal-Passwort.
 - **Notfall (Admin ausgesperrt):** Bei Render `ADMIN_RESET_EMAIL` und `ADMIN_RESET_PASSWORD` setzen. Beim nächsten Start
   bekommt das Konto dieses Passwort und Admin-Rechte. **Danach beide Variablen sofort wieder löschen**, sonst wird das
   Passwort bei jedem Neustart erneut gesetzt.

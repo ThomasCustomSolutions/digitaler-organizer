@@ -13,7 +13,8 @@ export default function ForgotPasswordPage() {
     <Card className="p-6">
       <h1 className="mb-1 text-xl font-semibold">Passwort vergessen</h1>
       <p className="mb-5 text-sm text-muted">
-        Gib deine E-Mail-Adresse ein. Du bekommst einen Link, mit dem du ein neues Passwort festlegst.
+        Gib deine E-Mail-Adresse oder deinen Benutzernamen ein. Mit E-Mail bekommst du einen Link für ein neues
+        Passwort. Ohne E-Mail geht die Anfrage an die Administratoren, die dir ein Einmal-Passwort geben.
       </p>
       {state?.message ? (
         <p className="rounded-lg bg-success-soft px-3 py-2 text-sm text-success" role="status">
@@ -21,11 +22,11 @@ export default function ForgotPasswordPage() {
         </p>
       ) : (
         <ActionForm action={action} className="flex flex-col gap-4">
-          <Field label="E-Mail">
-            <Input name="email" type="email" autoComplete="email" required autoFocus />
+          <Field label="E-Mail oder Benutzername">
+            <Input name="login" autoComplete="username" autoCapitalize="none" required autoFocus maxLength={200} />
           </Field>
           <ErrorText>{state?.error}</ErrorText>
-          <SubmitButton pendingText="Wird gesendet …">Link anfordern</SubmitButton>
+          <SubmitButton pendingText="Wird gesendet …">Anfrage senden</SubmitButton>
         </ActionForm>
       )}
       <p className="mt-5 text-sm">

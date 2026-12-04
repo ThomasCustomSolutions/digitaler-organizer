@@ -22,6 +22,7 @@ export const ACTIONS = {
   anmeldung_fehlgeschlagen: "Anmeldung fehlgeschlagen",
   abgemeldet: "abgemeldet",
   passwort: "Passwort geändert",
+  passwort_anfrage: "Passwort angefragt",
   rolle: "Rolle geändert",
   rechte: "Rechte geändert",
   gesperrt: "gesperrt",

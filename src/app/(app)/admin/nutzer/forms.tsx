@@ -2,7 +2,8 @@
 
 import { ActionForm } from "@/components/action-form";
 import { useActionState, useState } from "react";
-import { KeyRound, UserPlus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { KeyRound, RefreshCw, UserPlus, X } from "lucide-react";
 import { createUser, resetPassword, setRole } from "./actions";
 import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -34,7 +35,10 @@ export function CreateUserForm() {
         <Field label="Name">
           <Input name="name" required autoComplete="off" />
         </Field>
-        <Field label="Benutzername" hint="Zum Anmelden ohne E-Mail, z. B. test1. Optional, wenn eine E-Mail angegeben ist.">
+        <Field
+          label="Benutzername"
+          hint="Zum Anmelden ohne E-Mail, z. B. test1. Optional, wenn eine E-Mail angegeben ist."
+        >
           <Input name="username" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} />
         </Field>
         <Field label="E-Mail" hint="Optional. Nötig für „Passwort vergessen“ per Mail.">
@@ -62,21 +66,70 @@ export function CreateUserForm() {
   );
 }
 
-export function ResetPasswordForm({ userId }: { userId: string }) {
+/** Gut lesbares Zufallspasswort ohne verwechselbare Zeichen (l, 1, O, 0) */
+function generatePassword() {
+  const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint32Array(12));
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+export function ResetPasswordForm({ userId, requested = false }: { userId: string; requested?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const router = useRouter();
   const [state, action] = useActionState(resetPassword.bind(null, userId), undefined);
   if (!open)
     return (
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label="Passwort setzen" title="Passwort setzen">
+      <Button
+        variant={requested ? "secondary" : "ghost"}
+        size="sm"
+        onClick={() => {
+          setPassword(generatePassword());
+          setOpen(true);
+        }}
+        aria-label="Passwort setzen"
+        title="Passwort setzen"
+      >
         <KeyRound className="size-4" />
+        {requested && "Einmal-Passwort"}
       </Button>
     );
   return (
     <ActionForm action={action} className="flex w-full flex-wrap items-center gap-2">
-      <Input name="password" type="text" placeholder="Neues Passwort" minLength={8} required className="h-8 max-w-48" />
+      <Input
+        name="password"
+        type="text"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        aria-label="Neues Passwort"
+        minLength={8}
+        required
+        autoComplete="off"
+        className="h-8 max-w-48 font-mono"
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => setPassword(generatePassword())}
+        title="Neu erzeugen"
+      >
+        <RefreshCw className="size-4" />
+      </Button>
+      <label className="flex items-center gap-1.5 text-xs">
+        <input type="checkbox" name="once" defaultChecked /> Einmal-Passwort (beim Login ändern)
+      </label>
       <SubmitButton size="sm">Setzen</SubmitButton>
-      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-        Abbrechen
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          setOpen(false);
+          if (state?.message) router.refresh();
+        }}
+      >
+        Schließen
       </Button>
       {state?.error && <span className="text-xs text-danger">{state.error}</span>}
       {state?.message && <span className="text-xs text-success">{state.message}</span>}

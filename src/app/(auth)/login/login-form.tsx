@@ -21,7 +21,15 @@ export function LoginForm({ resetDone = false }: { resetDone?: boolean }) {
       )}
       <ActionForm action={action} className="flex flex-col gap-4">
         <Field label="E-Mail oder Benutzername">
-          <Input name="login" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
+          <Input
+            name="login"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            autoFocus
+          />
         </Field>
         <Field label="Passwort">
           <Input name="password" type="password" autoComplete="current-password" required />
@@ -32,10 +40,11 @@ export function LoginForm({ resetDone = false }: { resetDone?: boolean }) {
         <ErrorText>{state?.error}</ErrorText>
         <SubmitButton pendingText="Anmelden …">Anmelden</SubmitButton>
       </ActionForm>
-      <p className="mt-5 text-xs text-muted">
-        Noch kein Konto? Neue Konten legt ein Administrator an.
-      </p>
-      <Link href="/oeffentlich" className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-border py-2 text-sm font-medium hover:bg-surface-2">
+      <p className="mt-5 text-xs text-muted">Noch kein Konto? Neue Konten legt ein Administrator an.</p>
+      <Link
+        href="/oeffentlich"
+        className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-border py-2 text-sm font-medium hover:bg-surface-2"
+      >
         <Globe className="size-4" /> Öffentliche Termine ohne Anmeldung ansehen
       </Link>
     </Card>

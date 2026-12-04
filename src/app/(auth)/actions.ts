@@ -7,6 +7,9 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logActivity } from "@/server/activity";
+import { sendPush } from "@/server/push";
+import { getActor } from "@/lib/session";
+import { hasRealEmail, PLACEHOLDER_DOMAIN } from "@/lib/login-name";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -88,17 +91,64 @@ export async function setupFirstAdmin(_: FormState, formData: FormData): Promise
   redirect("/");
 }
 
+const RESET_MESSAGE =
+  "Falls es das Konto gibt, ist die Anfrage unterwegs: per E-Mail mit einem Link oder, bei Konten ohne E-Mail, an die Administratoren. Sie geben dir dann ein Einmal-Passwort.";
+
 export async function requestReset(_: FormState, formData: FormData): Promise<FormState> {
-  const email = z.email("Bitte eine gültige E-Mail-Adresse eingeben.").safeParse(formData.get("email"));
-  if (!email.success) return { error: email.error.issues[0].message };
-  try {
-    await auth.api.requestPasswordReset({ body: { email: email.data, redirectTo: "/passwort-neu" } });
-  } catch (e) {
-    console.error("[password-reset]", e);
-    return { error: "Die E-Mail konnte gerade nicht verschickt werden. Bitte später erneut versuchen." };
+  const input = z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Bitte E-Mail oder Benutzername eingeben.")
+    .max(200)
+    .safeParse(formData.get("login"));
+  if (!input.success) return { error: input.error.issues[0].message };
+
+  let email: string | null = input.data.includes("@") ? input.data : null;
+  if (!email) {
+    const u = await db.user.findUnique({
+      where: { username: input.data },
+      select: { id: true, name: true, email: true, banned: true, passwordRequestedAt: true },
+    });
+    if (u && !u.banned) {
+      if (hasRealEmail(u.email)) email = u.email;
+      else await requestFromAdmins(u);
+    }
   }
-  // Immer dieselbe Antwort, damit niemand herausfinden kann, welche Adressen registriert sind
-  return { message: "Falls es ein Konto mit dieser Adresse gibt, ist eine E-Mail mit einem Link unterwegs." };
+  if (email && !email.endsWith(`@${PLACEHOLDER_DOMAIN}`)) {
+    try {
+      await auth.api.requestPasswordReset({ body: { email, redirectTo: "/passwort-neu" } });
+    } catch (e) {
+      console.error("[password-reset]", e);
+      return { error: "Die E-Mail konnte gerade nicht verschickt werden. Bitte später erneut versuchen." };
+    }
+  }
+  // Immer dieselbe Antwort, damit niemand herausfinden kann, welche Konten es gibt
+  return { message: RESET_MESSAGE };
+}
+
+/** Konto ohne E-Mail: Anfrage für die Admins vormerken und sie per Push benachrichtigen (höchstens stündlich). */
+async function requestFromAdmins(u: { id: string; name: string; passwordRequestedAt: Date | null }) {
+  const recent = u.passwordRequestedAt && Date.now() - u.passwordRequestedAt.getTime() < 60 * 60 * 1000;
+  await db.user.update({ where: { id: u.id }, data: { passwordRequestedAt: new Date() } });
+  if (recent) return;
+  await logActivity({
+    actor: u,
+    action: "passwort_anfrage",
+    area: "konto",
+    title: "Über „Passwort vergessen“",
+    targetId: u.id,
+  });
+  const admins = await db.user.findMany({ where: { role: "admin", banned: false }, select: { id: true } });
+  await sendPush(
+    admins.map((a) => a.id),
+    {
+      title: "Passwort-Anfrage",
+      body: `${u.name} hat das Passwort vergessen und braucht ein Einmal-Passwort.`,
+      url: "/admin/nutzer",
+      tag: `pw-${u.id}`,
+    },
+  ).catch((e) => console.error("[push] Passwort-Anfrage", e));
 }
 
 const resetSchema = z
@@ -132,4 +182,43 @@ export async function resetPassword(_: FormState, formData: FormData): Promise<F
     throw e;
   }
   redirect("/login?reset=1");
+}
+
+const ownPasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Bitte das Einmal-Passwort eingeben."),
+    password: z.string().min(8, "Das Passwort braucht mindestens 8 Zeichen."),
+    password2: z.string(),
+  })
+  .refine((d) => d.password === d.password2, { message: "Die Passwörter stimmen nicht überein." })
+  .refine((d) => d.password !== d.currentPassword, { message: "Bitte ein anderes als das Einmal-Passwort wählen." });
+
+/** Pflicht-Passwortwechsel nach einem Einmal-Passwort vom Admin. */
+export async function setOwnPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const actor = await getActor();
+  if (!actor) redirect("/login");
+  const parsed = ownPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    await auth.api.changePassword({
+      body: {
+        currentPassword: parsed.data.currentPassword,
+        newPassword: parsed.data.password,
+        revokeOtherSessions: true,
+      },
+      headers: await headers(),
+    });
+  } catch (e) {
+    if (e instanceof APIError) return { error: "Das Einmal-Passwort ist falsch." };
+    throw e;
+  }
+  await db.user.update({ where: { id: actor.id }, data: { mustChangePassword: false } });
+  await logActivity({
+    actor,
+    action: "passwort",
+    area: "konto",
+    title: "Eigenes Passwort nach Einmal-Passwort",
+    targetId: actor.id,
+  });
+  redirect("/");
 }

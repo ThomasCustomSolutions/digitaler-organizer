@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CalendarCheck, Search } from "lucide-react";
+import { CalendarCheck, KeyRound, Search } from "lucide-react";
+import { db } from "@/lib/db";
 import { cookies } from "next/headers";
 import { can, requireUser } from "@/lib/session";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -15,6 +16,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     kontakte: can(user, "kontakte.sehen"),
     dokumente: can(user, "dokumente.sehen"),
   };
+  // Hinweis für Admins: offene Passwort-Anfragen von Konten ohne E-Mail
+  const pwRequests = isAdmin ? await db.user.count({ where: { passwordRequestedAt: { not: null } } }) : 0;
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
@@ -58,7 +61,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <UserMenu name={user.name} email={user.loginName} isAdmin={isAdmin} theme={theme} />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-10">
+          {pwRequests > 0 && (
+            <Link
+              href="/admin/nutzer"
+              className="mb-5 flex items-center gap-2 rounded-lg border border-warning bg-warning-soft px-4 py-2.5 text-sm text-warning hover:underline"
+            >
+              <KeyRound className="size-4 shrink-0" />
+              {pwRequests === 1 ? "Eine offene Passwort-Anfrage" : `${pwRequests} offene Passwort-Anfragen`}: in der
+              Nutzerverwaltung ein Einmal-Passwort setzen.
+            </Link>
+          )}
+          {children}
+        </main>
       </div>
 
       <BottomNav sections={sections} />

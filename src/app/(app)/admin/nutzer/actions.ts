@@ -146,19 +146,30 @@ export async function resetPassword(userId: string, _: FormState, formData: Form
   const admin = await requireAdmin();
   const pw = z.string().min(8, "Mindestens 8 Zeichen.").safeParse(formData.get("password"));
   if (!pw.success) return { error: pw.error.issues[0].message };
+  const once = formData.get("once") === "on";
   try {
     await auth.api.setUserPassword({ body: { userId, newPassword: pw.data }, headers: await headers() });
   } catch (e) {
     return { error: errorText(e) };
   }
+  await db.user.update({ where: { id: userId }, data: { mustChangePassword: once, passwordRequestedAt: null } });
   await logActivity({
     actor: admin,
     action: "passwort",
     area: "nutzer",
-    title: `${await nameOf(userId)} (durch Admin)`,
+    title: `${await nameOf(userId)} (durch Admin${once ? ", Einmal-Passwort" : ""})`,
     targetId: userId,
   });
-  return { message: "Passwort gesetzt." };
+  // Kein revalidatePath: sonst verschwindet das Formular samt Bestätigung sofort.
+  // „Schließen“ lädt die Liste neu.
+  return { message: once ? "Einmal-Passwort gesetzt. Bitte persönlich weitergeben." : "Passwort gesetzt." };
+}
+
+/** Offene Passwort-Anfrage verwerfen (z. B. wenn sie nicht vom Nutzer selbst kam). */
+export async function dismissPasswordRequest(userId: string) {
+  await requireAdmin();
+  await db.user.update({ where: { id: userId }, data: { passwordRequestedAt: null } });
+  revalidatePath("/admin/nutzer");
 }
 
 export async function removeUser(userId: string) {

@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { Ban, Sparkles, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
+import { Ban, KeyRound, Sparkles, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { Badge, Button, buttonClass, Card, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
-import { fmt } from "@/lib/format";
+import { fmt, relativeDay } from "@/lib/format";
 import { hasRealEmail } from "@/lib/login-name";
-import { loadDemoData, removeUser, toggleBan } from "./actions";
+import { dismissPasswordRequest, loadDemoData, removeUser, toggleBan } from "./actions";
 import { CreateUserForm, ResetPasswordForm, RoleSelect } from "./forms";
 
 export const metadata = { title: "Nutzerverwaltung" };
@@ -16,6 +16,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
   const me = await requireAdmin();
   const { demo } = await searchParams;
   const users = await db.user.findMany({ orderBy: { createdAt: "asc" } });
+  const requests = users.filter((u) => u.passwordRequestedAt);
 
   return (
     <>
@@ -23,6 +24,36 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
         title="Nutzerverwaltung"
         description="Konten anlegen, Rollen und Rechte vergeben, Zugänge sperren. Nur für Administratoren."
       />
+      {requests.length > 0 && (
+        <Card className="mb-5 border-warning p-4">
+          <p className="flex items-center gap-2 font-medium">
+            <KeyRound className="size-4 text-warning" />
+            {requests.length === 1 ? "Eine offene Passwort-Anfrage" : `${requests.length} offene Passwort-Anfragen`}
+          </p>
+          <p className="mb-3 text-sm text-muted">
+            Diese Konten haben keine E-Mail. Setze ein Einmal-Passwort und gib es der Person persönlich weiter, zum
+            Beispiel am Telefon. Beim nächsten Login muss sie ein eigenes wählen.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {requests.map((u) => (
+              <li key={u.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-medium">{u.name}</span>
+                <span className="text-muted">
+                  ({u.username}) · {relativeDay(u.passwordRequestedAt!)} {fmt(u.passwordRequestedAt!, "HH:mm")} Uhr
+                </span>
+                <span className="ml-auto flex items-center gap-1">
+                  <ResetPasswordForm userId={u.id} requested />
+                  <form action={dismissPasswordRequest.bind(null, u.id)}>
+                    <Button variant="ghost" size="sm">
+                      Verwerfen
+                    </Button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <div className="mb-5">
         <CreateUserForm />
       </div>
@@ -46,6 +77,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                     )}
                     {u.customPermissions && u.role !== "admin" && <Badge>Eigene Rechte</Badge>}
                     {u.banned && <Badge tone="danger">Gesperrt</Badge>}
+                    {u.passwordRequestedAt && <Badge tone="warning">Passwort angefragt</Badge>}
+                    {u.mustChangePassword && <Badge>Einmal-Passwort aktiv</Badge>}
                     {self && <Badge tone="success">Du</Badge>}
                   </p>
                   <p className="truncate text-sm text-muted">
@@ -66,7 +99,13 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                       </Button>
                     </form>
                     <form action={removeUser.bind(null, u.id)}>
-                      <ConfirmButton confirm="Diesen Nutzer mit allen seinen Einträgen endgültig löschen?" variant="ghost" size="sm" title="Löschen (inkl. aller Einträge)" className="text-danger">
+                      <ConfirmButton
+                        confirm="Diesen Nutzer mit allen seinen Einträgen endgültig löschen?"
+                        variant="ghost"
+                        size="sm"
+                        title="Löschen (inkl. aller Einträge)"
+                        className="text-danger"
+                      >
                         <Trash2 className="size-4" />
                       </ConfirmButton>
                     </form>

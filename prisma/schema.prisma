@@ -31,6 +31,10 @@ model User {
   calendarToken String?   @unique
   /// Ausgeblendete Bereiche der Übersicht (siehe src/lib/dashboard.ts)
   dashboardHidden String[] @default([])
+  /// Einmal-Passwort vom Admin: beim nächsten Login muss ein eigenes gewählt werden
+  mustChangePassword Boolean @default(false)
+  /// Offene Anfrage „Passwort vergessen“ (Konten ohne E-Mail), sichtbar für Admins
+  passwordRequestedAt DateTime?
   activities    ActivityLog[]
   emailVerified Boolean   @default(false)
   image         String?

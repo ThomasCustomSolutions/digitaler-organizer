@@ -36,7 +36,9 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
         }
         action={
           <div className="flex items-center gap-2">
-            <Badge tone={isAdmin ? "accent" : u.role === "guest" ? "warning" : "neutral"}>{ROLE_LABELS[u.role] ?? u.role}</Badge>
+            <Badge tone={isAdmin ? "accent" : u.role === "guest" ? "warning" : "neutral"}>
+              {ROLE_LABELS[u.role] ?? u.role}
+            </Badge>
             {!locked && u.customPermissions && (
               <form action={resetPermissions.bind(null, u.id)}>
                 <Button variant="secondary" size="sm">
@@ -55,8 +57,8 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
         saved={saved}
       />
       <p className="mt-4 text-xs text-muted">
-        Öffentliche Termine sieht jeder, auch ohne Anmeldung. „Alle verwalten“ erlaubt, Einträge anderer Nutzer zu sehen,
-        zu ändern und zu löschen. Konten und Rechte verwalten können nur Administratoren.
+        Öffentliche Termine sieht jeder, auch ohne Anmeldung. „Alle verwalten“ erlaubt, Einträge anderer Nutzer zu
+        sehen, zu ändern und zu löschen. Konten und Rechte verwalten können nur Administratoren.
       </p>
     </div>
   );

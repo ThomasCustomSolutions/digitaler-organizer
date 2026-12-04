@@ -20,6 +20,8 @@ export type Actor = {
   loginName: string;
   role: string;
   perms: Set<Perm>;
+  /** Einmal-Passwort vom Admin: erst ein eigenes Passwort wählen */
+  mustChangePassword: boolean;
 };
 
 /** Angemeldeter Nutzer mit seinen aktuellen Rechten (frisch aus der Datenbank) oder null. */
@@ -28,7 +30,16 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   if (!session) return null;
   const u = await db.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, username: true, role: true, permissions: true, customPermissions: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      username: true,
+      role: true,
+      permissions: true,
+      customPermissions: true,
+      mustChangePassword: true,
+    },
   });
   if (!u) return null;
   return {
@@ -39,6 +50,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
     loginName: loginLabel(u),
     role: u.role,
     perms: effectivePermissions(u),
+    mustChangePassword: u.mustChangePassword,
   };
 });
 
@@ -46,6 +58,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
 export async function requireUser() {
   const actor = await getActor();
   if (!actor) redirect("/login");
+  if (actor.mustChangePassword) redirect("/passwort-aendern");
   return actor;
 }
 
