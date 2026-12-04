@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { isBefore, startOfToday } from "date-fns";
-import { CheckSquare, Columns3, List, Plus, Trash2, Users } from "lucide-react";
+import { CheckSquare, Columns3, List, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canShare, permissionOf } from "@/server/access";
@@ -103,7 +103,16 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
                 )}
               >
                 <span className="flex items-center gap-2 truncate">
-                  {l.ownerId !== user.id || l.shares.length > 0 ? <Users className="size-4 shrink-0" /> : null}
+                  {l.shares.length > 0 ? (
+                    <span title="Geteilt">
+                      <Users className="size-4 shrink-0" aria-label="Geteilt" />
+                    </span>
+                  ) : l.ownerId !== user.id ? (
+                    // Nicht geteilt, aber über das Recht „Alle verwalten“ sichtbar
+                    <span title="Nicht geteilt, sichtbar durch dein Recht „Alle verwalten“">
+                      <ShieldCheck className="size-4 shrink-0" aria-label="Sichtbar durch Recht „Alle verwalten“" />
+                    </span>
+                  ) : null}
                   {l.name}
                   {l.ownerId !== user.id && (
                     <span className="font-normal text-muted">· {l.owner.name.split(" ")[0]}</span>
