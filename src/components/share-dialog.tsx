@@ -48,7 +48,18 @@ export function ShareDialog({
 
   return (
     <>
-      <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          // Immer vom aktuellen Eintrag ausgehen: Beim Wechsel zwischen Listen bleibt
+          // die Komponente erhalten, ihr Zustand würde sonst vom vorherigen Eintrag stammen.
+          setLevels(initial);
+          setError(undefined);
+          setOpen(true);
+        }}
+      >
         <Share2 className="size-4" />
         Teilen{count > 0 && ` (${count})`}
       </Button>
