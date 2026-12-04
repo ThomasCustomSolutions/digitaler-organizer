@@ -11,6 +11,8 @@ import { Badge, buttonClass, Card, CardHeader, cn, EmptyState, PageHeader } from
 import { Avatar } from "@/components/user-menu";
 import { fmt, relativeDay } from "@/lib/format";
 import { statusLabel } from "@/lib/todo-labels";
+import { addDays } from "date-fns";
+import { expandEvents, overlapsRange } from "@/lib/recurrence";
 
 export const metadata = { title: "Team" };
 
@@ -23,14 +25,17 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
   const self = m.id === user.id;
   const now = new Date();
 
-  const [events, todos] = await Promise.all([
+  const horizon = addDays(now, 90);
+  const [eventsRaw, todos] = await Promise.all([
     // Kommende Termine, die ich sehen darf und an denen die Person beteiligt ist
     db.event.findMany({
       where: {
-        AND: [canSeeEvent(user), { end: { gte: now } }, { OR: [{ ownerId: m.id }, { shares: { some: { userId: m.id } } }] }],
+        AND: [
+          canSeeEvent(user),
+          overlapsRange(now, horizon),
+          { OR: [{ ownerId: m.id }, { shares: { some: { userId: m.id } } }] },
+        ],
       },
-      orderBy: { start: "asc" },
-      take: 5,
     }),
     // Offene Aufgaben der Person aus Listen, die ich sehen darf
     can(user, "aufgaben.sehen")
@@ -42,6 +47,10 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
         })
       : Promise.resolve(null),
   ]);
+
+  const events = expandEvents(eventsRaw, now, horizon)
+    .sort((a, b) => a.start.getTime() - b.start.getTime())
+    .slice(0, 5);
 
   const rows = [
     m.position && { icon: Briefcase, label: "Funktion", value: m.position, href: undefined },
@@ -112,7 +121,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
           ) : (
             <ul className="divide-y divide-border">
               {events.map((e) => (
-                <li key={e.id}>
+                <li key={e.key}>
                   <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
                     <span className="w-28 shrink-0 text-sm text-muted">
                       {relativeDay(e.start)}

@@ -23,6 +23,10 @@ model User {
   mobile        String?
   /// Gewählte Nachrichtenthemen fürs Dashboard (siehe src/lib/news.ts). Leer = aus
   newsTopics    String[]  @default(["top"])
+  /// Ort für den Wetter-Ausblick. Leer = aus. Standard Berlin (Annahme)
+  weatherCity   String    @default("Berlin")
+  weatherLat    Float     @default(52.52)
+  weatherLon    Float     @default(13.41)
   emailVerified Boolean   @default(false)
   image         String?
   role          String    @default("user")
@@ -116,6 +120,10 @@ model Event {
   allDay            Boolean      @default(false)
   /// Öffentlich = für alle angemeldeten Nutzer und Gäste sichtbar (nur lesen)
   isPublic          Boolean      @default(false)
+  /// Wiederholung (taeglich, woechentlich, zweiwoechentlich, monatlich, jaehrlich). null = einmalig
+  recurrence        String?
+  /// Letzter Tag der Serie (inklusive). null = ohne Ende
+  recurrenceUntil   DateTime?
   /// Minuten vor Beginn, zu denen erinnert wird. null = keine Erinnerung
   reminderMinutes   Int?
   /// Zeitpunkt, zu dem erinnert werden soll (start - reminderMinutes)

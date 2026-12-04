@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { buttonClass, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { reminderOptions } from "@/lib/reminders";
+import { RECURRENCES } from "@/lib/recurrence";
 import type { FormState } from "@/app/(auth)/actions";
 
 export type EventValues = {
@@ -19,6 +20,8 @@ export type EventValues = {
   endTime: string;
   reminder: string;
   isPublic: boolean;
+  recurrence: string;
+  recurrenceUntil: string;
 };
 
 export function EventForm({
@@ -36,6 +39,7 @@ export function EventForm({
   const [allDay, setAllDay] = useState(values.allDay);
   const [startDate, setStartDate] = useState(values.startDate);
   const [endDate, setEndDate] = useState(values.endDate);
+  const [recurrence, setRecurrence] = useState(values.recurrence);
 
   return (
     <Card className="p-5">
@@ -94,6 +98,20 @@ export function EventForm({
               ))}
             </Select>
           </Field>
+          <Field label="Wiederholung">
+            <Select name="recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+              {RECURRENCES.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </Select>
+          </Field>
+          {recurrence ? (
+            <Field label="Serie endet am" hint="Leer lassen für eine Serie ohne Ende.">
+              <Input name="recurrenceUntil" type="date" defaultValue={values.recurrenceUntil} min={startDate} />
+            </Field>
+          ) : (
+            <div className="hidden sm:block" />
+          )}
           <Field
             label="Sichtbarkeit"
             hint="Öffentliche Termine sehen alle Nutzer und Gäste (nur lesen)."

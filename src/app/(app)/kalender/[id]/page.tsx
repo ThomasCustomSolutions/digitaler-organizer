@@ -65,6 +65,8 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
           endTime: fmt(e.end, "HH:mm"),
           reminder: e.reminderMinutes === null ? "" : String(e.reminderMinutes),
           isPublic: e.isPublic,
+          recurrence: e.recurrence ?? "",
+          recurrenceUntil: e.recurrenceUntil ? fmt(e.recurrenceUntil, "yyyy-MM-dd") : "",
         }}
       />
     </div>

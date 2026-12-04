@@ -14,7 +14,8 @@ import {
   startOfWeek,
   subMonths,
 } from "date-fns";
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, Globe, MapPin, Plus, Users } from "lucide-react";
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, Globe, MapPin, Plus, Repeat, Users } from "lucide-react";
+import { recurrenceLabel } from "@/lib/recurrence";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { fmt, relativeDay } from "@/lib/format";
 import { reminderLabel } from "@/lib/reminders";
@@ -45,7 +46,10 @@ export type CalendarEvent = {
   end: Date;
   allDay: boolean;
   isPublic: boolean;
+  recurrence: string | null;
   reminderMinutes: number | null;
+  /** Eindeutig pro Vorkommen (Serien haben mehrere mit derselben id) */
+  key: string;
   ownerId: string;
   owner: { name: string };
 };
@@ -133,12 +137,12 @@ export function MonthCalendar({
                 {/* Mobil: Punkte, Desktop: Titel */}
                 <span className="flex flex-wrap justify-center gap-0.5 sm:hidden">
                   {dayEvents.slice(0, 3).map((e) => (
-                    <span key={e.id} className="size-1.5 rounded-full bg-accent" />
+                    <span key={e.key} className="size-1.5 rounded-full bg-accent" />
                   ))}
                 </span>
                 <span className="hidden flex-col gap-0.5 sm:flex">
                   {dayEvents.slice(0, 3).map((e) => (
-                    <span key={e.id} className="truncate rounded bg-accent-soft px-1 text-[11px] text-accent">
+                    <span key={e.key} className="truncate rounded bg-accent-soft px-1 text-[11px] text-accent">
                       {!e.allDay && isSameDay(e.start, day) && `${fmt(e.start, "HH:mm")} `}
                       {e.title}
                     </span>
@@ -195,6 +199,12 @@ export function MonthCalendar({
                           {reminderLabel(e.reminderMinutes)}
                         </span>
                       )}
+                      {e.recurrence && (
+                        <span className="inline-flex items-center gap-1">
+                          <Repeat className="size-3" />
+                          {recurrenceLabel(e.recurrence)}
+                        </span>
+                      )}
                       {e.isPublic && (
                         <span className="inline-flex items-center gap-1">
                           <Globe className="size-3" />
@@ -215,7 +225,7 @@ export function MonthCalendar({
                 </>
               );
               return (
-                <li key={e.id}>
+                <li key={e.key}>
                   {linkEvents ? (
                     <Link href={`/kalender/${e.id}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
                       {content}

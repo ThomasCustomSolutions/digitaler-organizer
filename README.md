@@ -10,10 +10,10 @@ Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installie
 | **Nutzerverwaltung** | Anmeldung mit E-Mail oder Benutzername und Passwort (Konten ohne E-Mail möglich, z. B. für Testnutzer), mehrere Nutzer, Rollen *Admin*, *Nutzer* und *Gast*. Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
 | **Rechte** | Einzelrechte pro Nutzer, vom Admin an- und ausschaltbar: je Bereich *Ansehen*, *Anlegen und bearbeiten* und *Alle verwalten*, dazu *Freigeben*. Standard: Admin darf alles, Nutzer alles außer Rechteverwaltung und Einträge anderer löschen, Gast zunächst nichts. Einträge gehören ihrem Ersteller und können einzeln zum *Lesen* oder *Bearbeiten* freigegeben werden. |
 | **Öffentlicher Zugang** | Unter `/oeffentlich` (Link auf der Anmeldeseite) sieht jeder ohne Anmeldung die als öffentlich markierten Termine. |
-| **Kalender** | Monatsansicht mit Tagesliste, Termine anlegen, bearbeiten und löschen, ganztägig oder mit Uhrzeit, Ort und Beschreibung, **privat oder öffentlich** (öffentlich = für alle angemeldeten Nutzer und Gäste sichtbar). **Erinnerung** wählbar (zum Beginn bis 1 Woche vorher) und kommt als Push-Nachricht aufs Handy oder den PC. |
+| **Kalender** | Monatsansicht mit Tagesliste, Termine anlegen, bearbeiten und löschen, ganztägig oder mit Uhrzeit, Ort und Beschreibung, **privat oder öffentlich** (öffentlich = für alle angemeldeten Nutzer und Gäste sichtbar). **Erinnerung** wählbar (zum Beginn bis 1 Woche vorher) und kommt als Push-Nachricht aufs Handy oder den PC. **Serientermine**: täglich, wöchentlich, alle 2 Wochen, monatlich oder jährlich, optional mit Enddatum; die Erinnerung gilt für jeden einzelnen Termin der Serie. |
 | **Kontakte** | Anlegen, bearbeiten, löschen, Favoriten. **Suche** über Name, Firma, E-Mail, Telefon, Ort und Notizen, mehrere Suchwörter möglich. Telefonnummern und E-Mails sind direkt antippbar. **Team:** Alle Nutzer der App stehen automatisch mit Funktion, E-Mail und Telefon (pflegt jeder selbst in den Einstellungen) in den Kontakten, mit gemeinsamen Terminen und offenen Aufgaben der Person. |
 | **To-do-Listen** | Mehrere Listen, Aufgaben mit **Status** (Offen, In Arbeit, Erledigt), Priorität, Fälligkeit und zuständiger Person. Abhaken mit einem Klick. Überfällige Aufgaben werden rot markiert. |
-| **Dashboard** | Kennzahlen (Termine heute, offene und überfällige Aufgaben, Dokumente), nächste Termine, eigene Aufgaben, zuletzt abgelegte Dokumente, Favoriten-Kontakte, Schnellaktionen. **Nachrichten** aus offenen Feeds von tagesschau.de und Deutschlandfunk, Themen wählt jeder selbst in den Einstellungen. |
+| **Dashboard** | **„Dein Tag“** ganz oben: kurzer Satz zu heute (Termine, heute fällige und überfällige Aufgaben, nächster Termin) plus Wetter mit 3-Tage-Ausblick von Open-Meteo (Ort in den Einstellungen). Kennzahlen (Termine heute, offene und überfällige Aufgaben, Dokumente), nächste Termine, eigene Aufgaben, zuletzt abgelegte Dokumente, Favoriten-Kontakte, Schnellaktionen. **Nachrichten** aus offenen Feeds von tagesschau.de und Deutschlandfunk, Themen wählt jeder selbst in den Einstellungen. |
 | **Darstellung** | Umschalter im Profilmenü und in den Einstellungen: System, Hell, Dunkel und *Absolut geisteskranker lustiger Augenkrebs*. Die Wahl wird im Browser gespeichert. |
 | **Dokumente** | Hochladen (mehrere Dateien, bis 20 MB), Ordner (z. B. `Finanzen/2026`) und Schlagwörter, **Suche** nach Name, Beschreibung, Ordner und Schlagwort, Vorschau für Bilder, PDFs, Textdateien und CSV-Tabellen, Download. |
 
@@ -134,6 +134,8 @@ iOS zeigt Push-Nachrichten nur für installierte Web-Apps: In Safari **Teilen �
 - Oberfläche auf Deutsch, Zeitzone `Europe/Berlin` (über `TZ` änderbar).
 - Kleine Nutzergruppe (Familie, Team). Alle aktiven Nutzer sehen sich gegenseitig im Freigabe-Dialog.
 - Neue Konten legt nur ein Administrator an. Eine offene Registrierung gibt es bewusst nicht.
+- Wetter: Standardort ist Berlin, jeder Nutzer kann ihn in den Einstellungen ändern oder das Wetter ausblenden. Open-Meteo ist kostenlos und braucht keinen API-Schlüssel.
+- Serientermine werden als ein Eintrag gespeichert und erst bei der Anzeige aufgefächert. Eine Änderung gilt deshalb immer für die ganze Serie.
 
 ## Hilfsmittel
 

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { PasswordForm, ProfileForm } from "./forms";
 import { PushSettings } from "./push-settings";
 import { NewsForm } from "./news-form";
+import { WeatherForm } from "./weather-form";
 
 export const metadata = { title: "Einstellungen" };
 
@@ -15,7 +16,7 @@ export default async function SettingsPage() {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const profile = await db.user.findUniqueOrThrow({
     where: { id: user.id },
-    select: { position: true, phone: true, mobile: true, newsTopics: true },
+    select: { position: true, phone: true, mobile: true, newsTopics: true, weatherCity: true },
   });
   return (
     <div className="max-w-2xl">
@@ -32,6 +33,12 @@ export default async function SettingsPage() {
           <CardHeader title="Benachrichtigungen" />
           <div className="p-4">
             <PushSettings publicKey={process.env.VAPID_PUBLIC_KEY ?? null} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Wetter" />
+          <div className="p-4">
+            <WeatherForm city={profile.weatherCity} />
           </div>
         </Card>
         <Card>

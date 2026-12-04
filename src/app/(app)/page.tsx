@@ -7,10 +7,12 @@ import { canSee, canSeeEvent, permissionOf } from "@/server/access";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { FileIcon } from "@/components/file-icon";
-import { fmt, fromNow, relativeDay } from "@/lib/format";
+import { dateOnly, fmt, fromNow, relativeDay } from "@/lib/format";
 import { TodoItem } from "./aufgaben/todo-item";
+import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { Suspense } from "react";
 import { NewsCard, NewsCardSkeleton } from "@/components/news-card";
+import { DayCard } from "@/components/day-card";
 
 export const metadata = { title: "Übersicht" };
 
@@ -39,21 +41,11 @@ export default async function Dashboard() {
     OR: [{ assigneeId: user.id }, { assigneeId: null }],
   };
 
-  const [todayEvents, upcoming, openCount, overdueCount, todos, docs, docCount, favorites] = await Promise.all([
-    db.event.count({
-      where: {
-        AND: [canSeeEvent(user), { start: { lte: endOfDay(now) } }, { end: { gte: startOfDay(now) } }],
-      },
-    }),
-    db.event.findMany({
-      where: {
-        AND: [canSeeEvent(user), { end: { gte: now } }, { start: { lte: addDays(today, 8) } }],
-      },
-      orderBy: { start: "asc" },
-      take: 6,
-    }),
+  const [todayRaw, upcomingRaw, openCount, overdueCount, todos, docs, docCount, favorites] = await Promise.all([
+    db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(startOfDay(now), endOfDay(now))] } }),
+    db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(now, addDays(today, 8))] } }),
     db.todo.count({ where: openTodoWhere }),
-    db.todo.count({ where: { ...openTodoWhere, dueDate: { lt: today } } }),
+    db.todo.count({ where: { ...openTodoWhere, dueDate: { lt: dateOnly(now) } } }),
     db.todo.findMany({
       where: openTodoWhere,
       include: {
@@ -75,6 +67,11 @@ export default async function Dashboard() {
       take: 6,
     }),
   ]);
+
+  const todayEvents = expandEvents(todayRaw, startOfDay(now), endOfDay(now)).length;
+  const upcoming = expandEvents(upcomingRaw, now, addDays(today, 8))
+    .sort((a, b) => a.start.getTime() - b.start.getTime())
+    .slice(0, 6);
 
   const stats = [
     {
@@ -146,6 +143,8 @@ export default async function Dashboard() {
         </h1>
       </div>
 
+      <DayCard user={user} now={now} />
+
       {/* Kennzahlen */}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, href, tone }) => (
@@ -199,7 +198,7 @@ export default async function Dashboard() {
               {upcoming.map((e) => {
                 const running = e.start <= now;
                 return (
-                  <li key={e.id}>
+                  <li key={e.key}>
                     <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                       <div className="w-14 shrink-0 text-center">
                         <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>
@@ -343,11 +342,14 @@ export default async function Dashboard() {
 /** Schlanke Übersicht (z. B. für Gäste: nur die kommenden öffentlichen Termine. */
 async function SimpleDashboard({ user, now }: { user: Actor; now: Date }) {
   const own = can(user, "kalender.sehen");
-  const events = await db.event.findMany({
-    where: { AND: [canSeeEvent(user), { end: { gte: now } }] },
-    orderBy: { start: "asc" },
-    take: 10,
-  });
+  const horizon = addDays(now, 90);
+  const events = expandEvents(
+    await db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(now, horizon)] } }),
+    now,
+    horizon,
+  )
+    .sort((a, b) => a.start.getTime() - b.start.getTime())
+    .slice(0, 10);
   return (
     <>
       <div className="mb-6">
@@ -358,6 +360,9 @@ async function SimpleDashboard({ user, now }: { user: Actor; now: Date }) {
         <p className="mt-1 text-sm text-muted">
           {own ? "Hier siehst du deine nächsten Termine." : "Du siehst die öffentlichen Termine."}
         </p>
+      </div>
+      <div className="max-w-2xl">
+        <DayCard user={user} now={now} />
       </div>
       <Card className="max-w-2xl">
         <CardHeader
@@ -374,7 +379,7 @@ async function SimpleDashboard({ user, now }: { user: Actor; now: Date }) {
         ) : (
           <ul className="divide-y divide-border">
             {events.map((e) => (
-              <li key={e.id}>
+              <li key={e.key}>
                 <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                   <div className="w-14 shrink-0 text-center">
                     <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>

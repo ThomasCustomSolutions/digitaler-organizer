@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { canDelete, canEdit } from "@/server/access";
-import { computeReminderAt } from "@/lib/reminders";
+import { isRecurrence, nextReminderAt } from "@/lib/recurrence";
 import { fmt } from "@/lib/format";
 import type { FormState } from "@/app/(auth)/actions";
 
@@ -25,12 +25,18 @@ const eventSchema = z
     endTime: z.string().optional(),
     reminder: z.string().optional(),
     visibility: z.enum(["privat", "oeffentlich"]).default("privat"),
+    recurrence: z.string().optional(),
+    recurrenceUntil: z.string().optional(),
   })
   .transform((d) => {
     // Datum und Uhrzeit werden in der Server-Zeitzone (TZ, Standard Europe/Berlin) interpretiert
     const start = new Date(`${d.startDate}T${d.allDay ? "00:00" : d.startTime || "00:00"}`);
     const end = new Date(`${d.endDate}T${d.allDay ? "23:59" : d.endTime || "00:00"}`);
     const reminderMinutes = d.reminder ? Number(d.reminder) : null;
+    const recurrence = isRecurrence(d.recurrence) ? d.recurrence : null;
+    // Serie endet am Ende des gewählten Tages
+    const recurrenceUntil = recurrence && d.recurrenceUntil ? new Date(`${d.recurrenceUntil}T23:59:59`) : null;
+    const series = { start, end, recurrence, recurrenceUntil, allDay: d.allDay, reminderMinutes };
     return {
       title: d.title,
       description: d.description || null,
@@ -40,11 +46,15 @@ const eventSchema = z
       start,
       end,
       reminderMinutes,
-      reminderAt: computeReminderAt(start, d.allDay, reminderMinutes),
+      recurrence,
+      recurrenceUntil,
+      // Bei Serien die nächste anstehende Erinnerung, sonst die des Termins
+      reminderAt: recurrence ? nextReminderAt(series, new Date()) : nextReminderAt(series, new Date(0)),
     };
   })
   .refine((d) => !isNaN(d.start.getTime()) && !isNaN(d.end.getTime()), "Ungültiges Datum.")
-  .refine((d) => d.end >= d.start, "Das Ende darf nicht vor dem Beginn liegen.");
+  .refine((d) => d.end >= d.start, "Das Ende darf nicht vor dem Beginn liegen.")
+  .refine((d) => !d.recurrenceUntil || d.recurrenceUntil >= d.start, "Die Serie darf nicht vor dem ersten Termin enden.");
 
 export async function createEvent(_: FormState, formData: FormData): Promise<FormState> {
   const user = await requirePermission("kalender.anlegen");

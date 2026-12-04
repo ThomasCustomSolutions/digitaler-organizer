@@ -24,3 +24,6 @@ export function formatBytes(bytes: number) {
 export const toDateInput = (d?: Date | null) => (d ? format(d, "yyyy-MM-dd") : "");
 /** Wert für <input type="datetime-local"> */
 export const toDateTimeInput = (d?: Date | null) => (d ? format(d, "yyyy-MM-dd'T'HH:mm") : "");
+
+/** Kalendertag als reiner Datumswert (UTC-Mitternacht), passend zu @db.Date-Feldern wie dueDate. */
+export const dateOnly = (d: Date) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));

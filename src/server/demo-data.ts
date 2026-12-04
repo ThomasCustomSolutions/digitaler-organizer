@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { addDays, nextMonday, setHours, setMinutes, startOfDay } from "date-fns";
 import { db } from "@/lib/db";
-import { computeReminderAt } from "@/lib/reminders";
+import { nextReminderAt } from "@/lib/recurrence";
 import { storage } from "@/server/storage";
 
 /**
@@ -19,6 +19,8 @@ const dateOnly = (offset: number) => {
   const d = addDays(new Date(), offset);
   return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 };
+
+const futureOnly = (d: Date | null) => (d && d > new Date() ? d : null);
 
 /** Minimales, gültiges PDF mit einigen Textzeilen. */
 function makePdf(title: string, lines: string[]) {
@@ -74,17 +76,19 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
     isPublic?: boolean;
     reminderMinutes?: number | null;
     share?: boolean;
+    recurrence?: string;
   };
   const events: E[] = [
-    ...[-7, 0, 7, 14, 21].map((w) => ({
+    {
       title: `${DEMO_MARKER} Team`,
-      start: setHours(addDays(monday, w), 9),
-      end: setMinutes(setHours(addDays(monday, w), 9), 45),
+      start: setHours(addDays(monday, -7), 9),
+      end: setMinutes(setHours(addDays(monday, -7), 9), 45),
       location: "Besprechungsraum 1",
       description: "Wöchentlicher Abgleich: Stand der Projekte, Termine, Urlaube.",
       reminderMinutes: 15,
       share: true,
-    })),
+      recurrence: "woechentlich",
+    },
     { title: "Kundentermin Stadtwerke", start: day(1, 14), end: day(1, 15, 30), location: "Stadtwerke, Haus B", description: "Vorstellung des Organizers, Fragen zur Rechteverwaltung klären.", reminderMinutes: 60, share: true },
     { title: "Zahnarzt", start: day(2, 8, 30), end: day(2, 9, 15), location: "Praxis Dr. Weiß", reminderMinutes: 1440 },
     { title: "Workshop: Prozesse digitalisieren", start: day(3, 13), end: day(3, 17), location: "Schulungsraum", description: "Mit allen Abteilungen. Laptop mitbringen.", reminderMinutes: 1440, share: true },
@@ -108,9 +112,11 @@ export async function fillDemoData(ownerId: string): Promise<{ created: boolean 
         description: e.description ?? null,
         isPublic: e.isPublic ?? false,
         reminderMinutes,
-        reminderAt: computeReminderAt(e.start, allDay, reminderMinutes),
-        // Vergangene Erinnerungen nicht nachträglich verschicken
-        reminderSentAt: e.start < new Date() ? new Date() : null,
+        recurrence: e.recurrence ?? null,
+        // Nur künftige Erinnerungen planen, vergangene nicht nachträglich verschicken
+        reminderAt: futureOnly(
+          nextReminderAt({ ...e, allDay, reminderMinutes, recurrence: e.recurrence ?? null, recurrenceUntil: null }, new Date()),
+        ),
         ownerId,
         shares: e.share ? { create: shareAll(true) } : undefined,
       },

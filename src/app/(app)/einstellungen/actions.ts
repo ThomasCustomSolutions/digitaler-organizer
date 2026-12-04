@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { sendPush } from "@/server/push";
 import { isNewsTopic } from "@/lib/news";
+import { findPlace } from "@/server/weather";
 import type { FormState } from "@/app/(auth)/actions";
 
 const opt = (max: number) =>
@@ -96,4 +97,27 @@ export async function saveNewsTopics(_: FormState, formData: FormData): Promise<
   await db.user.update({ where: { id: user.id }, data: { newsTopics: topics } });
   revalidatePath("/");
   return { message: topics.length ? "Gespeichert." : "Gespeichert. Der Nachrichten-Bereich ist ausgeblendet." };
+}
+
+export async function saveWeatherCity(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const city = z.string().trim().max(100).parse(formData.get("city") ?? "");
+  if (!city) {
+    await db.user.update({ where: { id: user.id }, data: { weatherCity: "" } });
+    revalidatePath("/");
+    return { message: "Wetter ausgeblendet." };
+  }
+  let place;
+  try {
+    place = await findPlace(city);
+  } catch {
+    return { error: "Der Wetterdienst ist gerade nicht erreichbar. Bitte später erneut versuchen." };
+  }
+  if (!place) return { error: `„${city}“ wurde nicht gefunden.` };
+  await db.user.update({
+    where: { id: user.id },
+    data: { weatherCity: place.name, weatherLat: place.lat, weatherLon: place.lon },
+  });
+  revalidatePath("/");
+  return { message: `Gespeichert: ${place.name}.` };
 }

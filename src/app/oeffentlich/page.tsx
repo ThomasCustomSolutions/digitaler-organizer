@@ -4,6 +4,7 @@ import { CalendarCheck, Globe, LogIn } from "lucide-react";
 import { db } from "@/lib/db";
 import { buttonClass } from "@/components/ui";
 import { calendarRange, MonthCalendar } from "@/components/month-calendar";
+import { expandEvents, overlapsRange } from "@/lib/recurrence";
 
 export const metadata = { title: "Öffentliche Termine" };
 
@@ -11,8 +12,8 @@ export const metadata = { title: "Öffentliche Termine" };
 export default async function PublicCalendarPage({ searchParams }: PageProps<"/oeffentlich">) {
   await connection();
   const range = calendarRange(await searchParams);
-  const events = await db.event.findMany({
-    where: { isPublic: true, start: { lte: range.gridEnd }, end: { gte: range.gridStart } },
+  const raw = await db.event.findMany({
+    where: { AND: [{ isPublic: true }, overlapsRange(range.gridStart, range.gridEnd)] },
     select: {
       id: true,
       title: true,
@@ -22,11 +23,13 @@ export default async function PublicCalendarPage({ searchParams }: PageProps<"/o
       end: true,
       allDay: true,
       isPublic: true,
+      recurrence: true,
+      recurrenceUntil: true,
       ownerId: true,
       owner: { select: { name: true } },
     },
-    orderBy: [{ allDay: "desc" }, { start: "asc" }],
   });
+  const events = expandEvents(raw, range.gridStart, range.gridEnd);
 
   return (
     <div className="min-h-dvh">

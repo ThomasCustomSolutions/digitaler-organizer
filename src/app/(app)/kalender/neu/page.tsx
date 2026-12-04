@@ -31,6 +31,8 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
           endTime: fmt(addHours(start, 1), "HH:mm"),
           reminder: "15",
           isPublic: false,
+          recurrence: "",
+          recurrenceUntil: "",
         }}
       />
     </div>

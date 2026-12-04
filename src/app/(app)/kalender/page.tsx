@@ -6,6 +6,7 @@ import { canSeeEvent } from "@/server/access";
 import { buttonClass, PageHeader } from "@/components/ui";
 import { calendarRange, MonthCalendar } from "@/components/month-calendar";
 import { fmt } from "@/lib/format";
+import { expandEvents, overlapsRange } from "@/lib/recurrence";
 
 export const metadata = { title: "Kalender" };
 
@@ -13,11 +14,14 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
   const user = await requireUser();
   const range = calendarRange(await searchParams);
 
-  const events = await db.event.findMany({
-    where: { AND: [canSeeEvent(user), { start: { lte: range.gridEnd } }, { end: { gte: range.gridStart } }] },
-    include: { owner: { select: { name: true } } },
-    orderBy: [{ allDay: "desc" }, { start: "asc" }],
-  });
+  const events = expandEvents(
+    await db.event.findMany({
+      where: { AND: [canSeeEvent(user), overlapsRange(range.gridStart, range.gridEnd)] },
+      include: { owner: { select: { name: true } } },
+    }),
+    range.gridStart,
+    range.gridEnd,
+  );
 
   const canCreate = can(user, "kalender.anlegen");
 
