@@ -10,6 +10,7 @@ import {
   Settings,
   Users,
   ShieldCheck,
+  History,
 } from "lucide-react";
 import { cn } from "@/components/ui";
 
@@ -38,7 +39,12 @@ export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sec
   const pathname = usePathname();
   const extra = [
     { href: "/einstellungen", label: "Einstellungen", icon: Settings },
-    ...(isAdmin ? [{ href: "/admin/nutzer", label: "Nutzerverwaltung", icon: ShieldCheck }] : []),
+    ...(isAdmin
+      ? [
+          { href: "/admin/nutzer", label: "Nutzerverwaltung", icon: ShieldCheck },
+          { href: "/admin/protokoll", label: "Protokoll", icon: History },
+        ]
+      : []),
   ];
   const render = (items: typeof mainItems) =>
     items.map(({ href, label, icon: Icon }) => (
@@ -47,9 +53,7 @@ export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sec
         href={href}
         className={cn(
           "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition",
-          isActive(pathname, href)
-            ? "bg-accent-soft text-accent"
-            : "text-muted hover:bg-surface-2 hover:text-text",
+          isActive(pathname, href) ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-text",
         )}
       >
         <Icon className="size-[18px]" />
@@ -69,7 +73,8 @@ export function BottomNav({ sections }: { sections: Sections }) {
   const pathname = usePathname();
   const visible = visibleItems(sections);
   // Bei weniger Bereichen ist Platz für die Einstellungen
-  const items = visible.length < 5 ? [...visible, { href: "/einstellungen", label: "Einstellungen", icon: Settings }] : visible;
+  const items =
+    visible.length < 5 ? [...visible, { href: "/einstellungen", label: "Einstellungen", icon: Settings }] : visible;
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>

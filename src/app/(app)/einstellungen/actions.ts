@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/session";
 import { sendPush } from "@/server/push";
 import { isNewsTopic } from "@/lib/news";
 import { findPlace } from "@/server/weather";
+import { logActivity } from "@/server/activity";
 import type { FormState } from "@/app/(auth)/actions";
 
 const opt = (max: number) =>
@@ -46,18 +47,29 @@ const pwSchema = z
   .refine((d) => d.newPassword === d.newPassword2, { message: "Die neuen Passwörter stimmen nicht überein." });
 
 export async function changePassword(_: FormState, formData: FormData): Promise<FormState> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = pwSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   try {
     await auth.api.changePassword({
-      body: { currentPassword: parsed.data.currentPassword, newPassword: parsed.data.newPassword, revokeOtherSessions: true },
+      body: {
+        currentPassword: parsed.data.currentPassword,
+        newPassword: parsed.data.newPassword,
+        revokeOtherSessions: true,
+      },
       headers: await headers(),
     });
   } catch (e) {
     if (e instanceof APIError) return { error: "Das aktuelle Passwort ist falsch." };
     throw e;
   }
+  await logActivity({
+    actor: user,
+    action: "passwort",
+    area: "konto",
+    title: "In den Einstellungen",
+    targetId: user.id,
+  });
   return { message: "Passwort geändert. Andere Geräte wurden abgemeldet." };
 }
 
@@ -101,7 +113,11 @@ export async function saveNewsTopics(_: FormState, formData: FormData): Promise<
 
 export async function saveWeatherCity(_: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
-  const city = z.string().trim().max(100).parse(formData.get("city") ?? "");
+  const city = z
+    .string()
+    .trim()
+    .max(100)
+    .parse(formData.get("city") ?? "");
   if (!city) {
     await db.user.update({ where: { id: user.id }, data: { weatherCity: "" } });
     revalidatePath("/");

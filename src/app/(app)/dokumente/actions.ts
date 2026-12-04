@@ -9,6 +9,7 @@ import { requirePermission } from "@/lib/session";
 import { canDelete, canEdit } from "@/server/access";
 import { MAX_FILE_BYTES, storage } from "@/server/storage";
 import type { FormState } from "@/app/(auth)/actions";
+import { logActivity } from "@/server/activity";
 
 /** "Steuern / 2026/" -> "Steuern/2026" */
 function normalizeFolder(v: unknown) {
@@ -54,6 +55,7 @@ export async function uploadDocuments(_: FormState, formData: FormData): Promise
       await db.document.delete({ where: { id: doc.id } });
       throw e;
     }
+    await logActivity({ actor: user, action: "hochgeladen", area: "dokumente", title: doc.name, targetId: doc.id });
   }
   revalidatePath("/dokumente");
   redirect(`/dokumente${folder ? `?ordner=${encodeURIComponent(folder)}` : ""}`);
@@ -78,6 +80,7 @@ export async function updateDocument(id: string, _: FormState, formData: FormDat
     },
   });
   if (res.count === 0) return { error: "Keine Berechtigung." };
+  await logActivity({ actor: user, action: "geaendert", area: "dokumente", title: parsed.data.name, targetId: id });
   revalidatePath("/dokumente");
   return { message: "Gespeichert." };
 }
@@ -88,6 +91,7 @@ export async function deleteDocument(id: string) {
   if (doc) {
     await storage.remove(doc.storageKey);
     await db.document.delete({ where: { id } });
+    await logActivity({ actor: user, action: "geloescht", area: "dokumente", title: doc.name, targetId: id });
   }
   revalidatePath("/dokumente");
   redirect("/dokumente");

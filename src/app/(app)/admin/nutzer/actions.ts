@@ -7,10 +7,11 @@ import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { normalize } from "@/lib/permissions";
+import { normalize, ROLE_LABELS } from "@/lib/permissions";
 import { placeholderEmail, USERNAME_RE } from "@/lib/login-name";
 import { fillDemoData } from "@/server/demo-data";
 import { requireAdmin } from "@/lib/session";
+import { logActivity } from "@/server/activity";
 import type { FormState } from "@/app/(auth)/actions";
 
 // Alle Aktionen laufen über die Admin-API von Better Auth. Sie prüft die
@@ -46,7 +47,7 @@ const createSchema = z
   .refine((d) => d.username || d.email, "Bitte einen Benutzernamen oder eine E-Mail-Adresse angeben.");
 
 export async function createUser(_: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { username, email, ...rest } = parsed.data;
@@ -58,6 +59,13 @@ export async function createUser(_: FormState, formData: FormData): Promise<Form
       headers: await headers(),
     });
     if (username) await db.user.update({ where: { id: user.id }, data: { username } });
+    await logActivity({
+      actor: admin,
+      action: "angelegt",
+      area: "nutzer",
+      title: `${rest.name} (${ROLE_LABELS[rest.role]})`,
+      targetId: user.id,
+    });
   } catch (e) {
     return { error: errorText(e) };
   }
@@ -68,42 +76,74 @@ export async function createUser(_: FormState, formData: FormData): Promise<Form
 async function guardSelf(userId: string) {
   const admin = await requireAdmin();
   if (admin.id === userId) throw new Error("Das eigene Konto kann hier nicht geändert werden.");
+  return admin;
 }
 
+const nameOf = async (userId: string) =>
+  (await db.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "Unbekannt";
+
 export async function setRole(userId: string, formData: FormData) {
-  await guardSelf(userId);
+  const admin = await guardSelf(userId);
   const role = z.enum(["user", "admin", "guest"]).parse(formData.get("role"));
   await auth.api.setRole({ body: { userId, role }, headers: await headers() });
   // Neue Rolle = deren Standardrechte
   await db.user.update({ where: { id: userId }, data: { customPermissions: false, permissions: [] } });
+  await logActivity({
+    actor: admin,
+    action: "rolle",
+    area: "nutzer",
+    title: `${await nameOf(userId)} → ${ROLE_LABELS[role]}`,
+    targetId: userId,
+  });
   revalidatePath("/admin/nutzer");
 }
 
 /** Speichert die Einzelrechte eines Nutzers (überschreibt die Standardrechte der Rolle). */
 export async function setPermissions(userId: string, _: FormState, formData: FormData): Promise<FormState> {
-  await guardSelf(userId);
+  const admin = await guardSelf(userId);
   const perms = [...normalize(formData.getAll("perm").map(String))];
   await db.user.update({ where: { id: userId }, data: { customPermissions: true, permissions: perms } });
+  await logActivity({
+    actor: admin,
+    action: "rechte",
+    area: "nutzer",
+    title: `${await nameOf(userId)}: ${perms.length} Einzelrechte`,
+    targetId: userId,
+  });
   revalidatePath("/admin/nutzer");
   redirect(`/admin/nutzer/${userId}?gespeichert`);
 }
 
 /** Setzt die Rechte zurück auf die Standardrechte der Rolle. */
 export async function resetPermissions(userId: string) {
-  await guardSelf(userId);
+  const admin = await guardSelf(userId);
   await db.user.update({ where: { id: userId }, data: { customPermissions: false, permissions: [] } });
+  await logActivity({
+    actor: admin,
+    action: "rechte",
+    area: "nutzer",
+    title: `${await nameOf(userId)}: Standardrechte der Rolle`,
+    targetId: userId,
+  });
   revalidatePath("/admin/nutzer");
 }
 
 export async function toggleBan(userId: string, banned: boolean) {
-  await guardSelf(userId);
+  const admin = await guardSelf(userId);
   if (banned) await auth.api.unbanUser({ body: { userId }, headers: await headers() });
   else await auth.api.banUser({ body: { userId }, headers: await headers() });
+  await logActivity({
+    actor: admin,
+    action: banned ? "entsperrt" : "gesperrt",
+    area: "nutzer",
+    title: await nameOf(userId),
+    targetId: userId,
+  });
   revalidatePath("/admin/nutzer");
 }
 
 export async function resetPassword(userId: string, _: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const pw = z.string().min(8, "Mindestens 8 Zeichen.").safeParse(formData.get("password"));
   if (!pw.success) return { error: pw.error.issues[0].message };
   try {
@@ -111,12 +151,21 @@ export async function resetPassword(userId: string, _: FormState, formData: Form
   } catch (e) {
     return { error: errorText(e) };
   }
+  await logActivity({
+    actor: admin,
+    action: "passwort",
+    area: "nutzer",
+    title: `${await nameOf(userId)} (durch Admin)`,
+    targetId: userId,
+  });
   return { message: "Passwort gesetzt." };
 }
 
 export async function removeUser(userId: string) {
-  await guardSelf(userId);
+  const admin = await guardSelf(userId);
+  const name = await nameOf(userId);
   await auth.api.removeUser({ body: { userId }, headers: await headers() });
+  await logActivity({ actor: admin, action: "geloescht", area: "nutzer", title: name, targetId: userId });
   revalidatePath("/admin/nutzer");
 }
 
@@ -124,6 +173,8 @@ export async function removeUser(userId: string) {
 export async function loadDemoData() {
   const admin = await requireAdmin();
   const { created } = await fillDemoData(admin.id);
+  if (created)
+    await logActivity({ actor: admin, action: "demo", area: "nutzer", title: "Beispieldaten im eigenen Konto" });
   revalidatePath("/", "layout");
   redirect(`/admin/nutzer?demo=${created ? "ok" : "vorhanden"}`);
 }

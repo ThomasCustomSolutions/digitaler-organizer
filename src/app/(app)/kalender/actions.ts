@@ -10,6 +10,7 @@ import { linksFromForm } from "@/server/event-links";
 import { isRecurrence, nextReminderAt } from "@/lib/recurrence";
 import { fmt } from "@/lib/format";
 import type { FormState } from "@/app/(auth)/actions";
+import { logActivity } from "@/server/activity";
 
 const eventSchema = z
   .object({
@@ -55,16 +56,25 @@ const eventSchema = z
   })
   .refine((d) => !isNaN(d.start.getTime()) && !isNaN(d.end.getTime()), "Ungültiges Datum.")
   .refine((d) => d.end >= d.start, "Das Ende darf nicht vor dem Beginn liegen.")
-  .refine((d) => !d.recurrenceUntil || d.recurrenceUntil >= d.start, "Die Serie darf nicht vor dem ersten Termin enden.");
+  .refine(
+    (d) => !d.recurrenceUntil || d.recurrenceUntil >= d.start,
+    "Die Serie darf nicht vor dem ersten Termin enden.",
+  );
 
 export async function createEvent(_: FormState, formData: FormData): Promise<FormState> {
   const user = await requirePermission("kalender.anlegen");
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const links = await linksFromForm(user, formData);
-  await db.event.create({
-    data: { ...parsed.data, ownerId: user.id, contacts: { connect: links.contacts }, documents: { connect: links.documents } },
+  const ev = await db.event.create({
+    data: {
+      ...parsed.data,
+      ownerId: user.id,
+      contacts: { connect: links.contacts },
+      documents: { connect: links.documents },
+    },
   });
+  await logActivity({ actor: user, action: "angelegt", area: "kalender", title: ev.title, targetId: ev.id });
   revalidatePath("/kalender");
   redirect(`/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`);
 }
@@ -89,13 +99,18 @@ export async function updateEvent(id: string, _: FormState, formData: FormData):
       documents: { set: links.documents },
     },
   });
+  await logActivity({ actor: user, action: "geaendert", area: "kalender", title: parsed.data.title, targetId: id });
   revalidatePath("/kalender");
   redirect(`/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`);
 }
 
 export async function deleteEvent(id: string) {
   const user = await requirePermission("kalender.anlegen");
-  await db.event.deleteMany({ where: { id, ...canDelete(user, "kalender") } });
+  const ev = await db.event.findFirst({ where: { id, ...canDelete(user, "kalender") }, select: { title: true } });
+  if (ev) {
+    await db.event.delete({ where: { id } });
+    await logActivity({ actor: user, action: "geloescht", area: "kalender", title: ev.title, targetId: id });
+  }
   revalidatePath("/kalender");
   redirect("/kalender");
 }

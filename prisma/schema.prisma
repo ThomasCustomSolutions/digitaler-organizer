@@ -29,6 +29,7 @@ model User {
   weatherLon    Float     @default(13.41)
   /// Geheimer Schlüssel für das Kalender-Abo (iCal). null = Abo aus
   calendarToken String?   @unique
+  activities    ActivityLog[]
   emailVerified Boolean   @default(false)
   image         String?
   role          String    @default("user")
@@ -314,4 +315,27 @@ model PushSubscription {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Aktivitätsprotokoll (nur für Admins sichtbar)
+// ---------------------------------------------------------------------------
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  /// Wer es war. Bleibt als Name erhalten, wenn das Konto gelöscht wird
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  actorName String
+  /// z. B. angelegt, geaendert, geloescht, freigegeben, anmeldung, anmeldung_fehlgeschlagen
+  action    String
+  /// Bereich: kalender, aufgaben, kontakte, dokumente, nutzer, konto
+  area      String
+  targetId  String?
+  /// Kurzbeschreibung, z. B. der Titel des Eintrags
+  title     String
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }

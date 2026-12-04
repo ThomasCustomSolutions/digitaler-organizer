@@ -122,7 +122,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   });
   await step('dashboard', async () => {
     await page.goto(B + '/');
-    await page.getByText('Zahnarzt Kontrolle').waitFor();
+    await page.getByText('Zahnarzt Kontrolle').first().waitFor();
     await page.screenshot({ path: `${S}/dashboard.png`, fullPage: true });
   });
   await step('cron endpoint', async () => {

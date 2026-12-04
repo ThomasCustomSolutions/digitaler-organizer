@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { canShare } from "@/server/access";
 import type { Module } from "@/lib/permissions";
+import { logActivity } from "@/server/activity";
 
 const shareSchema = z.object({
   type: z.enum(["event", "contact", "todoList", "document"]),
@@ -21,7 +22,8 @@ export async function saveShares(input: ShareInput): Promise<{ error?: string }>
   const user = await requirePermission("teilen");
   const { type, id, entries, path } = shareSchema.parse(input);
 
-  const ownerId = await findOwner(type, id);
+  const found = await findOwner(type, id);
+  const ownerId = found?.ownerId;
   if (!ownerId || !canShare({ ownerId }, user, moduleOf[type]))
     return { error: "Keine Berechtigung, die Freigaben zu ändern." };
 
@@ -49,6 +51,19 @@ export async function saveShares(input: ShareInput): Promise<{ error?: string }>
     }
   });
 
+  const names = rows.length
+    ? (await db.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { name: true } })).map(
+        (u) => u.name,
+      )
+    : [];
+  await logActivity({
+    actor: user,
+    action: "freigegeben",
+    area: moduleOf[type],
+    title: `${found!.title}: ${names.length ? names.join(", ") : "keine Freigaben mehr"}`,
+    targetId: id,
+  });
+
   revalidatePath(path);
   return {};
 }
@@ -60,15 +75,26 @@ const moduleOf: Record<ShareInput["type"], Module> = {
   document: "dokumente",
 };
 
-async function findOwner(type: ShareInput["type"], id: string) {
-  const select = { ownerId: true } as const;
-  const row =
-    type === "event"
-      ? await db.event.findUnique({ where: { id }, select })
-      : type === "contact"
-        ? await db.contact.findUnique({ where: { id }, select })
-        : type === "todoList"
-          ? await db.todoList.findUnique({ where: { id }, select })
-          : await db.document.findUnique({ where: { id }, select });
-  return row?.ownerId;
+async function findOwner(type: ShareInput["type"], id: string): Promise<{ ownerId: string; title: string } | null> {
+  switch (type) {
+    case "event": {
+      const r = await db.event.findUnique({ where: { id }, select: { ownerId: true, title: true } });
+      return r && { ownerId: r.ownerId, title: r.title };
+    }
+    case "contact": {
+      const r = await db.contact.findUnique({
+        where: { id },
+        select: { ownerId: true, firstName: true, lastName: true },
+      });
+      return r && { ownerId: r.ownerId, title: `${r.firstName} ${r.lastName}`.trim() };
+    }
+    case "todoList": {
+      const r = await db.todoList.findUnique({ where: { id }, select: { ownerId: true, name: true } });
+      return r && { ownerId: r.ownerId, title: `Liste „${r.name}“` };
+    }
+    case "document": {
+      const r = await db.document.findUnique({ where: { id }, select: { ownerId: true, name: true } });
+      return r && { ownerId: r.ownerId, title: r.name };
+    }
+  }
 }

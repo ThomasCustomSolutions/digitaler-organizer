@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut, Settings, ShieldCheck } from "lucide-react";
+import { History, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/(auth)/actions";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import type { Theme } from "@/lib/theme";
@@ -50,8 +50,19 @@ export function UserMenu({
           <Settings className="size-4" /> Einstellungen
         </Link>
         {isAdmin && (
-          <Link href="/admin/nutzer" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+          <Link
+            href="/admin/nutzer"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2"
+          >
             <ShieldCheck className="size-4" /> Nutzerverwaltung
+          </Link>
+        )}
+        {isAdmin && (
+          <Link
+            href="/admin/protokoll"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2"
+          >
+            <History className="size-4" /> Protokoll
           </Link>
         )}
         <form action={logout}>

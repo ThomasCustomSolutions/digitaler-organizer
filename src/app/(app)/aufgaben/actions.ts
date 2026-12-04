@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requirePermission, type Actor } from "@/lib/session";
 import { canDelete, canEdit, listVisibleTo } from "@/server/access";
 import type { FormState } from "@/app/(auth)/actions";
+import { logActivity } from "@/server/activity";
 
 const statusEnum = z.enum(["OFFEN", "IN_ARBEIT", "ERLEDIGT"]);
 const priorityEnum = z.enum(["NIEDRIG", "MITTEL", "HOCH"]);
@@ -19,19 +20,38 @@ export async function createList(formData: FormData) {
   const user = await requirePermission("aufgaben.anlegen");
   const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
   const list = await db.todoList.create({ data: { name, ownerId: user.id } });
+  await logActivity({ actor: user, action: "angelegt", area: "aufgaben", title: `Liste „${name}“`, targetId: list.id });
   redirect(`/aufgaben?liste=${list.id}`);
 }
 
 export async function renameList(listId: string, formData: FormData) {
   const user = await requirePermission("aufgaben.anlegen");
   const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
-  await db.todoList.updateMany({ where: { id: listId, ...canDelete(user, "aufgaben") }, data: { name } });
+  const res = await db.todoList.updateMany({ where: { id: listId, ...canDelete(user, "aufgaben") }, data: { name } });
+  if (res.count)
+    await logActivity({
+      actor: user,
+      action: "geaendert",
+      area: "aufgaben",
+      title: `Liste „${name}“`,
+      targetId: listId,
+    });
   revalidatePath("/aufgaben");
 }
 
 export async function deleteList(listId: string) {
   const user = await requirePermission("aufgaben.anlegen");
-  await db.todoList.deleteMany({ where: { id: listId, ...canDelete(user, "aufgaben") } });
+  const list = await db.todoList.findFirst({ where: { id: listId, ...canDelete(user, "aufgaben") } });
+  if (list) {
+    await db.todoList.delete({ where: { id: listId } });
+    await logActivity({
+      actor: user,
+      action: "geloescht",
+      area: "aufgaben",
+      title: `Liste „${list.name}“`,
+      targetId: listId,
+    });
+  }
   redirect("/aufgaben");
 }
 
@@ -40,16 +60,30 @@ export async function quickAddTodo(listId: string, formData: FormData) {
   const title = z.string().trim().min(1).max(200).safeParse(formData.get("title"));
   if (!title.success) return;
   if (!(await editableList(listId, user))) return;
-  await db.todo.create({ data: { title: title.data, listId, createdById: user.id } });
+  const todo = await db.todo.create({ data: { title: title.data, listId, createdById: user.id } });
+  await logActivity({ actor: user, action: "angelegt", area: "aufgaben", title: todo.title, targetId: todo.id });
   revalidatePath("/aufgaben");
 }
 
 export async function setTodoStatus(todoId: string, status: z.infer<typeof statusEnum>) {
   const user = await requirePermission("aufgaben.anlegen");
   statusEnum.parse(status);
-  await db.todo.updateMany({
+  const todo = await db.todo.findFirst({
     where: { id: todoId, list: canEdit(user, "aufgaben") },
+    select: { title: true },
+  });
+  if (!todo) return;
+  await db.todo.update({
+    where: { id: todoId },
     data: { status, completedAt: status === "ERLEDIGT" ? new Date() : null },
+  });
+  const label = { OFFEN: "Offen", IN_ARBEIT: "In Arbeit", ERLEDIGT: "Erledigt" }[status];
+  await logActivity({
+    actor: user,
+    action: "status",
+    area: "aufgaben",
+    title: `${todo.title} → ${label}`,
+    targetId: todoId,
   });
   revalidatePath("/aufgaben");
   revalidatePath("/");
@@ -93,10 +127,10 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
       dueDate: d.dueDate ? new Date(d.dueDate) : null,
       assigneeId,
       listId: d.listId,
-      completedAt:
-        d.status === "ERLEDIGT" ? (todo.completedAt ?? new Date()) : null,
+      completedAt: d.status === "ERLEDIGT" ? (todo.completedAt ?? new Date()) : null,
     },
   });
+  await logActivity({ actor: user, action: "geaendert", area: "aufgaben", title: d.title, targetId: todoId });
   revalidatePath("/aufgaben");
   redirect(`/aufgaben?liste=${d.listId}`);
 }
@@ -104,6 +138,9 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
 export async function deleteTodo(todoId: string) {
   const user = await requirePermission("aufgaben.anlegen");
   const todo = await db.todo.findFirst({ where: { id: todoId, list: canEdit(user, "aufgaben") } });
-  if (todo) await db.todo.delete({ where: { id: todoId } });
+  if (todo) {
+    await db.todo.delete({ where: { id: todoId } });
+    await logActivity({ actor: user, action: "geloescht", area: "aufgaben", title: todo.title, targetId: todoId });
+  }
   redirect(`/aufgaben${todo ? `?liste=${todo.listId}` : ""}`);
 }
