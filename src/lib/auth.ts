@@ -19,7 +19,13 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 60,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      await sendMail({ to: user.email, ...resetPasswordMail(user.name, url) });
+      // Fehler selbst protokollieren: Better Auth verschluckt sie, damit niemand
+      // über die Antwort herausfinden kann, ob eine Adresse registriert ist.
+      try {
+        await sendMail({ to: user.email, ...resetPasswordMail(user.name, url) });
+      } catch (e) {
+        console.error("[mail] Versand der Reset-Mail fehlgeschlagen:", e);
+      }
     },
   },
   session: {
