@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { getActor } from "@/lib/session";
 import { canSee } from "@/server/access";
 import { storage } from "@/server/storage";
+import { isTextFile } from "@/components/text-preview";
 
 // Liefert eine Datei aus, nur wenn der Nutzer sie sehen darf.
 export async function GET(request: Request, { params }: RouteContext<"/api/dokumente/[id]">) {
@@ -17,12 +18,14 @@ export async function GET(request: Request, { params }: RouteContext<"/api/dokum
 
   const download = new URL(request.url).searchParams.has("download");
   // Nur sichere Typen im Browser anzeigen, alles andere herunterladen
-  const inlineSafe = /^(image\/(png|jpe?g|gif|webp)|application\/pdf|text\/plain)$/.test(doc.mimeType);
+  // Textdateien (auch CSV, Markdown) immer als reiner Text ausliefern, nie als HTML
+  const asText = isTextFile(doc.mimeType, doc.name);
+  const inlineSafe = asText || /^(image\/(png|jpe?g|gif|webp)|application\/pdf)$/.test(doc.mimeType);
   const disposition = download || !inlineSafe ? "attachment" : "inline";
 
   return new Response(Buffer.from(data), {
     headers: {
-      "Content-Type": inlineSafe ? doc.mimeType : "application/octet-stream",
+      "Content-Type": asText ? "text/plain; charset=utf-8" : inlineSafe ? doc.mimeType : "application/octet-stream",
       "Content-Length": String(data.byteLength),
       "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(doc.name)}`,
       "X-Content-Type-Options": "nosniff",

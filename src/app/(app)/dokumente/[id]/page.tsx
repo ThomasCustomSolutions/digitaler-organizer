@@ -10,6 +10,8 @@ import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
 import { FileIcon } from "@/components/file-icon";
 import { fmt, formatBytes } from "@/lib/format";
+import { storage } from "@/server/storage";
+import { decodeText, isCsvFile, isTextFile, TextPreview } from "@/components/text-preview";
 import { deleteDocument } from "../actions";
 import { DocumentForm } from "./document-form";
 
@@ -37,6 +39,9 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
   const fileUrl = `/api/dokumente/${d.id}`;
   const isImage = /^image\/(png|jpe?g|gif|webp)$/.test(d.mimeType);
   const isPdf = d.mimeType === "application/pdf";
+  const isText = !isImage && !isPdf && isTextFile(d.mimeType, d.name);
+  const textContent = isText ? await storage.get(d.storageKey, d.id) : null;
+  const preview = textContent ? decodeText(textContent) : null;
 
   return (
     <div className="max-w-3xl">
@@ -48,7 +53,7 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
         description={`${formatBytes(d.size)} · hochgeladen am ${fmt(d.createdAt, "d. MMMM yyyy")}${d.ownerId !== user.id ? ` von ${d.owner.name}` : ""}`}
         action={
           <div className="flex flex-wrap gap-2">
-            {(isImage || isPdf) && (
+            {(isImage || isPdf || isText) && (
               <a href={fileUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
                 <ExternalLink className="size-4" /> Öffnen
               </a>
@@ -77,8 +82,10 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
             <img src={fileUrl} alt={d.name} className="max-h-[60vh] w-full bg-surface-2 object-contain" />
           ) : isPdf ? (
             <iframe src={fileUrl} title={d.name} className="hidden h-[60vh] w-full md:block" />
+          ) : preview ? (
+            <TextPreview text={preview.text} truncated={preview.truncated} csv={isCsvFile(d.mimeType, d.name)} />
           ) : null}
-          {!isImage && (
+          {!isImage && !preview && (
             <div className={isPdf ? "flex items-center gap-3 p-5 md:hidden" : "flex items-center gap-3 p-5"}>
               <span className="grid size-12 place-items-center rounded-lg bg-surface-2 text-muted">
                 <FileIcon mimeType={d.mimeType} className="size-6" />

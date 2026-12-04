@@ -15,7 +15,7 @@ Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installie
 | **To-do-Listen** | Mehrere Listen, Aufgaben mit **Status** (Offen, In Arbeit, Erledigt), Priorität, Fälligkeit und zuständiger Person. Abhaken mit einem Klick. Überfällige Aufgaben werden rot markiert. |
 | **Dashboard** | Kennzahlen (Termine heute, offene und überfällige Aufgaben, Dokumente), nächste Termine, eigene Aufgaben, zuletzt abgelegte Dokumente, Favoriten-Kontakte, Schnellaktionen. |
 | **Darstellung** | Umschalter im Profilmenü und in den Einstellungen: System, Hell, Dunkel und *Absolut geisteskranker lustiger Augenkrebs*. Die Wahl wird im Browser gespeichert. |
-| **Dokumente** | Hochladen (mehrere Dateien, bis 20 MB), Ordner (z. B. `Finanzen/2026`) und Schlagwörter, **Suche** nach Name, Beschreibung, Ordner und Schlagwort, Vorschau für Bilder und PDFs, Download. |
+| **Dokumente** | Hochladen (mehrere Dateien, bis 20 MB), Ordner (z. B. `Finanzen/2026`) und Schlagwörter, **Suche** nach Name, Beschreibung, Ordner und Schlagwort, Vorschau für Bilder, PDFs, Textdateien und CSV-Tabellen, Download. |
 
 ## Technik
 
