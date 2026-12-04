@@ -72,7 +72,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
         </form>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <aside className="flex flex-col gap-4">
           <div>
             <h2 className="mb-1 px-2 text-xs font-semibold tracking-wide text-muted uppercase">Ordner</h2>

@@ -75,7 +75,7 @@ export function MonthCalendar({
     `${basePath}?tag=${fmt(d, "yyyy-MM-dd")}${isSameMonth(d, month) ? `&monat=${monthParam(month)}` : ""}`;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       {/* Monatsansicht */}
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">

@@ -85,7 +85,7 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
     <>
       <PageHeader title="Aufgaben" description="Deine To-do-Listen mit Status und Fälligkeit." />
 
-      <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
         {/* Listen */}
         <div className="flex flex-col gap-3">
           <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0">
