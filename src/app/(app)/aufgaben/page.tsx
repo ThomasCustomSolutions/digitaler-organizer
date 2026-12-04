@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { isBefore, startOfToday } from "date-fns";
-import { CheckSquare, Plus, Trash2, Users } from "lucide-react";
+import { CheckSquare, Columns3, List, Plus, Trash2, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canShare, permissionOf } from "@/server/access";
@@ -12,6 +12,7 @@ import { relativeDay } from "@/lib/format";
 import { statusLabel } from "@/lib/todo-labels";
 import { createList, deleteList, quickAddTodo } from "./actions";
 import { TodoItem, type TodoView } from "./todo-item";
+import { KanbanBoard } from "./kanban-board";
 
 export const metadata = { title: "Aufgaben" };
 
@@ -19,7 +20,8 @@ const priorityOrder = { HOCH: 0, MITTEL: 1, NIEDRIG: 2 } as const;
 
 export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">) {
   const user = await requirePermission("aufgaben.sehen");
-  const { liste } = await searchParams;
+  const { liste, ansicht } = await searchParams;
+  const board = ansicht === "board";
 
   let lists = await db.todoList.findMany({
     where: canSee(user, "aufgaben"),
@@ -92,16 +94,20 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
             {lists.map((l) => (
               <Link
                 key={l.id}
-                href={`/aufgaben?liste=${l.id}`}
+                href={`/aufgaben?liste=${l.id}${board ? "&ansicht=board" : ""}`}
                 className={cn(
                   "flex shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-                  l.id === current.id ? "bg-accent-soft text-accent" : "bg-surface text-text hover:bg-surface-2 lg:bg-transparent",
+                  l.id === current.id
+                    ? "bg-accent-soft text-accent"
+                    : "bg-surface text-text hover:bg-surface-2 lg:bg-transparent",
                 )}
               >
                 <span className="flex items-center gap-2 truncate">
                   {l.ownerId !== user.id || l.shares.length > 0 ? <Users className="size-4 shrink-0" /> : null}
                   {l.name}
-                  {l.ownerId !== user.id && <span className="font-normal text-muted">· {l.owner.name.split(" ")[0]}</span>}
+                  {l.ownerId !== user.id && (
+                    <span className="font-normal text-muted">· {l.owner.name.split(" ")[0]}</span>
+                  )}
                 </span>
                 <span className="text-xs text-muted">{l._count.todos}</span>
               </Link>
@@ -128,18 +134,56 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
                 </Badge>
               )}
             </div>
-            {(share || permission === "owner") && (
-              <div className="flex gap-2">
-                {share && <ShareDialog type="todoList" id={current.id} path="/aufgaben" users={otherUsers} shares={current.shares} />}
-                {permission === "owner" && (current.ownerId !== user.id || lists.filter((l) => l.ownerId === user.id).length > 1) && (
-                  <form action={deleteList.bind(null, current.id)}>
-                    <ConfirmButton confirm="Diese Liste mit allen Aufgaben löschen?" variant="danger" size="sm" aria-label="Liste löschen">
-                      <Trash2 className="size-4" />
-                    </ConfirmButton>
-                  </form>
-                )}
+            <div className="flex gap-2">
+              <div className="flex rounded-lg border border-border bg-surface p-0.5" role="group" aria-label="Ansicht">
+                <Link
+                  href={`/aufgaben?liste=${current.id}`}
+                  aria-current={!board ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-1 rounded-md px-2 py-1 text-sm",
+                    !board ? "bg-accent-soft text-accent" : "text-muted hover:text-text",
+                  )}
+                >
+                  <List className="size-4" /> Liste
+                </Link>
+                <Link
+                  href={`/aufgaben?liste=${current.id}&ansicht=board`}
+                  aria-current={board ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-1 rounded-md px-2 py-1 text-sm",
+                    board ? "bg-accent-soft text-accent" : "text-muted hover:text-text",
+                  )}
+                >
+                  <Columns3 className="size-4" /> Board
+                </Link>
               </div>
-            )}
+              {(share || permission === "owner") && (
+                <>
+                  {share && (
+                    <ShareDialog
+                      type="todoList"
+                      id={current.id}
+                      path="/aufgaben"
+                      users={otherUsers}
+                      shares={current.shares}
+                    />
+                  )}
+                  {permission === "owner" &&
+                    (current.ownerId !== user.id || lists.filter((l) => l.ownerId === user.id).length > 1) && (
+                      <form action={deleteList.bind(null, current.id)}>
+                        <ConfirmButton
+                          confirm="Diese Liste mit allen Aufgaben löschen?"
+                          variant="danger"
+                          size="sm"
+                          aria-label="Liste löschen"
+                        >
+                          <Trash2 className="size-4" />
+                        </ConfirmButton>
+                      </form>
+                    )}
+                </>
+              )}
+            </div>
           </div>
 
           {!readOnly && (
@@ -160,6 +204,8 @@ export default async function TodosPage({ searchParams }: PageProps<"/aufgaben">
                 text="Lege oben deine erste Aufgabe an."
               />
             </Card>
+          ) : board ? (
+            <KanbanBoard todos={views} readOnly={readOnly} />
           ) : (
             <div className="grid gap-5 2xl:grid-cols-3">
               {(["OFFEN", "IN_ARBEIT", "ERLEDIGT"] as const).map((s) => {

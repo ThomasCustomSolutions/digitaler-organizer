@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, Search } from "lucide-react";
 import { cookies } from "next/headers";
 import { can, requireUser } from "@/lib/session";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { BottomNav, SideNav } from "@/components/nav";
 import { UserMenu } from "@/components/user-menu";
+import { Input } from "@/components/ui";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
@@ -36,11 +37,28 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </span>
             Organizer
           </Link>
-          <UserMenu name={user.name} email={user.loginName} isAdmin={isAdmin} theme={theme} />
+          <div className="flex items-center gap-2 md:flex-1 md:justify-end">
+            <form action="/suche" role="search" className="relative hidden w-full max-w-sm md:block">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+              <Input
+                name="q"
+                type="search"
+                placeholder="Überall suchen …"
+                aria-label="Überall suchen"
+                className="h-9 pl-9"
+              />
+            </form>
+            <Link
+              href="/suche"
+              aria-label="Suche"
+              className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 md:hidden"
+            >
+              <Search className="size-5" />
+            </Link>
+            <UserMenu name={user.name} email={user.loginName} isAdmin={isAdmin} theme={theme} />
+          </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-10">
-          {children}
-        </main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-10">{children}</main>
       </div>
 
       <BottomNav sections={sections} />
