@@ -24,6 +24,9 @@ export function PushSettings({ publicKey }: { publicKey: string | null }) {
       if (Notification.permission === "denied") return setState("denied");
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
+      // Abo dieses Geräts erneut beim Server melden: ordnet es dem angemeldeten Nutzer zu
+      // (z. B. nach Anmeldung mit einem anderen Konto) und stellt es wieder her, falls es fehlt.
+      if (sub) await savePushSubscription(sub.toJSON()).catch(() => {});
       setState(sub ? "on" : "off");
     })();
   }, [publicKey]);
@@ -58,7 +61,9 @@ export function PushSettings({ publicKey }: { publicKey: string | null }) {
   function test() {
     start(async () => {
       const { sent } = await sendTestPush();
-      setInfo(sent > 0 ? "Test-Nachricht gesendet." : "Kein Gerät erreicht.");
+      setInfo(
+        sent === 0 ? "Kein Gerät erreicht." : `Test-Nachricht an ${sent} ${sent === 1 ? "Gerät" : "Geräte"} gesendet.`,
+      );
     });
   }
 
