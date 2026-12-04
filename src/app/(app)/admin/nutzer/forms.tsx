@@ -1,0 +1,75 @@
+"use client";
+
+import { ActionForm } from "@/components/action-form";
+import { useActionState, useState } from "react";
+import { KeyRound, UserPlus, X } from "lucide-react";
+import { createUser, resetPassword } from "./actions";
+import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
+
+export function CreateUserForm() {
+  const [open, setOpen] = useState(false);
+  const [state, action] = useActionState(createUser, undefined);
+  if (!open)
+    return (
+      <Button onClick={() => setOpen(true)}>
+        <UserPlus className="size-4" /> Nutzer anlegen
+      </Button>
+    );
+  return (
+    <Card className="w-full p-5">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="font-semibold">Neuen Nutzer anlegen</h2>
+        <button onClick={() => setOpen(false)} aria-label="Schließen" className="text-muted">
+          <X className="size-5" />
+        </button>
+      </div>
+      <ActionForm action={action} className="grid gap-4 sm:grid-cols-2" key={state?.message}>
+        <Field label="Name">
+          <Input name="name" required autoComplete="off" />
+        </Field>
+        <Field label="E-Mail">
+          <Input name="email" type="email" required autoComplete="off" />
+        </Field>
+        <Field label="Startpasswort" hint="Mindestens 8 Zeichen. Der Nutzer kann es später ändern.">
+          <Input name="password" type="text" minLength={8} required autoComplete="new-password" />
+        </Field>
+        <Field label="Rolle">
+          <Select name="role" defaultValue="user">
+            <option value="user">Nutzer</option>
+            <option value="admin">Administrator</option>
+          </Select>
+        </Field>
+        <div className="sm:col-span-2">
+          <ErrorText>{state?.error}</ErrorText>
+          {state?.message && <p className="text-sm text-success">{state.message}</p>}
+        </div>
+        <div className="sm:col-span-2">
+          <SubmitButton pendingText="Wird angelegt …">Anlegen</SubmitButton>
+        </div>
+      </ActionForm>
+    </Card>
+  );
+}
+
+export function ResetPasswordForm({ userId }: { userId: string }) {
+  const [open, setOpen] = useState(false);
+  const [state, action] = useActionState(resetPassword.bind(null, userId), undefined);
+  if (!open)
+    return (
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label="Passwort setzen" title="Passwort setzen">
+        <KeyRound className="size-4" />
+      </Button>
+    );
+  return (
+    <ActionForm action={action} className="flex w-full flex-wrap items-center gap-2">
+      <Input name="password" type="text" placeholder="Neues Passwort" minLength={8} required className="h-8 max-w-48" />
+      <SubmitButton size="sm">Setzen</SubmitButton>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+        Abbrechen
+      </Button>
+      {state?.error && <span className="text-xs text-danger">{state.error}</span>}
+      {state?.message && <span className="text-xs text-success">{state.message}</span>}
+    </ActionForm>
+  );
+}

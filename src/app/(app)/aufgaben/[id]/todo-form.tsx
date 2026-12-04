@@ -1,0 +1,84 @@
+"use client";
+
+import { ActionForm } from "@/components/action-form";
+import Link from "next/link";
+import { useActionState } from "react";
+import { updateTodo } from "../actions";
+import { buttonClass, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
+import { priorityLabel, statusLabel } from "@/lib/todo-labels";
+
+type Props = {
+  todo: {
+    id: string;
+    title: string;
+    notes: string;
+    status: string;
+    priority: string;
+    dueDate: string;
+    assigneeId: string;
+    listId: string;
+  };
+  lists: { id: string; name: string }[];
+  people: { id: string; name: string }[];
+  readOnly: boolean;
+};
+
+export function TodoForm({ todo, lists, people, readOnly }: Props) {
+  const [state, action] = useActionState(updateTodo.bind(null, todo.id), undefined);
+  return (
+    <Card className="p-5">
+      <ActionForm action={action} className="grid gap-4 sm:grid-cols-2">
+        <fieldset disabled={readOnly} className="contents">
+          <Field label="Titel" className="sm:col-span-2">
+            <Input name="title" defaultValue={todo.title} required maxLength={200} />
+          </Field>
+          <Field label="Status">
+            <Select name="status" defaultValue={todo.status}>
+              {Object.entries(statusLabel).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Priorität">
+            <Select name="priority" defaultValue={todo.priority}>
+              {Object.entries(priorityLabel).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Fällig am">
+            <Input name="dueDate" type="date" defaultValue={todo.dueDate} />
+          </Field>
+          <Field label="Zuständig">
+            <Select name="assigneeId" defaultValue={todo.assigneeId}>
+              <option value="">Niemand</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Liste" className="sm:col-span-2">
+            <Select name="listId" defaultValue={todo.listId}>
+              {lists.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Notizen" className="sm:col-span-2">
+            <Textarea name="notes" defaultValue={todo.notes} maxLength={5000} />
+          </Field>
+        </fieldset>
+        <div className="sm:col-span-2">
+          <ErrorText>{state?.error}</ErrorText>
+        </div>
+        <div className="flex gap-2 sm:col-span-2">
+          {!readOnly && <SubmitButton pendingText="Speichern …">Speichern</SubmitButton>}
+          <Link href={`/aufgaben?liste=${todo.listId}`} className={buttonClass("ghost")}>
+            Zurück
+          </Link>
+        </div>
+      </ActionForm>
+    </Card>
+  );
+}

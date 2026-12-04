@@ -1,0 +1,143 @@
+import Link from "next/link";
+import { ConfirmButton } from "@/components/confirm-button";
+import { notFound } from "next/navigation";
+import { Cake, Mail, MapPin, Pencil, Phone, Smartphone, Star, Trash2 } from "lucide-react";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { canSee, permissionOf } from "@/server/access";
+import { listOtherUsers } from "@/server/users";
+import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
+import { ShareDialog } from "@/components/share-dialog";
+import { Avatar } from "@/components/user-menu";
+import { fmt, toDateInput } from "@/lib/format";
+import { ContactForm } from "../contact-form";
+import { deleteContact, updateContact } from "../actions";
+
+export const metadata = { title: "Kontakt" };
+
+export default async function ContactPage({ params, searchParams }: PageProps<"/kontakte/[id]">) {
+  const user = await requireUser();
+  const { id } = await params;
+  const { bearbeiten } = await searchParams;
+
+  const c = await db.contact.findFirst({
+    where: { id, ...canSee(user.id) },
+    include: { shares: true, owner: { select: { name: true } } },
+  });
+  if (!c) notFound();
+
+  const permission = permissionOf(c, user.id)!;
+  const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
+
+  if (bearbeiten !== undefined && permission !== "read") {
+    return (
+      <div className="max-w-2xl">
+        <PageHeader title="Kontakt bearbeiten" />
+        <ContactForm
+          action={updateContact.bind(null, c.id)}
+          cancelHref={`/kontakte/${c.id}`}
+          values={{
+            firstName: c.firstName,
+            lastName: c.lastName,
+            company: c.company ?? "",
+            email: c.email ?? "",
+            phone: c.phone ?? "",
+            mobile: c.mobile ?? "",
+            street: c.street ?? "",
+            postalCode: c.postalCode ?? "",
+            city: c.city ?? "",
+            birthday: toDateInput(c.birthday),
+            notes: c.notes ?? "",
+            favorite: c.favorite,
+          }}
+        />
+      </div>
+    );
+  }
+
+  const address = [c.street, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const rows = [
+    c.email && { icon: Mail, label: "E-Mail", value: c.email, href: `mailto:${c.email}` },
+    c.mobile && { icon: Smartphone, label: "Mobil", value: c.mobile, href: `tel:${c.mobile}` },
+    c.phone && { icon: Phone, label: "Telefon", value: c.phone, href: `tel:${c.phone}` },
+    address && {
+      icon: MapPin,
+      label: "Adresse",
+      value: address,
+      href: `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`,
+    },
+    c.birthday && { icon: Cake, label: "Geburtstag", value: fmt(c.birthday, "d. MMMM yyyy"), href: undefined },
+  ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string }[];
+
+  const otherUsers = permission === "owner" ? await listOtherUsers(user.id) : [];
+
+  return (
+    <div className="max-w-2xl">
+      <PageHeader
+        title="Kontakt"
+        action={
+          <div className="flex gap-2">
+            {permission === "owner" && (
+              <ShareDialog type="contact" id={c.id} path={`/kontakte/${c.id}`} users={otherUsers} shares={c.shares} />
+            )}
+            {permission !== "read" && (
+              <Link href={`/kontakte/${c.id}?bearbeiten`} className={buttonClass("secondary", "sm")}>
+                <Pencil className="size-4" /> Bearbeiten
+              </Link>
+            )}
+            {permission === "owner" && (
+              <form action={deleteContact.bind(null, c.id)}>
+                <ConfirmButton confirm="Diesen Kontakt löschen?" variant="danger" size="sm" aria-label="Kontakt löschen">
+                  <Trash2 className="size-4" />
+                </ConfirmButton>
+              </form>
+            )}
+          </div>
+        }
+      />
+      <Card className="p-5">
+        <div className="mb-5 flex items-center gap-4">
+          <Avatar name={name} className="size-14 text-lg" />
+          <div>
+            <h2 className="flex items-center gap-2 text-xl font-semibold">
+              {name}
+              {c.favorite && <Star className="size-4 fill-warning text-warning" />}
+            </h2>
+            {c.company && <p className="text-muted">{c.company}</p>}
+            {permission !== "owner" && (
+              <Badge className="mt-1">
+                von {c.owner.name} · {permission === "edit" ? "kann bearbeiten" : "nur lesen"}
+              </Badge>
+            )}
+          </div>
+        </div>
+        <dl className="flex flex-col gap-3">
+          {rows.map(({ icon: Icon, label, value, href }) => (
+            <div key={label} className="flex items-start gap-3">
+              <Icon className="mt-0.5 size-4 shrink-0 text-muted" />
+              <div className="min-w-0">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="break-words">
+                  {href ? (
+                    <a href={href} className="text-accent hover:underline" target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+                      {value}
+                    </a>
+                  ) : (
+                    value
+                  )}
+                </dd>
+              </div>
+            </div>
+          ))}
+          {rows.length === 0 && <p className="text-sm text-muted">Keine weiteren Angaben.</p>}
+        </dl>
+        {c.notes && (
+          <div className="mt-5 border-t border-border pt-4">
+            <p className="mb-1 text-xs text-muted">Notizen</p>
+            <p className="whitespace-pre-wrap">{c.notes}</p>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

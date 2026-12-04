@@ -1,0 +1,25 @@
+import "server-only";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { nextCookies } from "better-auth/next-js";
+import { admin } from "better-auth/plugins";
+import { db } from "@/lib/db";
+
+export const auth = betterAuth({
+  // Öffentliche Adresse der App. Auf Render wird RENDER_EXTERNAL_URL automatisch gesetzt.
+  baseURL: process.env.BETTER_AUTH_URL || process.env.RENDER_EXTERNAL_URL,
+  database: prismaAdapter(db, { provider: "postgresql" }),
+  emailAndPassword: {
+    enabled: true,
+    // Neue Konten legt nur ein Admin an (oder die Ersteinrichtung).
+    disableSignUp: true,
+    minPasswordLength: 8,
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 30, // 30 Tage angemeldet bleiben
+    updateAge: 60 * 60 * 24,
+  },
+  plugins: [admin({ defaultRole: "user", adminRoles: ["admin"] }), nextCookies()],
+});
+
+export type Session = typeof auth.$Infer.Session;

@@ -1,0 +1,174 @@
+import type { ComponentProps, ReactNode } from "react";
+
+export function cn(...classes: (string | false | null | undefined)[]) {
+  return classes.filter(Boolean).join(" ");
+}
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+
+const buttonStyles: Record<ButtonVariant, string> = {
+  primary: "bg-accent text-accent-text hover:opacity-90",
+  secondary: "bg-surface border border-border text-text hover:bg-surface-2",
+  ghost: "text-text hover:bg-surface-2",
+  danger: "bg-danger-soft text-danger hover:opacity-80",
+};
+
+export function buttonClass(variant: ButtonVariant = "primary", size: "sm" | "md" = "md") {
+  return cn(
+    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:opacity-50 disabled:pointer-events-none",
+    size === "md" ? "h-10 px-4 text-sm" : "h-8 px-3 text-sm",
+    buttonStyles[variant],
+  );
+}
+
+export function Button({
+  variant = "primary",
+  size = "md",
+  className,
+  ...props
+}: ComponentProps<"button"> & { variant?: ButtonVariant; size?: "sm" | "md" }) {
+  return <button className={cn(buttonClass(variant, size), className)} {...props} />;
+}
+
+const fieldClass =
+  "w-full rounded-lg border border-border bg-surface px-3 text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent";
+
+export function Input({ className, ...props }: ComponentProps<"input">) {
+  return <input className={cn(fieldClass, "h-10", className)} {...props} />;
+}
+
+export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
+  return <textarea className={cn(fieldClass, "py-2 min-h-24", className)} {...props} />;
+}
+
+export function Select({ className, ...props }: ComponentProps<"select">) {
+  return <select className={cn(fieldClass, "h-10 pr-8", className)} {...props} />;
+}
+
+export function Field({
+  label,
+  hint,
+  children,
+  className,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={cn("flex flex-col gap-1.5", className)}>
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+export function Card({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div className={cn("rounded-xl border border-border bg-surface", className)} {...props} />
+  );
+}
+
+export function CardHeader({
+  title,
+  action,
+  icon,
+}: {
+  title: string;
+  action?: ReactNode;
+  icon?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+      <h2 className="flex items-center gap-2 font-semibold">
+        {icon}
+        {title}
+      </h2>
+      {action}
+    </div>
+  );
+}
+
+export function PageHeader({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
+
+const badgeTones: Record<BadgeTone, string> = {
+  neutral: "bg-surface-2 text-muted",
+  accent: "bg-accent-soft text-accent",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
+};
+
+export function Badge({
+  tone = "neutral",
+  children,
+  className,
+}: {
+  tone?: BadgeTone;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+        badgeTones[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon?: ReactNode;
+  title: string;
+  text?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+      {icon && <div className="text-muted">{icon}</div>}
+      <p className="font-medium">{title}</p>
+      {text && <p className="max-w-sm text-sm text-muted">{text}</p>}
+      {action && <div className="mt-2">{action}</div>}
+    </div>
+  );
+}
+
+export function ErrorText({ children }: { children?: ReactNode }) {
+  if (!children) return null;
+  return (
+    <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+      {children}
+    </p>
+  );
+}

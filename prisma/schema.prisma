@@ -1,0 +1,288 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Authentifizierung (Tabellen von Better Auth inkl. Admin-Plugin)
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          String    @default("user")
+  banned        Boolean   @default(false)
+  banReason     String?
+  banExpires    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions Session[]
+  accounts Account[]
+
+  events            Event[]
+  eventShares       EventShare[]
+  contacts          Contact[]
+  contactShares     ContactShare[]
+  todoLists         TodoList[]
+  todoListShares    TodoListShare[]
+  assignedTodos     Todo[]             @relation("TodoAssignee")
+  createdTodos      Todo[]             @relation("TodoCreator")
+  documents         Document[]
+  documentShares    DocumentShare[]
+  pushSubscriptions PushSubscription[]
+
+  @@map("user")
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  impersonatedBy String?
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Kalender
+// ---------------------------------------------------------------------------
+
+model Event {
+  id                String       @id @default(cuid())
+  title             String
+  description       String?
+  location          String?
+  start             DateTime
+  end               DateTime
+  allDay            Boolean      @default(false)
+  /// Minuten vor Beginn, zu denen erinnert wird. null = keine Erinnerung
+  reminderMinutes   Int?
+  /// Zeitpunkt, zu dem erinnert werden soll (start - reminderMinutes)
+  reminderAt        DateTime?
+  reminderSentAt    DateTime?
+  ownerId           String
+  owner             User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  shares            EventShare[]
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([ownerId, start])
+  @@index([reminderAt])
+}
+
+model EventShare {
+  eventId String
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canEdit Boolean @default(false)
+
+  @@id([eventId, userId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Kontakte
+// ---------------------------------------------------------------------------
+
+model Contact {
+  id         String         @id @default(cuid())
+  firstName  String
+  lastName   String         @default("")
+  company    String?
+  email      String?
+  phone      String?
+  mobile     String?
+  street     String?
+  postalCode String?
+  city       String?
+  birthday   DateTime?      @db.Date
+  notes      String?
+  favorite   Boolean        @default(false)
+  ownerId    String
+  owner      User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  shares     ContactShare[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([ownerId, lastName])
+}
+
+model ContactShare {
+  contactId String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canEdit   Boolean @default(false)
+
+  @@id([contactId, userId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// To-Do-Listen
+// ---------------------------------------------------------------------------
+
+enum TodoStatus {
+  OFFEN
+  IN_ARBEIT
+  ERLEDIGT
+}
+
+enum TodoPriority {
+  NIEDRIG
+  MITTEL
+  HOCH
+}
+
+model TodoList {
+  id        String          @id @default(cuid())
+  name      String
+  color     String          @default("blue")
+  ownerId   String
+  owner     User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  todos     Todo[]
+  shares    TodoListShare[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([ownerId])
+}
+
+model TodoListShare {
+  listId  String
+  list    TodoList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canEdit Boolean  @default(false)
+
+  @@id([listId, userId])
+  @@index([userId])
+}
+
+model Todo {
+  id          String       @id @default(cuid())
+  title       String
+  notes       String?
+  status      TodoStatus   @default(OFFEN)
+  priority    TodoPriority @default(MITTEL)
+  dueDate     DateTime?    @db.Date
+  completedAt DateTime?
+  listId      String
+  list        TodoList     @relation(fields: [listId], references: [id], onDelete: Cascade)
+  assigneeId  String?
+  assignee    User?        @relation("TodoAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdById String
+  createdBy   User         @relation("TodoCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([listId, status])
+  @@index([assigneeId])
+}
+
+// ---------------------------------------------------------------------------
+// Dokumente
+// ---------------------------------------------------------------------------
+
+model Document {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  /// Ordnerpfad, z. B. "Steuern/2026". Leer = oberste Ebene
+  folder      String          @default("")
+  tags        String[]
+  mimeType    String
+  size        Int
+  storageKey  String          @unique
+  ownerId     String
+  owner       User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  shares      DocumentShare[]
+  file        DocumentFile?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([ownerId, folder])
+}
+
+/// Dateiinhalt, getrennt gespeichert, damit Listen die Bytes nicht laden.
+/// Wird genutzt, wenn STORAGE_DRIVER=db (Standard, z. B. auf Render ohne Festplatte).
+model DocumentFile {
+  documentId String   @id
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  data       Bytes
+}
+
+model DocumentShare {
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canEdit    Boolean  @default(false)
+
+  @@id([documentId, userId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Push-Benachrichtigungen
+// ---------------------------------------------------------------------------
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}

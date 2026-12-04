@@ -1,36 +1,124 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Organizer
 
-## Getting Started
+Digitaler Organizer zur Selbstorganisation: Termine, Aufgaben, Kontakte und Dokumente an einem Ort.
+Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installieren.
 
-First, run the development server:
+## Funktionen
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+| Bereich | Was geht |
+| --- | --- |
+| **Nutzerverwaltung** | Anmeldung mit E-Mail und Passwort, mehrere Nutzer, Rollen *Administrator* und *Nutzer*. Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
+| **Rechte** | Jeder Eintrag gehört seinem Ersteller. Der Eigentümer kann Termine, Kontakte, Aufgabenlisten und Dokumente einzeln für andere freigeben, entweder *Lesen* oder *Bearbeiten*. Löschen und Freigeben darf nur der Eigentümer. |
+| **Kalender** | Monatsansicht mit Tagesliste, Termine anlegen, bearbeiten und löschen, ganztägig oder mit Uhrzeit, Ort und Beschreibung. **Erinnerung** wählbar (zum Beginn bis 1 Woche vorher) und kommt als Push-Nachricht aufs Handy oder den PC. |
+| **Kontakte** | Anlegen, bearbeiten, löschen, Favoriten. **Suche** über Name, Firma, E-Mail, Telefon, Ort und Notizen, mehrere Suchwörter möglich. Telefonnummern und E-Mails sind direkt antippbar. |
+| **To-do-Listen** | Mehrere Listen, Aufgaben mit **Status** (Offen, In Arbeit, Erledigt), Priorität, Fälligkeit und zuständiger Person. Abhaken mit einem Klick. Überfällige Aufgaben werden rot markiert. |
+| **Dashboard** | Kennzahlen (Termine heute, offene und überfällige Aufgaben, Dokumente), nächste Termine, eigene Aufgaben, zuletzt abgelegte Dokumente, Favoriten-Kontakte, Schnellaktionen. |
+| **Dokumente** | Hochladen (mehrere Dateien, bis 20 MB), Ordner (z. B. `Finanzen/2026`) und Schlagwörter, **Suche** nach Name, Beschreibung, Ordner und Schlagwort, Vorschau für Bilder und PDFs, Download. |
+
+## Technik
+
+| Baustein | Wahl | Warum |
+| --- | --- | --- |
+| Framework | **Next.js 16** (App Router) mit **TypeScript** | Frontend und Backend in einem Projekt, Server Components laden Daten direkt auf dem Server, Server Actions ersetzen eine eigene REST-API. |
+| Oberfläche | **Tailwind CSS 4**, Icons von **lucide** | Responsive ohne eigene CSS-Dateien. Am Handy gibt es eine untere Navigationsleiste, am PC eine Seitenleiste. Hell- und Dunkelmodus folgen dem System. |
+| Datenbank | **PostgreSQL** mit **Prisma 7** | Relationale Daten (Nutzer, Freigaben) passen gut zu SQL, Prisma liefert typsichere Abfragen und Migrationen. |
+| Anmeldung | **Better Auth** mit Admin-Plugin | Sichere Passwort-Speicherung, Sitzungen und Rollenverwaltung, ohne das selbst bauen zu müssen. |
+| Erinnerungen | **Web Push** (VAPID) und **Service Worker** | Benachrichtigungen kommen auch an, wenn die App geschlossen ist. |
+| App-Installation | **PWA** (Manifest, Service Worker, Offline-Seite) | Auf dem Handy über „Zum Home-Bildschirm“ installierbar. |
+| Dateiablage | Datenbank (Standard) oder **S3-kompatibel** | Funktioniert auch bei Hostern ohne dauerhafte Festplatte. |
+| Betrieb | **Docker**, Blueprint für **Render** | Ein Image für lokal und online. |
+
+## Aufbau
+
+```
+prisma/
+  schema.prisma          Datenmodell (Nutzer, Termine, Kontakte, Listen, Aufgaben, Dokumente, Freigaben)
+  migrations/            SQL-Migrationen
+  seed.ts                Demodaten für die Vorstellung
+src/
+  app/
+    (auth)/              Anmeldung und Ersteinrichtung (ohne Login erreichbar)
+    (app)/               Alles hinter dem Login, mit gemeinsamem Layout und Navigation
+      page.tsx           Dashboard
+      kalender/          Monatsansicht, Termin anlegen und bearbeiten
+      aufgaben/          Listen und Aufgaben
+      kontakte/          Liste mit Suche, Detail, Formular
+      dokumente/         Ablage mit Ordnern, Schlagwörtern und Suche
+      admin/nutzer/      Nutzerverwaltung (nur Admins)
+      einstellungen/     Profil, Passwort, Push-Benachrichtigungen
+    api/
+      auth/              Endpunkte von Better Auth
+      dokumente/[id]/    Datei-Download mit Rechteprüfung
+      cron/reminders/    Auslöser für Erinnerungen (für externe Zeitplan-Dienste)
+    manifest.ts          PWA-Manifest
+  components/            Wiederverwendbare Oberflächen-Bausteine
+  lib/                   Datenbank, Anmeldung, Formatierung
+  server/                Rechte (access.ts), Freigaben, Push, Erinnerungen, Dateiablage
+  proxy.ts               Leitet nicht angemeldete Aufrufe zur Anmeldung um
+  instrumentation.ts     Startet beim Serverstart die Erinnerungs-Schleife (jede Minute)
+public/sw.js             Service Worker (Push, Offline-Seite)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**So fließen die Daten:** Seiten sind Server Components und lesen direkt aus der Datenbank. Jede Abfrage filtert mit
+`canSee(userId)` bzw. `canEdit(userId)` aus `src/server/access.ts`, sodass man nur sieht, was einem gehört oder
+freigegeben wurde. Änderungen laufen über Server Actions (`actions.ts` je Bereich), die Eingaben mit **zod** prüfen
+und die Rechte erneut kontrollieren.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**So funktionieren Erinnerungen:** Beim Speichern eines Termins wird der Erinnerungszeitpunkt berechnet
+(`reminderAt`). Jede Minute sucht `processDueReminders()` fällige Erinnerungen, markiert sie als versendet und
+schickt eine Push-Nachricht an alle Geräte des Eigentümers und der Personen, mit denen der Termin geteilt ist.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Lokal starten
 
-## Learn More
+Voraussetzungen: Node.js 22 und PostgreSQL (oder Docker).
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+cp .env.example .env          # Werte eintragen (siehe Kommentare)
+npx web-push generate-vapid-keys   # Schlüssel in .env übernehmen
+npm install
+npm run db:migrate            # Tabellen anlegen
+npm run db:seed               # optional: Demodaten (admin@demo.de / demo1234)
+npm run dev                   # http://localhost:3000
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Ohne Demodaten führt der erste Aufruf zur **Ersteinrichtung**, in der das erste Admin-Konto angelegt wird.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Mit Docker geht alles in einem Schritt: `docker compose up --build`
 
-## Deploy on Vercel
+**Tests:** `npm run typecheck`, `npm run lint` und ein Ende-zu-Ende-Test mit Playwright gegen eine leere
+Datenbank: `npx playwright install chromium && BASE_URL=http://localhost:3000 npm run test:e2e`
+(dafür vorher `npm i -D playwright`).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Online stellen (Render)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Repository auf GitHub pushen.
+2. Bei [render.com](https://render.com) anmelden, **New → Blueprint** wählen und das Repository verbinden.
+   Render liest `render.yaml` und legt Web-Service und Datenbank an.
+3. Beim Anlegen nach `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY` gefragt: lokal mit
+   `npx web-push generate-vapid-keys` erzeugen und eintragen.
+4. Nach dem ersten Deploy die App-Adresse öffnen und das Admin-Konto anlegen.
+   Optional Demodaten: im Render-Dashboard die *External Database URL* kopieren und lokal
+   `DATABASE_URL="…" npm run db:seed` ausführen.
+5. **Zeitplan für Erinnerungen:** Im kostenlosen Tarif schläft die App nach 15 Minuten ohne Aufrufe.
+   Bei [cron-job.org](https://cron-job.org) (kostenlos) einen Job anlegen, der alle 5 Minuten
+   `https://<deine-app>.onrender.com/api/cron/reminders?key=<CRON_SECRET>` aufruft.
+   Den Wert von `CRON_SECRET` findest du im Render-Dashboard unter *Environment*.
+   Der Aufruf hält die App wach und verschickt fällige Erinnerungen.
+
+Hinweise zum kostenlosen Tarif: Die Datenbank wird nach 30 Tagen gelöscht, und nach einer Ruhepause dauert der erste
+Aufruf etwa eine Minute. Für den Dauerbetrieb lohnt sich der kleinste bezahlte Tarif.
+
+## Push auf dem iPhone
+
+iOS zeigt Push-Nachrichten nur für installierte Web-Apps: In Safari **Teilen → Zum Home-Bildschirm**, die App von dort
+öffnen und unter *Einstellungen → Benachrichtigungen aktivieren*. Android und Desktop-Browser brauchen das nicht.
+
+## Annahmen
+
+- Oberfläche auf Deutsch, Zeitzone `Europe/Berlin` (über `TZ` änderbar).
+- Kleine Nutzergruppe (Familie, Team). Alle aktiven Nutzer sehen sich gegenseitig im Freigabe-Dialog.
+- Neue Konten legt nur ein Administrator an. Eine offene Registrierung gibt es bewusst nicht.
+
+## Hilfsmittel
+
+Erstellt mit Unterstützung von **Claude** (Anthropic) als KI-Programmierassistent.

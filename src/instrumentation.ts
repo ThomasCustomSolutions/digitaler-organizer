@@ -1,0 +1,13 @@
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+
+  // Alle Datumsangaben werden in dieser Zeitzone interpretiert und angezeigt
+  process.env.TZ ||= "Europe/Berlin";
+
+  if (process.env.DISABLE_REMINDER_LOOP === "1") return;
+  const { processDueReminders } = await import("@/server/reminders");
+  const tick = () =>
+    processDueReminders().catch((e) => console.error("[reminders] Fehler", e));
+  setInterval(tick, 60_000);
+  setTimeout(tick, 5_000);
+}

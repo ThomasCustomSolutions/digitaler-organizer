@@ -1,0 +1,33 @@
+# Render Blueprint: legt Web-Service und Datenbank in einem Schritt an.
+# Render-Dashboard → New → Blueprint → dieses Repository auswählen.
+services:
+  - type: web
+    name: organizer
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /login
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: organizer-db
+          property: connectionString
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:admin@example.com
+      - key: TZ
+        value: Europe/Berlin
+
+databases:
+  - name: organizer-db
+    plan: free
+    region: frankfurt
+    databaseName: organizer
+    user: organizer

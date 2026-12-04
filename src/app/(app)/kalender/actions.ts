@@ -1,0 +1,79 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { canEdit } from "@/server/access";
+import { computeReminderAt } from "@/lib/reminders";
+import { fmt } from "@/lib/format";
+import type { FormState } from "@/app/(auth)/actions";
+
+const eventSchema = z
+  .object({
+    title: z.string().trim().min(1, "Bitte einen Titel eingeben.").max(200),
+    description: z.string().trim().max(5000).optional(),
+    location: z.string().trim().max(200).optional(),
+    allDay: z
+      .string()
+      .optional()
+      .transform((v) => v === "on"),
+    startDate: z.string().min(1, "Bitte ein Startdatum angeben."),
+    startTime: z.string().optional(),
+    endDate: z.string().min(1, "Bitte ein Enddatum angeben."),
+    endTime: z.string().optional(),
+    reminder: z.string().optional(),
+  })
+  .transform((d) => {
+    // Datum und Uhrzeit werden in der Server-Zeitzone (TZ, Standard Europe/Berlin) interpretiert
+    const start = new Date(`${d.startDate}T${d.allDay ? "00:00" : d.startTime || "00:00"}`);
+    const end = new Date(`${d.endDate}T${d.allDay ? "23:59" : d.endTime || "00:00"}`);
+    const reminderMinutes = d.reminder ? Number(d.reminder) : null;
+    return {
+      title: d.title,
+      description: d.description || null,
+      location: d.location || null,
+      allDay: d.allDay,
+      start,
+      end,
+      reminderMinutes,
+      reminderAt: computeReminderAt(start, d.allDay, reminderMinutes),
+    };
+  })
+  .refine((d) => !isNaN(d.start.getTime()) && !isNaN(d.end.getTime()), "Ungültiges Datum.")
+  .refine((d) => d.end >= d.start, "Das Ende darf nicht vor dem Beginn liegen.");
+
+export async function createEvent(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = eventSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  await db.event.create({ data: { ...parsed.data, ownerId: user.id } });
+  revalidatePath("/kalender");
+  redirect(`/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`);
+}
+
+export async function updateEvent(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = eventSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const existing = await db.event.findFirst({ where: { id, ...canEdit(user.id) } });
+  if (!existing) return { error: "Keine Berechtigung." };
+
+  // Erinnerung erneut auslösen, wenn sich der Zeitpunkt geändert hat
+  const reminderChanged = existing.reminderAt?.getTime() !== parsed.data.reminderAt?.getTime();
+  await db.event.update({
+    where: { id },
+    data: { ...parsed.data, ...(reminderChanged && { reminderSentAt: null }) },
+  });
+  revalidatePath("/kalender");
+  redirect(`/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`);
+}
+
+export async function deleteEvent(id: string) {
+  const user = await requireUser();
+  await db.event.deleteMany({ where: { id, ownerId: user.id } });
+  revalidatePath("/kalender");
+  redirect("/kalender");
+}

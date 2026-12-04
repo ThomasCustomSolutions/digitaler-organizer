@@ -1,0 +1,71 @@
+import { notFound } from "next/navigation";
+import { ConfirmButton } from "@/components/confirm-button";
+import { Trash2 } from "lucide-react";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { canEdit, canSee, permissionOf } from "@/server/access";
+import { PageHeader } from "@/components/ui";
+import { toDateInput } from "@/lib/format";
+import { deleteTodo } from "../actions";
+import { TodoForm } from "./todo-form";
+
+export const metadata = { title: "Aufgabe" };
+
+export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) {
+  const user = await requireUser();
+  const { id } = await params;
+
+  const todo = await db.todo.findFirst({
+    where: { id, list: canSee(user.id) },
+    include: { list: { include: { shares: true, owner: { select: { id: true, name: true } } } } },
+  });
+  if (!todo) notFound();
+
+  const readOnly = permissionOf(todo.list, user.id) === "read";
+  const lists = await db.todoList.findMany({
+    where: canEdit(user.id),
+    select: { id: true, name: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (!lists.some((l) => l.id === todo.listId)) lists.push({ id: todo.listId, name: todo.list.name });
+
+  // Mögliche Zuständige: Eigentümer und alle, mit denen die Liste geteilt ist
+  const people = await db.user.findMany({
+    where: { OR: [{ id: todo.list.ownerId }, { id: { in: todo.list.shares.map((s) => s.userId) } }] },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+
+  return (
+    <div className="max-w-2xl">
+      <PageHeader
+        title="Aufgabe bearbeiten"
+        description={readOnly ? "Du hast nur Leserechte für diese Liste." : undefined}
+        action={
+          !readOnly && (
+            <form action={deleteTodo.bind(null, todo.id)}>
+              <ConfirmButton confirm="Diese Aufgabe löschen?" variant="danger" size="sm">
+                <Trash2 className="size-4" /> Löschen
+              </ConfirmButton>
+            </form>
+          )
+        }
+      />
+      <TodoForm
+        readOnly={readOnly}
+        lists={lists}
+        people={people}
+        todo={{
+          id: todo.id,
+          title: todo.title,
+          notes: todo.notes ?? "",
+          status: todo.status,
+          priority: todo.priority,
+          dueDate: toDateInput(todo.dueDate),
+          assigneeId: todo.assigneeId ?? "",
+          listId: todo.listId,
+        }}
+      />
+    </div>
+  );
+}

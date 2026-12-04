@@ -1,0 +1,68 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { canEdit } from "@/server/access";
+import type { FormState } from "@/app/(auth)/actions";
+
+const opt = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null);
+
+const contactSchema = z.object({
+  firstName: z.string().trim().min(1, "Bitte einen Vornamen oder Namen eingeben.").max(100),
+  lastName: z.string().trim().max(100).default(""),
+  company: opt(150),
+  email: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => !v || z.email().safeParse(v).success, "Die E-Mail-Adresse ist ungültig.")
+    .transform((v) => v || null),
+  phone: opt(50),
+  mobile: opt(50),
+  street: opt(150),
+  postalCode: opt(20),
+  city: opt(100),
+  birthday: z
+    .string()
+    .optional()
+    .transform((v) => (v ? new Date(v) : null)),
+  notes: opt(5000),
+  favorite: z
+    .string()
+    .optional()
+    .transform((v) => v === "on"),
+});
+
+export async function createContact(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = contactSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const contact = await db.contact.create({ data: { ...parsed.data, ownerId: user.id } });
+  revalidatePath("/kontakte");
+  redirect(`/kontakte/${contact.id}`);
+}
+
+export async function updateContact(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = contactSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const res = await db.contact.updateMany({ where: { id, ...canEdit(user.id) }, data: parsed.data });
+  if (res.count === 0) return { error: "Keine Berechtigung." };
+  revalidatePath("/kontakte");
+  redirect(`/kontakte/${id}`);
+}
+
+export async function deleteContact(id: string) {
+  const user = await requireUser();
+  await db.contact.deleteMany({ where: { id, ownerId: user.id } });
+  revalidatePath("/kontakte");
+  redirect("/kontakte");
+}

@@ -1,0 +1,79 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { APIError } from "better-auth/api";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/session";
+import type { FormState } from "@/app/(auth)/actions";
+
+// Alle Aktionen laufen über die Admin-API von Better Auth. Sie prüft die
+// Admin-Rolle zusätzlich serverseitig anhand der Sitzung.
+
+function errorText(e: unknown) {
+  if (e instanceof APIError) {
+    const code = e.body?.code;
+    if (code === "USER_ALREADY_EXISTS" || code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL")
+      return "Diese E-Mail-Adresse ist bereits vergeben.";
+    if (code === "PASSWORD_TOO_SHORT") return "Das Passwort braucht mindestens 8 Zeichen.";
+    return e.body?.message ?? "Aktion fehlgeschlagen.";
+  }
+  throw e;
+}
+
+const createSchema = z.object({
+  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100),
+  email: z.email("Bitte eine gültige E-Mail-Adresse eingeben."),
+  password: z.string().min(8, "Das Passwort braucht mindestens 8 Zeichen."),
+  role: z.enum(["user", "admin"]),
+});
+
+export async function createUser(_: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = createSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    await auth.api.createUser({ body: parsed.data, headers: await headers() });
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+  revalidatePath("/admin/nutzer");
+  return { message: `${parsed.data.name} wurde angelegt.` };
+}
+
+async function guardSelf(userId: string) {
+  const admin = await requireAdmin();
+  if (admin.id === userId) throw new Error("Das eigene Konto kann hier nicht geändert werden.");
+}
+
+export async function setRole(userId: string, role: "user" | "admin") {
+  await guardSelf(userId);
+  await auth.api.setRole({ body: { userId, role }, headers: await headers() });
+  revalidatePath("/admin/nutzer");
+}
+
+export async function toggleBan(userId: string, banned: boolean) {
+  await guardSelf(userId);
+  if (banned) await auth.api.unbanUser({ body: { userId }, headers: await headers() });
+  else await auth.api.banUser({ body: { userId }, headers: await headers() });
+  revalidatePath("/admin/nutzer");
+}
+
+export async function resetPassword(userId: string, _: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const pw = z.string().min(8, "Mindestens 8 Zeichen.").safeParse(formData.get("password"));
+  if (!pw.success) return { error: pw.error.issues[0].message };
+  try {
+    await auth.api.setUserPassword({ body: { userId, newPassword: pw.data }, headers: await headers() });
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+  return { message: "Passwort gesetzt." };
+}
+
+export async function removeUser(userId: string) {
+  await guardSelf(userId);
+  await auth.api.removeUser({ body: { userId }, headers: await headers() });
+  revalidatePath("/admin/nutzer");
+}

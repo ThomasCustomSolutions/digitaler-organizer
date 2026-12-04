@@ -1,0 +1,50 @@
+import Link from "next/link";
+import { LogOut, Settings, ShieldCheck } from "lucide-react";
+import { logout } from "@/app/(auth)/actions";
+
+export function Avatar({ name, className = "size-8 text-sm" }: { name: string; className?: string }) {
+  const initials = name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  return (
+    <span
+      className={`grid shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent ${className}`}
+    >
+      {initials || "?"}
+    </span>
+  );
+}
+
+/** Nutzer-Menü als natives <details>, funktioniert ohne JavaScript. */
+export function UserMenu({ name, email, isAdmin }: { name: string; email: string; isAdmin: boolean }) {
+  return (
+    <details className="group relative">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <Avatar name={name} />
+      </summary>
+      <div className="absolute right-0 z-40 mt-2 w-60 rounded-xl border border-border bg-surface p-1 shadow-lg">
+        <div className="px-3 py-2">
+          <p className="truncate text-sm font-medium">{name}</p>
+          <p className="truncate text-xs text-muted">{email}</p>
+        </div>
+        <div className="my-1 border-t border-border" />
+        <Link href="/einstellungen" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+          <Settings className="size-4" /> Einstellungen
+        </Link>
+        {isAdmin && (
+          <Link href="/admin/nutzer" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+            <ShieldCheck className="size-4" /> Nutzerverwaltung
+          </Link>
+        )}
+        <form action={logout}>
+          <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-surface-2">
+            <LogOut className="size-4" /> Abmelden
+          </button>
+        </form>
+      </div>
+    </details>
+  );
+}
