@@ -94,22 +94,34 @@ export function CardHeader({
   );
 }
 
+/**
+ * Einheitlicher Seitenkopf: Titel und Beschreibung links, rechts weitere Aktionen
+ * und ganz außen der Hauptknopf („Neu …“). So steht „Neu“ auf jeder Seite an derselben Stelle.
+ */
 export function PageHeader({
   title,
   description,
   action,
+  primary,
 }: {
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
   action?: ReactNode;
+  primary?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+    <div className="mb-6 flex flex-wrap items-start gap-x-3 gap-y-2">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       </div>
-      {action}
+      {/* Handy: „Neu …“ bleibt rechts neben dem Titel, weitere Aktionen rutschen darunter */}
+      {primary && <div className="order-2 shrink-0 sm:order-3">{primary}</div>}
+      {action && (
+        <div className="order-3 flex w-full flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:justify-end">
+          {action}
+        </div>
+      )}
     </div>
   );
 }

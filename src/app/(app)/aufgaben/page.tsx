@@ -1,39 +1,26 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
-import {
-  CheckSquare,
-  Columns3,
-  List,
-  Plus,
-  RotateCcw,
-  ShieldCheck,
-  Trash2,
-  Undo2,
-  Users,
-} from "lucide-react";
+import { CheckSquare, Columns3, List, Plus, RotateCcw, ShieldCheck, Trash2, Undo2, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canShare, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Input,
-  PageHeader,
-  cn,
-} from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Input, PageHeader, cn } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
-import { dateOnly, fmt, relativeDay, toDateInput } from "@/lib/format";
+import { dateOnly, toDateInput } from "@/lib/format";
 import { Avatar } from "@/components/user-menu";
 import { createList, deleteList, purgeOldTrash, restoreList } from "./actions";
 import type { TodoView } from "./todo-item";
 import { KanbanBoard } from "./kanban-board";
 import { TodoTable } from "./todo-table";
 import { NewTodo } from "./new-todo-dialog";
+import { TriggerButton } from "@/components/trigger-button";
 
-export const metadata = { title: "Aufgaben" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Aufgaben") };
+}
 
 const priorityOrder = { HOCH: 0, MITTEL: 1, NIEDRIG: 2 } as const;
 const DAY = 24 * 60 * 60 * 1000;
@@ -52,6 +39,7 @@ type FilterKey = keyof typeof FILTERS;
 export default async function TodosPage({
   searchParams,
 }: PageProps<"/aufgaben">) {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.sehen");
   const { liste, ansicht, filter: rawFilter, geloescht } = await searchParams;
   const board = ansicht === "board";
@@ -98,10 +86,10 @@ export default async function TodosPage({
   if (!current) {
     return (
       <>
-        <PageHeader title="Aufgaben" />
+        <PageHeader title={tr("Aufgaben")} />
         <EmptyState
-          title="Keine Listen"
-          text="Es wurden noch keine Aufgabenlisten für dich freigegeben."
+          title={tr("Keine Listen")}
+          text={tr("Es wurden noch keine Aufgabenlisten für dich freigegeben.")}
         />
       </>
     );
@@ -136,7 +124,7 @@ export default async function TodosPage({
       status: t.status,
       priority: t.priority,
       due: t.dueDate ? t.dueDate.toISOString().slice(0, 10) : null,
-      dueLabel: t.dueDate ? relativeDay(t.dueDate) : null,
+      dueLabel: t.dueDate ? tr.relativeDay(t.dueDate) : null,
       dueDate: t.dueDate
         ? t.dueDate.toISOString().slice(0, 10).split("-").reverse().join(".")
         : null,
@@ -192,8 +180,14 @@ export default async function TodosPage({
   return (
     <>
       <PageHeader
-        title="Aufgaben"
-        description="Deine To-do-Listen mit Status und Fälligkeit."
+        title={tr("Aufgaben")}
+        description={tr("Deine To-do-Listen mit Status und Fälligkeit.")}
+        primary={
+          !readOnly && (
+            <TriggerButton event="neue-aufgabe">
+              <Plus className="size-4" /> {tr("Neue Aufgabe")}</TriggerButton>
+          )
+        }
       />
 
       {justDeleted && (
@@ -202,12 +196,10 @@ export default async function TodosPage({
           className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning bg-warning-soft px-4 py-3 text-sm"
         >
           <span>
-            Liste „<strong>{justDeleted.name}</strong>“ wurde gelöscht.
-          </span>
+            {tr("Liste „")}<strong>{justDeleted.name}</strong>{tr("“ wurde gelöscht.")}</span>
           <form action={restoreList.bind(null, justDeleted.id)}>
             <Button size="sm" variant="secondary">
-              <Undo2 className="size-4" /> Rückgängig
-            </Button>
+              <Undo2 className="size-4" /> {tr("Rückgängig")}</Button>
           </form>
         </div>
       )}
@@ -230,16 +222,16 @@ export default async function TodosPage({
                 <span className="flex items-center gap-2 truncate">
                   {l.shares.length > 0 ? (
                     <span
-                      title={`Geteilt mit ${l.shares.map((s) => s.user.name).join(", ")}`}
+                      title={tr("Geteilt mit {v0}", { v0: l.shares.map((s) => s.user.name).join(", ") })}
                     >
-                      <Users className="size-4 shrink-0" aria-label="Geteilt" />
+                      <Users className="size-4 shrink-0" aria-label={tr("Geteilt")} />
                     </span>
                   ) : l.ownerId !== user.id ? (
                     // Nicht geteilt, aber über das Recht „Alle verwalten“ sichtbar
-                    <span title="Nicht geteilt, sichtbar durch dein Recht „Alle verwalten“">
+                    <span title={tr("Nicht geteilt, sichtbar durch dein Recht „Alle verwalten“")}>
                       <ShieldCheck
                         className="size-4 shrink-0"
-                        aria-label="Sichtbar durch Recht „Alle verwalten“"
+                        aria-label={tr("Sichtbar durch Recht „Alle verwalten“")}
                       />
                     </span>
                   ) : null}
@@ -258,13 +250,13 @@ export default async function TodosPage({
             <form action={createList} className="flex gap-2">
               <Input
                 name="name"
-                placeholder="Neue Liste"
+                placeholder={tr("Neue Liste")}
                 required
                 maxLength={80}
               />
               <Button
                 variant="secondary"
-                aria-label="Liste anlegen"
+                aria-label={tr("Liste anlegen")}
                 className="px-3"
               >
                 <Plus className="size-4" />
@@ -274,8 +266,7 @@ export default async function TodosPage({
           {trash.length > 0 && (
             <details className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
               <summary className="cursor-pointer text-muted">
-                <Trash2 className="mr-1 inline size-4" /> Gelöschte Listen (
-                {trash.length})
+                <Trash2 className="mr-1 inline size-4" /> {tr("Gelöschte Listen (")}{trash.length})
               </summary>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {trash.map((t) => (
@@ -286,15 +277,15 @@ export default async function TodosPage({
                     <span className="min-w-0 truncate">
                       {t.name}
                       <span className="block text-xs text-muted">
-                        gelöscht {fmt(t.deletedAt, "d. MMM, HH:mm")}
+                        {tr("gelöscht")}{" "}{tr.fmt(t.deletedAt, "d. MMM, HH:mm")}
                       </span>
                     </span>
                     <form action={restoreList.bind(null, t.id)}>
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={`„${t.name}“ wiederherstellen`}
-                        title="Wiederherstellen"
+                        aria-label={tr("„{name}“ wiederherstellen", { name: t.name })}
+                        title={tr("Wiederherstellen")}
                       >
                         <RotateCcw className="size-4" />
                       </Button>
@@ -303,8 +294,7 @@ export default async function TodosPage({
                 ))}
               </ul>
               <p className="mt-2 text-xs text-muted">
-                Werden nach 30 Tagen endgültig entfernt.
-              </p>
+                {tr("Werden nach 30 Tagen endgültig entfernt.")}</p>
             </details>
           )}
         </div>
@@ -317,14 +307,14 @@ export default async function TodosPage({
                 <h2 className="text-lg font-semibold">{current.name}</h2>
                 {current.ownerId !== user.id && (
                   <Badge>
-                    von {current.owner.name} ·{" "}
-                    {permission === "read" ? "nur lesen" : "kann bearbeiten"}
+                    {tr("von {name}", { name: current.owner.name })} ·{" "}
+                    {permission === "read" ? tr("nur lesen") : tr("kann bearbeiten")}
                   </Badge>
                 )}
               </div>
               {sharedNames.length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                  <span>Geteilt mit:</span>
+                  <span>{tr("Geteilt mit:")}</span>
                   {current.shares.map((s) => (
                     <span
                       key={s.userId}
@@ -335,7 +325,7 @@ export default async function TodosPage({
                         className="size-5 text-[9px]"
                       />
                       <span className="text-text">{s.user.name}</span>
-                      <span>({s.canEdit ? "bearbeiten" : "lesen"})</span>
+                      <span>({s.canEdit ? tr("bearbeiten") : tr("lesen")})</span>
                     </span>
                   ))}
                 </div>
@@ -345,7 +335,7 @@ export default async function TodosPage({
               <div
                 className="flex rounded-lg border border-border bg-surface p-0.5"
                 role="group"
-                aria-label="Ansicht"
+                aria-label={tr("Ansicht")}
               >
                 <Link
                   href={viewHref(false)}
@@ -357,8 +347,7 @@ export default async function TodosPage({
                       : "text-muted hover:text-text",
                   )}
                 >
-                  <List className="size-4" /> Tabelle
-                </Link>
+                  <List className="size-4" /> {tr("Tabelle")}</Link>
                 <Link
                   href={viewHref(true)}
                   aria-current={board ? "page" : undefined}
@@ -369,8 +358,7 @@ export default async function TodosPage({
                       : "text-muted hover:text-text",
                   )}
                 >
-                  <Columns3 className="size-4" /> Board
-                </Link>
+                  <Columns3 className="size-4" /> {tr("Board")}</Link>
               </div>
               {share && (
                 <ShareDialog
@@ -387,17 +375,15 @@ export default async function TodosPage({
                   lists.filter((l) => l.ownerId === user.id).length > 1) && (
                   <form action={deleteList.bind(null, current.id)}>
                     <ConfirmButton
-                      confirm={`Die ganze Liste „${current.name}“ mit ${views.length} ${
-                        views.length === 1 ? "Aufgabe" : "Aufgaben"
-                      } löschen?\n\nDu kannst das danach unter „Gelöschte Listen“ 30 Tage lang rückgängig machen.`}
+                      confirm={tr("Die ganze Liste „{name}“ mit {length} {v2} löschen?\n\nDu kannst das danach unter „Gelöschte Listen“ 30 Tage lang rückgängig machen.", { name: current.name, length: views.length, v2: views.length === 1 ? tr("Aufgabe") : tr("Aufgaben") })}
                       variant="ghost"
                       size="sm"
                       className="text-danger hover:bg-danger-soft"
-                      title="Ganze Liste löschen"
+                      title={tr("Ganze Liste löschen")}
                     >
                       <Trash2 className="size-4" />
-                      <span className="hidden sm:inline">Liste löschen</span>
-                      <span className="sr-only sm:hidden">Liste löschen</span>
+                      <span className="hidden sm:inline">{tr("Liste löschen")}</span>
+                      <span className="sr-only sm:hidden">{tr("Liste löschen")}</span>
                     </ConfirmButton>
                   </form>
                 )}
@@ -413,7 +399,7 @@ export default async function TodosPage({
           )}
 
           <nav
-            aria-label="Filter"
+            aria-label={tr("Filter")}
             className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
           >
             {(Object.keys(FILTERS) as FilterKey[]).map((f) => {
@@ -431,7 +417,7 @@ export default async function TodosPage({
                       : "border-border bg-surface text-muted hover:text-text",
                   )}
                 >
-                  {FILTERS[f]}
+                  {tr(FILTERS[f])}
                   <span className="text-xs opacity-75">{count}</span>
                 </Link>
               );
@@ -442,16 +428,16 @@ export default async function TodosPage({
             <Card>
               <EmptyState
                 icon={<CheckSquare className="size-8" />}
-                title="Keine Aufgaben"
-                text="Lege oben deine erste Aufgabe an."
+                title={tr("Keine Aufgaben")}
+                text={tr("Lege oben deine erste Aufgabe an.")}
               />
             </Card>
           ) : shown.length === 0 ? (
             <Card>
               <EmptyState
                 icon={<CheckSquare className="size-8" />}
-                title="Nichts gefunden"
-                text={`Keine Aufgaben für den Filter „${FILTERS[filter]}“.`}
+                title={tr("Nichts gefunden")}
+                text={tr("Keine Aufgaben für den Filter „{v0}“.", { v0: tr(FILTERS[filter]) })}
               />
             </Card>
           ) : board ? (
@@ -460,8 +446,7 @@ export default async function TodosPage({
             <>
               <TodoTable todos={shown} readOnly={readOnly} />
               <p className="mt-2 text-xs text-muted">
-                {shown.length} von {views.length} Aufgaben · {doneCount}{" "}
-                erledigt · Spaltenkopf anklicken zum Sortieren
+                {tr("{shown} von {total} Aufgaben · {done} erledigt · Spaltenkopf anklicken zum Sortieren", { shown: shown.length, total: views.length, done: doneCount })}
               </p>
             </>
           )}

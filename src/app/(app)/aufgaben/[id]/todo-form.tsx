@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { useActionState } from "react";
@@ -31,69 +32,70 @@ type Props = {
 };
 
 export function TodoForm({ todo, lists, people, readOnly, documents, canUploadDocument }: Props) {
+  const tr = useT();
   const [state, action] = useActionState(updateTodo.bind(null, todo.id), undefined);
   return (
     <Card className="p-5">
       <ActionForm action={action} className="grid gap-4 sm:grid-cols-2">
         <fieldset disabled={readOnly} className="contents">
-          <Field label="Titel" className="sm:col-span-2">
+          <Field label={tr("Titel")} className="sm:col-span-2">
             <Input name="title" defaultValue={todo.title} required maxLength={200} />
           </Field>
-          <Field label="Status">
+          <Field label={tr("Status")}>
             <Select name="status" defaultValue={todo.status}>
               {Object.entries(statusLabel).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+                <option key={k} value={k}>{tr(v)}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Priorität">
+          <Field label={tr("Priorität")}>
             <Select name="priority" defaultValue={todo.priority}>
               {Object.entries(priorityLabel).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+                <option key={k} value={k}>{tr(v)}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Fällig am">
+          <Field label={tr("Fällig am")}>
             <DateInput name="dueDate" defaultValue={todo.dueDate} />
           </Field>
-          <Field label="Zuständig">
+          <Field label={tr("Zuständig")}>
             <Select name="assigneeId" defaultValue={todo.assigneeId}>
-              <option value="">Niemand</option>
+              <option value="">{tr("Niemand")}</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Liste" className="sm:col-span-2">
+          <Field label={tr("Liste")} className="sm:col-span-2">
             <Select name="listId" defaultValue={todo.listId}>
               {lists.map((l) => (
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Notizen" className="sm:col-span-2">
+          <Field label={tr("Notizen")} className="sm:col-span-2">
             <Textarea name="notes" defaultValue={todo.notes} maxLength={5000} />
           </Field>
           {documents && (
-            <div role="group" aria-label="Dateien" className="flex flex-col gap-1.5 sm:col-span-2">
-              <span className="text-sm font-medium">Dateien</span>
+            <div role="group" aria-label={tr("Dateien")} className="flex flex-col gap-1.5 sm:col-span-2">
+              <span className="text-sm font-medium">{tr("Dateien")}</span>
               {/* Merker: Anhänge wurden mitgeschickt (sonst bleiben sie unverändert) */}
               <input type="hidden" name="hasDocuments" value="1" />
               <LinkPicker
                 name="documentIds"
                 hrefBase="/dokumente"
-                placeholder="Dokument suchen und anhängen …"
+                placeholder={tr("Dokument suchen und anhängen …")}
                 options={documents.options}
                 selected={documents.selected}
                 readOnly={readOnly}
-                empty="Keine Dateien angehängt"
+                empty={tr("Keine Dateien angehängt")}
                 CreateDialog={canUploadDocument ? AttachmentUploadDialog : undefined}
-                createLabel="Neue Datei hochladen"
-                createHint="Datei hochladen und anhängen"
+                createLabel={tr("Neue Datei hochladen")}
+                createHint={tr("Datei hochladen und anhängen")}
               />
               <LockedAttachments locked={documents.locked} />
               {!readOnly && (
-                <span className="text-xs text-muted">Alle, mit denen die Liste geteilt ist, dürfen deine angehängten Dateien lesen.</span>
+                <span className="text-xs text-muted">{tr("Alle, mit denen die Liste geteilt ist, dürfen deine angehängten Dateien lesen.")}</span>
               )}
             </div>
           )}
@@ -102,10 +104,9 @@ export function TodoForm({ todo, lists, people, readOnly, documents, canUploadDo
           <ErrorText>{state?.error}</ErrorText>
         </div>
         <div className="flex gap-2 sm:col-span-2">
-          {!readOnly && <SubmitButton pendingText="Speichern …">Speichern</SubmitButton>}
+          {!readOnly && <SubmitButton pendingText={tr("Speichern …")}>{tr("Speichern")}</SubmitButton>}
           <Link href={`/aufgaben?liste=${todo.listId}`} className={buttonClass("ghost")}>
-            Zurück
-          </Link>
+            {tr("Zurück")}</Link>
         </div>
       </ActionForm>
     </Card>

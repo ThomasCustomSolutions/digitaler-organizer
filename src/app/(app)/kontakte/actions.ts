@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -44,8 +45,9 @@ const contactSchema = z.object({
 
 export async function createContact(_: FormState, formData: FormData): Promise<FormState> {
   const user = await requirePermission("kontakte.anlegen");
+  const tr = await getT();
   const parsed = contactSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const contact = await db.contact.create({ data: { ...parsed.data, ownerId: user.id } });
   await logActivity({
     actor: user,
@@ -59,11 +61,12 @@ export async function createContact(_: FormState, formData: FormData): Promise<F
 }
 
 export async function updateContact(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requirePermission("kontakte.anlegen");
   const parsed = contactSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const res = await db.contact.updateMany({ where: { id, ...canEdit(user, "kontakte") }, data: parsed.data });
-  if (res.count === 0) return { error: "Keine Berechtigung." };
+  if (res.count === 0) return { error: tr("Keine Berechtigung.") };
   await logActivity({
     actor: user,
     action: "geaendert",
@@ -111,15 +114,16 @@ export async function toggleTeamFavorite(memberId: string) {
 export async function createContactQuick(
   input: Record<string, string>,
 ): Promise<{ error: string } | { option: { id: string; label: string; sub: string | null } }> {
+  const tr = await getT();
   const user = await requirePermission("kontakte.anlegen");
   const parsed = contactSchema
-    .extend({ lastName: z.string().trim().min(1, "Bitte einen Nachnamen eingeben.").max(100) })
+    .extend({ lastName: z.string().trim().min(1, tr("Bitte einen Nachnamen eingeben.")).max(100) })
     // Nicht ausgefüllte Felder fehlen im Popup ganz; wie leere Formularfelder behandeln
     .safeParse({
       ...Object.fromEntries(["company", "email", "phone", "mobile", "street", "postalCode", "city", "notes"].map((k) => [k, ""])),
       ...input,
     });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const c = await db.contact.create({ data: { ...parsed.data, ownerId: user.id } });
   const label = `${c.firstName} ${c.lastName}`.trim();
   await logActivity({ actor: user, action: "angelegt", area: "kontakte", title: label, targetId: c.id });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,6 +10,7 @@ import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
 export function CreateUserForm() {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   // Nach erfolgreichem Anlegen das Formular leeren, bei Fehlern die Eingaben behalten
   const [created, setCreated] = useState(0);
@@ -20,38 +22,37 @@ export function CreateUserForm() {
   if (!open)
     return (
       <Button onClick={() => setOpen(true)}>
-        <UserPlus className="size-4" /> Nutzer anlegen
-      </Button>
+        <UserPlus className="size-4" /> {tr("Nutzer anlegen")}</Button>
     );
   return (
     <Card className="w-full p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="font-semibold">Neuen Nutzer anlegen</h2>
-        <button onClick={() => setOpen(false)} aria-label="Schließen" className="text-muted">
+        <h2 className="font-semibold">{tr("Neuen Nutzer anlegen")}</h2>
+        <button onClick={() => setOpen(false)} aria-label={tr("Schließen")} className="text-muted">
           <X className="size-5" />
         </button>
       </div>
       <ActionForm action={action} className="grid gap-4 sm:grid-cols-2" key={created}>
-        <Field label="Name">
+        <Field label={tr("Name")}>
           <Input name="name" required autoComplete="off" />
         </Field>
         <Field
-          label="Benutzername"
-          hint="Zum Anmelden ohne E-Mail, z. B. test1. Optional, wenn eine E-Mail angegeben ist."
+          label={tr("Benutzername")}
+          hint={tr("Zum Anmelden ohne E-Mail, z. B. test1. Optional, wenn eine E-Mail angegeben ist.")}
         >
           <Input name="username" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} />
         </Field>
-        <Field label="E-Mail" hint="Optional. Nötig für „Passwort vergessen“ per Mail.">
+        <Field label={tr("E-Mail")} hint={tr("Optional. Nötig für „Passwort vergessen“ per Mail.")}>
           <Input name="email" type="email" autoComplete="off" />
         </Field>
-        <Field label="Startpasswort" hint="Mindestens 8 Zeichen. Der Nutzer kann es später ändern.">
+        <Field label={tr("Startpasswort")} hint={tr("Mindestens 8 Zeichen. Der Nutzer kann es später ändern.")}>
           <Input name="password" type="text" minLength={8} required autoComplete="new-password" />
         </Field>
-        <Field label="Rolle">
+        <Field label={tr("Rolle")}>
           <Select name="role" defaultValue="user">
-            <option value="user">Nutzer</option>
-            <option value="admin">Administrator</option>
-            <option value="guest">Gast (sieht nur öffentliche Termine)</option>
+            <option value="user">{tr("Nutzer")}</option>
+            <option value="admin">{tr("Administrator")}</option>
+            <option value="guest">{tr("Gast (sieht nur öffentliche Termine)")}</option>
           </Select>
         </Field>
         <div className="sm:col-span-2">
@@ -59,7 +60,7 @@ export function CreateUserForm() {
           {state?.message && <p className="text-sm text-success">{state.message}</p>}
         </div>
         <div className="sm:col-span-2">
-          <SubmitButton pendingText="Wird angelegt …">Anlegen</SubmitButton>
+          <SubmitButton pendingText={tr("Wird angelegt …")}>{tr("Anlegen")}</SubmitButton>
         </div>
       </ActionForm>
     </Card>
@@ -74,6 +75,7 @@ function generatePassword() {
 }
 
 export function ResetPasswordForm({ userId, requested = false }: { userId: string; requested?: boolean }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const router = useRouter();
@@ -87,11 +89,11 @@ export function ResetPasswordForm({ userId, requested = false }: { userId: strin
           setPassword(generatePassword());
           setOpen(true);
         }}
-        aria-label="Passwort setzen"
-        title="Passwort setzen"
+        aria-label={tr("Passwort setzen")}
+        title={tr("Passwort setzen")}
       >
         <KeyRound className="size-4" />
-        {requested && "Einmal-Passwort"}
+        {requested && tr("Einmal-Passwort")}
       </Button>
     );
   return (
@@ -101,7 +103,7 @@ export function ResetPasswordForm({ userId, requested = false }: { userId: strin
         type="text"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        aria-label="Neues Passwort"
+        aria-label={tr("Neues Passwort")}
         minLength={8}
         required
         autoComplete="off"
@@ -112,14 +114,13 @@ export function ResetPasswordForm({ userId, requested = false }: { userId: strin
         variant="ghost"
         size="sm"
         onClick={() => setPassword(generatePassword())}
-        title="Neu erzeugen"
+        title={tr("Neu erzeugen")}
       >
         <RefreshCw className="size-4" />
       </Button>
       <label className="flex items-center gap-1.5 text-xs">
-        <input type="checkbox" name="once" defaultChecked /> Einmal-Passwort (beim Login ändern)
-      </label>
-      <SubmitButton size="sm">Setzen</SubmitButton>
+        <input type="checkbox" name="once" defaultChecked /> {tr("Einmal-Passwort (beim Login ändern)")}</label>
+      <SubmitButton size="sm">{tr("Setzen")}</SubmitButton>
       <Button
         type="button"
         variant="ghost"
@@ -129,8 +130,7 @@ export function ResetPasswordForm({ userId, requested = false }: { userId: strin
           if (state?.message) router.refresh();
         }}
       >
-        Schließen
-      </Button>
+        {tr("Schließen")}</Button>
       {state?.error && <span className="text-xs text-danger">{state.error}</span>}
       {state?.message && <span className="text-xs text-success">{state.message}</span>}
     </ActionForm>
@@ -139,18 +139,19 @@ export function ResetPasswordForm({ userId, requested = false }: { userId: strin
 
 /** Rollenauswahl, speichert direkt beim Ändern. */
 export function RoleSelect({ userId, role }: { userId: string; role: string }) {
+  const tr = useT();
   return (
     <form action={setRole.bind(null, userId)}>
       <Select
         name="role"
         defaultValue={role}
-        aria-label="Rolle"
+        aria-label={tr("Rolle")}
         className="h-8 w-36 text-xs!"
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
       >
-        <option value="user">Nutzer</option>
-        <option value="admin">Administrator</option>
-        <option value="guest">Gast</option>
+        <option value="user">{tr("Nutzer")}</option>
+        <option value="admin">{tr("Administrator")}</option>
+        <option value="guest">{tr("Gast")}</option>
       </Select>
     </form>
   );

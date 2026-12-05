@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { subDays } from "date-fns";
 import { Check, FileText, RotateCcw } from "lucide-react";
@@ -7,15 +8,18 @@ import { canEdit, canSeeEvent } from "@/server/access";
 import { notHidden } from "@/server/hidden-events";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { Badge, Button, Card, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
-import { fmt } from "@/lib/format";
 import { setMinutesDone } from "../actions";
 
-export const metadata = { title: "Meeting-Protokolle" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Meeting-Protokolle") };
+}
 
 const RANGES = [30, 90, 365] as const;
 
 /** Vergangene Meetings mit Häkchen „Protokoll nötig“ und ihr Protokoll-Status (je Vorkommen). */
 export default async function MinutesPage({ searchParams }: PageProps<"/kalender/protokolle">) {
+  const tr = await getT();
   const user = await requireUser();
   const sp = await searchParams;
   const onlyOpen = sp.status !== "alle";
@@ -50,27 +54,26 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
   return (
     <>
       <PageHeader
-        title="Meeting-Protokolle"
-        description={`Vergangene Meetings mit „Protokoll nötig“. ${open} ${open === 1 ? "Protokoll fehlt" : "Protokolle fehlen"}.`}
+        title={tr("Meeting-Protokolle")}
+        description={tr("Vergangene Meetings mit „Protokoll nötig“. {open} {v1}.", { open, v1: open === 1 ? tr("Protokoll fehlt") : tr("Protokolle fehlen") })}
         action={
           <Link href="/kalender" className={buttonClass("secondary", "sm")}>
-            Zum Kalender
-          </Link>
+            {tr("Zum Kalender")}</Link>
         }
       />
       <div className="mb-4 flex flex-wrap gap-2">
-        <nav className="flex gap-1 rounded-lg bg-surface-2 p-0.5" aria-label="Status">
+        <nav className="flex gap-1 rounded-lg bg-surface-2 p-0.5" aria-label={tr("Status")}>
           <Link href={q({ status: "offen" })} className={tab(onlyOpen)}>
-            Offen ({open})
+            {tr("Offen (")}{open})
           </Link>
           <Link href={q({ status: "alle" })} className={tab(!onlyOpen)}>
-            Alle ({rows.length})
+            {tr("Alle (")}{rows.length})
           </Link>
         </nav>
-        <nav className="flex gap-1 rounded-lg bg-surface-2 p-0.5" aria-label="Zeitraum">
+        <nav className="flex gap-1 rounded-lg bg-surface-2 p-0.5" aria-label={tr("Zeitraum")}>
           {RANGES.map((r) => (
             <Link key={r} href={q({ tage: String(r) })} className={tab(r === days)}>
-              {r === 365 ? "1 Jahr" : `${r} Tage`}
+              {r === 365 ? tr("1 Jahr") : tr("{r} Tage", { r })}
             </Link>
           ))}
         </nav>
@@ -79,31 +82,31 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
         {shown.length === 0 ? (
           <EmptyState
             icon={<FileText className="size-7" />}
-            title={onlyOpen ? "Alle Protokolle erledigt" : "Keine Meetings mit Protokoll"}
-            text="Beim Termin das Häkchen „Meeting: Protokoll nötig“ setzen, dann erscheint er hier, sobald er vorbei ist."
+            title={onlyOpen ? tr("Alle Protokolle erledigt") : tr("Keine Meetings mit Protokoll")}
+            text={tr("Beim Termin das Häkchen „Meeting: Protokoll nötig“ setzen, dann erscheint er hier, sobald er vorbei ist.")}
           />
         ) : (
           <ul className="divide-y divide-border">
             {shown.map((r) => (
               <li key={r.key} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="w-28 shrink-0 text-sm text-muted">{fmt(r.start, "EEE d.M.yy")}</div>
+                <div className="w-28 shrink-0 text-sm text-muted">{tr.fmt(r.start, "EEE d.M.yy")}</div>
                 <div className="min-w-0 flex-1">
                   <Link href={`/kalender/${r.id}`} className="font-medium hover:underline">
                     {r.title}
                   </Link>
                   <p className="text-xs text-muted">
-                    {r.allDay ? "ganztags" : `${fmt(r.start, "HH:mm")}–${fmt(r.end, "HH:mm")}`}
+                    {r.allDay ? "ganztags" : `${tr.fmt(r.start, "HH:mm")}–${tr.fmt(r.end, "HH:mm")}`}
                     {r.room && ` · ${r.room.name}`}
                     {r.ownerId !== user.id && ` · ${r.owner.name}`}
-                    {r.done && ` · erledigt von ${r.done.doneBy} am ${fmt(r.done.doneAt, "d.M.")}`}
+                    {r.done && tr(" · erledigt von {doneBy} am {v1}", { doneBy: r.done.doneBy, v1: tr.fmt(r.done.doneAt, "d.M.") })}
                   </p>
                 </div>
-                {r.done ? <Badge tone="success">Protokoll da</Badge> : <Badge tone="warning">Protokoll fehlt</Badge>}
+                {r.done ? <Badge tone="success">{tr("Protokoll da")}</Badge> : <Badge tone="warning">{tr("Protokoll fehlt")}</Badge>}
                 {canToggle.has(r.id) && (
                   <form action={setMinutesDone.bind(null, r.id, r.start.toISOString(), !r.done)}>
                     <Button type="submit" variant={r.done ? "ghost" : "secondary"} size="sm">
                       {r.done ? <RotateCcw className="size-4" /> : <Check className="size-4" />}
-                      {r.done ? "Wieder offen" : "Erledigt"}
+                      {r.done ? tr("Wieder offen") : tr("Erledigt")}
                     </Button>
                   </form>
                 )}

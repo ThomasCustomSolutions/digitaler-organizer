@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { DoorOpen, Eye, EyeOff, FileText, Plus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -5,13 +6,16 @@ import { can, requireUser } from "@/lib/session";
 import { canSeeEvent } from "@/server/access";
 import { buttonClass, PageHeader } from "@/components/ui";
 import { calendarRange, MonthCalendar, type CalendarEvent } from "@/components/month-calendar";
-import { fmt } from "@/lib/format";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { birthdayEvents, birthdaysBetween } from "@/server/birthdays";
 
-export const metadata = { title: "Kalender" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Kalender") };
+}
 
 export default async function CalendarPage({ searchParams }: PageProps<"/kalender">) {
+  const tr = await getT();
   const user = await requireUser();
   const sp = await searchParams;
   const range = calendarRange(sp);
@@ -38,11 +42,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
   const toolbar = (
     <div className="ml-auto flex flex-wrap items-center gap-1">
       <Link href="/kalender/protokolle" className={toolLink}>
-        <FileText className="size-3.5" /> Protokolle
-      </Link>
+        <FileText className="size-3.5" /> {tr("Protokolle")}</Link>
       <Link href="/kalender/raeume" className={toolLink}>
-        <DoorOpen className="size-3.5" /> Räume
-      </Link>
+        <DoorOpen className="size-3.5" /> {tr("Räume")}</Link>
       {hiddenCount > 0 && (
         <Link
           href={(() => {
@@ -54,7 +56,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
           className={toolLink}
         >
           {showHidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-          {showHidden ? "Ausgeblendete verbergen" : `${hiddenCount} ausgeblendet`}
+          {showHidden ? tr("Ausgeblendete verbergen") : tr("{n} ausgeblendet", { n: hiddenCount })}
         </Link>
       )}
     </div>
@@ -65,13 +67,12 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
   return (
     <>
       <PageHeader
-        title="Kalender"
-        description={can(user, "kalender.sehen") ? undefined : "Du siehst alle öffentlichen Termine."}
-        action={
+        title={tr("Kalender")}
+        description={can(user, "kalender.sehen") ? undefined : tr("Du siehst alle öffentlichen Termine.")}
+        primary={
           canCreate && (
-            <Link href={`/kalender/neu?datum=${fmt(range.selected, "yyyy-MM-dd")}`} className={buttonClass()}>
-              <Plus className="size-4" /> Neuer Termin
-            </Link>
+            <Link href={`/kalender/neu?datum=${tr.fmt(range.selected, "yyyy-MM-dd")}`} className={buttonClass()}>
+              <Plus className="size-4" /> {tr("Neuer Termin")}</Link>
           )
         }
       />

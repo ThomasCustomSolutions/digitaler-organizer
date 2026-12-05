@@ -1,8 +1,12 @@
+import { getT } from "@/server/i18n";
 import { requireUser } from "@/lib/session";
 import { loadDashboard } from "@/server/dashboard-widgets";
 import { BigScreen } from "@/components/big-screen";
 
-export const metadata = { title: "Big Screen" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Big Screen") };
+}
 
 /**
  * Big-Screen-Dashboard: alle eingeblendeten Bereiche im Vollbild, ohne Navigation,

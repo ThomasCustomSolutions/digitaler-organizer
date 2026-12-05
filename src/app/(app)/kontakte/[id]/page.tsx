@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
@@ -9,14 +10,18 @@ import { listOtherUsers } from "@/server/users";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
 import { Avatar } from "@/components/user-menu";
-import { fmt, toDateInput } from "@/lib/format";
+import { toDateInput } from "@/lib/format";
 import { ContactForm } from "../contact-form";
 import { LinkedEvents } from "@/components/linked-events";
 import { deleteContact, updateContact } from "../actions";
 
-export const metadata = { title: "Kontakt" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Kontakt") };
+}
 
 export default async function ContactPage({ params, searchParams }: PageProps<"/kontakte/[id]">) {
+  const tr = await getT();
   const user = await requirePermission("kontakte.sehen");
   const { id } = await params;
   const { bearbeiten } = await searchParams;
@@ -34,7 +39,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   if (bearbeiten !== undefined && permission !== "read") {
     return (
       <div className="max-w-2xl">
-        <PageHeader title="Kontakt bearbeiten" />
+        <PageHeader title={tr("Kontakt bearbeiten")} />
         <ContactForm
           action={updateContact.bind(null, c.id)}
           cancelHref={`/kontakte/${c.id}`}
@@ -59,16 +64,16 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
 
   const address = [c.street, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const rows = [
-    c.email && { icon: Mail, label: "E-Mail", value: c.email, href: `mailto:${c.email}` },
-    c.mobile && { icon: Smartphone, label: "Mobil", value: c.mobile, href: `tel:${c.mobile}` },
-    c.phone && { icon: Phone, label: "Telefon", value: c.phone, href: `tel:${c.phone}` },
+    c.email && { icon: Mail, label: tr("E-Mail"), value: c.email, href: `mailto:${c.email}` },
+    c.mobile && { icon: Smartphone, label: tr("Mobil"), value: c.mobile, href: `tel:${c.mobile}` },
+    c.phone && { icon: Phone, label: tr("Telefon"), value: c.phone, href: `tel:${c.phone}` },
     address && {
       icon: MapPin,
-      label: "Adresse",
+      label: tr("Adresse"),
       value: address,
       href: `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`,
     },
-    c.birthday && { icon: Cake, label: "Geburtstag", value: fmt(c.birthday, "d. MMMM yyyy"), href: undefined },
+    c.birthday && { icon: Cake, label: tr("Geburtstag"), value: tr.fmt(c.birthday, "d. MMMM yyyy"), href: undefined },
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string }[];
 
   const otherUsers = share ? await listOtherUsers(c.ownerId) : [];
@@ -76,7 +81,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   return (
     <div className="max-w-2xl">
       <PageHeader
-        title="Kontakt"
+        title={tr("Kontakt")}
         action={
           <div className="flex gap-2">
             {share && (
@@ -84,12 +89,11 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
             )}
             {permission !== "read" && (
               <Link href={`/kontakte/${c.id}?bearbeiten`} className={buttonClass("secondary", "sm")}>
-                <Pencil className="size-4" /> Bearbeiten
-              </Link>
+                <Pencil className="size-4" /> {tr("Bearbeiten")}</Link>
             )}
             {permission === "owner" && (
               <form action={deleteContact.bind(null, c.id)}>
-                <ConfirmButton confirm="Diesen Kontakt löschen?" variant="danger" size="sm" aria-label="Kontakt löschen">
+                <ConfirmButton confirm={tr("Diesen Kontakt löschen?")} variant="danger" size="sm" aria-label={tr("Kontakt löschen")}>
                   <Trash2 className="size-4" />
                 </ConfirmButton>
               </form>
@@ -108,7 +112,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
             {c.company && <p className="text-muted">{c.company}</p>}
             {c.ownerId !== user.id && (
               <Badge className="mt-1">
-                von {c.owner.name} · {permission === "read" ? "nur lesen" : "kann bearbeiten"}
+                {tr("von {name}", { name: c.owner.name })} · {permission === "read" ? tr("nur lesen") : tr("kann bearbeiten")}
               </Badge>
             )}
           </div>
@@ -131,11 +135,11 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
               </div>
             </div>
           ))}
-          {rows.length === 0 && <p className="text-sm text-muted">Keine weiteren Angaben.</p>}
+          {rows.length === 0 && <p className="text-sm text-muted">{tr("Keine weiteren Angaben.")}</p>}
         </dl>
         {c.notes && (
           <div className="mt-5 border-t border-border pt-4">
-            <p className="mb-1 text-xs text-muted">Notizen</p>
+            <p className="mb-1 text-xs text-muted">{tr("Notizen")}</p>
             <p className="whitespace-pre-wrap">{c.notes}</p>
           </div>
         )}

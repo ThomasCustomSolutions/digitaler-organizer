@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useEffect, useState } from "react";
 import { DoorOpen } from "lucide-react";
 import { Select } from "@/components/ui";
@@ -28,6 +29,7 @@ export function RoomPicker({
   eventId?: string;
   disabled?: boolean;
 }) {
+  const tr = useT();
   const [roomId, setRoomId] = useState(value);
   const [avail, setAvail] = useState<Availability | null>(null);
   const startIso = isNaN(start.getTime()) ? "" : start.toISOString();
@@ -53,32 +55,31 @@ export function RoomPicker({
   return (
     <div className="flex flex-col gap-1.5">
       <Select name="roomId" value={roomId} onChange={(e) => setRoomId(e.target.value)} disabled={disabled}>
-        <option value="">Kein Raum</option>
+        <option value="">{tr("Kein Raum")}</option>
         {rooms.map((r) => {
           const b = busy.get(r.id) ?? [];
           return (
             <option key={r.id} value={r.id}>
               {r.name}
-              {r.capacity ? ` (${r.capacity} Pl.)` : ""}
-              {avail ? (b.length ? " – belegt" : " – frei") : ""}
+              {r.capacity ? tr(" ({capacity} Pl.)", { capacity: r.capacity }) : ""}
+              {avail ? (b.length ? tr(" – belegt") : tr(" – frei")) : ""}
             </option>
           );
         })}
       </Select>
       {chosenBusy.length > 0 && (
         <p className="text-xs text-danger" role="alert">
-          Belegt: {chosenBusy.map((b) => `${time(b.start)}–${time(b.end)} ${b.title}`).join(", ")}
+          {tr("Belegt:")}{" "}{chosenBusy.map((b) => `${time(b.start)}–${time(b.end)} ${b.title}`).join(", ")}
         </p>
       )}
       {!disabled && avail && (roomId === "" || chosenBusy.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <DoorOpen className="size-3.5" />
           {free.length === 0 ? (
-            "Zu dieser Zeit ist kein Raum frei."
+            tr("Zu dieser Zeit ist kein Raum frei.")
           ) : (
             <>
-              Frei:
-              {free.map((r) => (
+              {tr("Frei:")}{free.map((r) => (
                 <button
                   key={r.id}
                   type="button"

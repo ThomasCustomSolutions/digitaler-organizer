@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { CalendarClock, Check } from "lucide-react";
@@ -26,6 +27,7 @@ export function TodoRow({
   todo: TodoRowView;
   readOnly: boolean;
 }) {
+  const tr = useT();
   const [status, setOptimistic] = useOptimistic(todo.status);
   const [, start] = useTransition();
   const done = status === "ERLEDIGT";
@@ -43,7 +45,7 @@ export function TodoRow({
         type="button"
         disabled={readOnly}
         onClick={() => change(done ? "OFFEN" : "ERLEDIGT")}
-        aria-label={done ? "Als offen markieren" : "Als erledigt markieren"}
+        aria-label={done ? tr("Als offen markieren") : tr("Als erledigt markieren")}
         className={cn(
           "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 transition",
           done
@@ -66,7 +68,7 @@ export function TodoRow({
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
           {todo.priority !== "MITTEL" && (
             <Badge tone={priorityTone[todo.priority]}>
-              {priorityLabel[todo.priority]}
+              {tr(priorityLabel[todo.priority])}
             </Badge>
           )}
           {todo.dueLabel && (
@@ -89,12 +91,12 @@ export function TodoRow({
         value={status}
         disabled={readOnly}
         onChange={(e) => change(e.target.value as Status)}
-        aria-label="Status"
+        aria-label={tr("Status")}
         className="h-8 rounded-md border border-border bg-surface px-1.5 text-xs! text-muted"
       >
         {Object.entries(statusLabel).map(([k, v]) => (
           <option key={k} value={k}>
-            {v}
+            {tr(v)}
           </option>
         ))}
       </select>

@@ -1,3 +1,5 @@
+import { makeT, type Tr } from "@/lib/i18n";
+
 export const reminderOptions = [
   { value: "", label: "Keine Erinnerung" },
   { value: "0", label: "Zum Beginn" },
@@ -25,10 +27,10 @@ export function splitReminder(minutes: number) {
   return { amount: minutes / unit.value, unit: unit.value };
 }
 
-export function reminderLabel(minutes: number | null) {
+export function reminderLabel(minutes: number | null, tr: Tr = makeT("de")) {
   if (minutes === null) return null;
   const preset = reminderOptions.find((o) => o.value === String(minutes));
-  if (preset) return preset.label;
+  if (preset) return tr(preset.label);
   const { amount, unit } = splitReminder(minutes);
   const names: Record<number, [string, string]> = {
     1: ["Minute", "Minuten"],
@@ -36,7 +38,7 @@ export function reminderLabel(minutes: number | null) {
     1440: ["Tag", "Tage"],
     10080: ["Woche", "Wochen"],
   };
-  return `${amount} ${names[unit][amount === 1 ? 0 : 1]} vorher`;
+  return tr("{amount} {unit} vorher", { amount, unit: tr(names[unit][amount === 1 ? 0 : 1]) });
 }
 
 /**

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -37,14 +38,15 @@ const visibleItems = (s: Sections) =>
   });
 
 export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sections }) {
+  const tr = useT();
   const pathname = usePathname();
   const extra = [
-    { href: "/auswertungen", label: "Auswertungen", icon: ChartLine },
-    { href: "/einstellungen", label: "Einstellungen", icon: Settings },
+    { href: "/auswertungen", label: tr("Auswertungen"), icon: ChartLine },
+    { href: "/einstellungen", label: tr("Einstellungen"), icon: Settings },
     ...(isAdmin
       ? [
-          { href: "/admin/nutzer", label: "Nutzerverwaltung", icon: ShieldCheck },
-          { href: "/admin/protokoll", label: "Protokoll", icon: History },
+          { href: "/admin/nutzer", label: tr("Nutzerverwaltung"), icon: ShieldCheck },
+          { href: "/admin/protokoll", label: tr("Protokoll"), icon: History },
         ]
       : []),
   ];
@@ -59,7 +61,7 @@ export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sec
         )}
       >
         <Icon className="size-[18px]" />
-        {label}
+        {tr(label)}
       </Link>
     ));
   return (
@@ -72,11 +74,12 @@ export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sec
 }
 
 export function BottomNav({ sections }: { sections: Sections }) {
+  const tr = useT();
   const pathname = usePathname();
   const visible = visibleItems(sections);
   // Bei weniger Bereichen ist Platz für die Einstellungen
   const items =
-    visible.length < 5 ? [...visible, { href: "/einstellungen", label: "Einstellungen", icon: Settings }] : visible;
+    visible.length < 5 ? [...visible, { href: "/einstellungen", label: tr("Einstellungen"), icon: Settings }] : visible;
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
@@ -90,7 +93,7 @@ export function BottomNav({ sections }: { sections: Sections }) {
               )}
             >
               <Icon className="size-5" />
-              {label}
+              {tr(label)}
             </Link>
           </li>
         ))}

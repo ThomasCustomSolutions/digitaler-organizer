@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { GripVertical } from "lucide-react";
@@ -41,6 +42,7 @@ export function KanbanBoard({
   todos: TodoView[];
   readOnly: boolean;
 }) {
+  const tr = useT();
   const [items, setItems] = useState(todos);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [, start] = useTransition();
@@ -160,7 +162,7 @@ export function KanbanBoard({
               )}
             >
               <h3 className="mb-2 flex items-center justify-between px-1 text-sm font-semibold">
-                {statusLabel[s]}
+                {tr(statusLabel[s])}
                 <span className="rounded-full bg-surface px-2 text-xs font-normal text-muted">
                   {col.length}
                 </span>
@@ -219,7 +221,7 @@ export function KanbanBoard({
                   marker}
                 {col.length === 0 && (
                   <li className="grid flex-1 place-items-center rounded-lg border border-dashed border-border p-3 text-xs text-muted">
-                    {readOnly ? "Leer" : "Hierher ziehen"}
+                    {readOnly ? tr("Leer") : tr("Hierher ziehen")}
                   </li>
                 )}
               </ul>
@@ -279,6 +281,7 @@ function Card({
   onToggle?: () => void;
   onKey?: (key: string) => void;
 }) {
+  const tr = useT();
   const done = todo.status === "ERLEDIGT";
   return (
     <li
@@ -293,7 +296,7 @@ function Card({
         <button
           type="button"
           data-grip
-          aria-label={`„${todo.title}“ verschieben (Pfeiltasten: links/rechts Spalte, hoch/runter Reihenfolge)`}
+          aria-label={tr("„{title}“ verschieben (Pfeiltasten: links/rechts Spalte, hoch/runter Reihenfolge)", { title: todo.title })}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -336,7 +339,7 @@ function Card({
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {todo.dueLabel && <DueDate todo={todo} done={done} />}
           <Badge tone={priorityTone[todo.priority]}>
-            {priorityLabel[todo.priority]}
+            {tr(priorityLabel[todo.priority])}
           </Badge>
         </div>
         {todo.assigneeName && (

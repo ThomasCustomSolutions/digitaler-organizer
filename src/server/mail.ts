@@ -1,3 +1,4 @@
+import { makeT, type Locale } from "@/lib/i18n";
 import "server-only";
 
 /**
@@ -49,14 +50,20 @@ export async function sendMail(mail: Mail) {
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-export function resetPasswordMail(name: string, url: string): Omit<Mail, "to"> {
-  const text = `Hallo ${name},\n\ndu hast ein neues Passwort für den Organizer angefordert. Öffne diesen Link, um es festzulegen (1 Stunde gültig):\n\n${url}\n\nWenn du das nicht warst, kannst du diese Mail ignorieren. Dein Passwort bleibt dann unverändert.`;
+export function resetPasswordMail(name: string, url: string, locale: Locale = "de"): Omit<Mail, "to"> {
+  const tr = makeT(locale);
+  const hello = tr("Hallo {name},", { name });
+  const intro = tr("du hast ein neues Passwort für den Organizer angefordert. Der Link ist 1 Stunde gültig.");
+  const ignore = tr("Wenn du das nicht warst, kannst du diese Mail ignorieren. Dein Passwort bleibt dann unverändert.");
+  const button = tr("Neues Passwort festlegen");
+  const subject = tr("Passwort zurücksetzen");
+  const text = `${hello}\n\n${intro}\n\n${url}\n\n${ignore}`;
   const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;color:#1b1f27">
-  <h2 style="margin:0 0 12px">Passwort zurücksetzen</h2>
-  <p>Hallo ${escapeHtml(name)},</p>
-  <p>du hast ein neues Passwort für den Organizer angefordert. Der Link ist 1 Stunde gültig.</p>
-  <p style="margin:24px 0"><a href="${escapeHtml(url)}" style="background:#4f46e5;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">Neues Passwort festlegen</a></p>
-  <p style="color:#667085;font-size:13px">Wenn du das nicht warst, kannst du diese Mail ignorieren. Dein Passwort bleibt dann unverändert.</p>
+  <h2 style="margin:0 0 12px">${escapeHtml(subject)}</h2>
+  <p>${escapeHtml(hello)}</p>
+  <p>${escapeHtml(intro)}</p>
+  <p style="margin:24px 0"><a href="${escapeHtml(url)}" style="background:#4f46e5;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">${escapeHtml(button)}</a></p>
+  <p style="color:#667085;font-size:13px">${escapeHtml(ignore)}</p>
 </div>`;
-  return { subject: "Passwort zurücksetzen · Organizer", text, html };
+  return { subject: `${subject} · Organizer`, text, html };
 }

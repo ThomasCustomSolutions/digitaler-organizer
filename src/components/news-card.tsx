@@ -1,13 +1,15 @@
+import { getT } from "@/server/i18n";
+
 import Link from "next/link";
 import { Newspaper } from "lucide-react";
 import { db } from "@/lib/db";
 import { isNewsTopic } from "@/lib/news";
 import { latestNews } from "@/server/news";
 import { Card, CardHeader, EmptyState } from "@/components/ui";
-import { fromNow } from "@/lib/format";
 
 /** Aktuelle Meldungen zu den Themen, die der Nutzer in den Einstellungen gewählt hat. */
 export async function NewsCard({ userId, limit = 8 }: { userId: string; limit?: number }) {
+  const tr = await getT();
   const u = await db.user.findUnique({ where: { id: userId }, select: { newsTopics: true } });
   const topics = (u?.newsTopics ?? []).filter(isNewsTopic);
   if (topics.length === 0) return null;
@@ -15,16 +17,15 @@ export async function NewsCard({ userId, limit = 8 }: { userId: string; limit?: 
   return (
     <Card className="h-full overflow-hidden">
       <CardHeader
-        title="Nachrichten"
+        title={tr("Nachrichten")}
         icon={<Newspaper className="size-4 text-accent" />}
         action={
           <Link href="/einstellungen" className="text-sm text-accent hover:underline">
-            Themen wählen
-          </Link>
+            {tr("Themen wählen")}</Link>
         }
       />
       {items.length === 0 ? (
-        <EmptyState title="Gerade keine Meldungen erreichbar" text="Die Quellen antworten nicht. Später erneut versuchen." />
+        <EmptyState title={tr("Gerade keine Meldungen erreichbar")} text={tr("Die Quellen antworten nicht. Später erneut versuchen.")} />
       ) : (
         <ul className="grid divide-y divide-border @2xl:grid-cols-2 @2xl:divide-y-0">
           {items.map((n) => (
@@ -34,7 +35,7 @@ export async function NewsCard({ userId, limit = 8 }: { userId: string; limit?: 
                 {n.summary && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{n.summary}</p>}
                 <p className="mt-1 text-xs text-muted">
                   {n.topic} · {n.source}
-                  {n.date && ` · ${fromNow(n.date)}`}
+                  {n.date && ` · ${tr.fromNow(n.date)}`}
                 </p>
               </a>
             </li>
@@ -45,11 +46,12 @@ export async function NewsCard({ userId, limit = 8 }: { userId: string; limit?: 
   );
 }
 
-export function NewsCardSkeleton() {
+export async function NewsCardSkeleton() {
+  const tr = await getT();
   return (
     <Card className="h-full overflow-hidden">
-      <CardHeader title="Nachrichten" icon={<Newspaper className="size-4 text-accent" />} />
-      <p className="px-4 py-6 text-sm text-muted">Meldungen werden geladen …</p>
+      <CardHeader title={tr("Nachrichten")} icon={<Newspaper className="size-4 text-accent" />} />
+      <p className="px-4 py-6 text-sm text-muted">{tr("Meldungen werden geladen …")}</p>
     </Card>
   );
 }

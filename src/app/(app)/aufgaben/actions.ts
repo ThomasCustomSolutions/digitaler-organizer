@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -185,11 +186,12 @@ const createSchema = z.object({
 
 /** Neue Aufgabe mit allen Details (Pflicht: Titel, Priorität, Fälligkeit). */
 export async function createTodo(listId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const d = parsed.data;
-  if (!(await editableList(listId, user))) return { error: "Keine Berechtigung für diese Liste." };
+  if (!(await editableList(listId, user))) return { error: tr("Keine Berechtigung für diese Liste.") };
   let assigneeId: string | null = d.assigneeId || null;
   if (assigneeId && !(await db.todoList.findFirst({ where: { id: listId, ...listVisibleTo(assigneeId) } })))
     assigneeId = null;
@@ -209,7 +211,7 @@ export async function createTodo(listId: string, _: FormState, formData: FormDat
   await logActivity({ actor: user, action: "angelegt", area: "aufgaben", title: todo.title, targetId: todo.id });
   revalidatePath("/aufgaben");
   revalidatePath("/");
-  return { message: "Aufgabe angelegt." };
+  return { message: tr("Aufgabe angelegt.") };
 }
 
 /**
@@ -221,6 +223,7 @@ export async function moveTodo(
   status: z.infer<typeof statusEnum>,
   orderedIds: string[],
 ) {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
   statusEnum.parse(status);
   z.array(z.string()).max(1000).parse(orderedIds);
@@ -242,7 +245,7 @@ export async function moveTodo(
     ),
   ]);
   if (changed) {
-    const label = { OFFEN: "Offen", IN_ARBEIT: "In Arbeit", ERLEDIGT: "Erledigt" }[status];
+    const label = { OFFEN: tr("Offen"), IN_ARBEIT: tr("In Arbeit"), ERLEDIGT: tr("Erledigt") }[status];
     await logActivity({
       actor: user,
       action: "status",
@@ -256,6 +259,7 @@ export async function moveTodo(
 }
 
 export async function setTodoStatus(todoId: string, status: z.infer<typeof statusEnum>) {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
   statusEnum.parse(status);
   const todo = await db.todo.findFirst({
@@ -267,7 +271,7 @@ export async function setTodoStatus(todoId: string, status: z.infer<typeof statu
     where: { id: todoId },
     data: { status, completedAt: status === "ERLEDIGT" ? new Date() : null },
   });
-  const label = { OFFEN: "Offen", IN_ARBEIT: "In Arbeit", ERLEDIGT: "Erledigt" }[status];
+  const label = { OFFEN: tr("Offen"), IN_ARBEIT: tr("In Arbeit"), ERLEDIGT: tr("Erledigt") }[status];
   await logActivity({
     actor: user,
     action: "status",
@@ -290,15 +294,16 @@ const todoSchema = z.object({
 });
 
 export async function updateTodo(todoId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
   const parsed = todoSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const d = parsed.data;
 
   const todo = await db.todo.findFirst({ where: { id: todoId, list: canEdit(user, "aufgaben") } });
-  if (!todo) return { error: "Keine Berechtigung." };
+  if (!todo) return { error: tr("Keine Berechtigung.") };
   if (d.listId !== todo.listId && !(await editableList(d.listId, user)))
-    return { error: "Keine Berechtigung für diese Liste." };
+    return { error: tr("Keine Berechtigung für diese Liste.") };
 
   // Zuständige Person muss Zugriff auf die Liste haben
   let assigneeId: string | null = d.assigneeId || null;

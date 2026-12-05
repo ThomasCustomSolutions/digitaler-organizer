@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { cn } from "@/components/ui";
@@ -9,6 +10,7 @@ const TYPE = "application/x-organizer-dokument";
 
 /** Dokument-Zeile, die man auf einen Ordner ziehen kann. */
 export function DraggableDoc({ id, enabled, children }: { id: string; enabled: boolean; children: ReactNode }) {
+  const tr = useT();
   if (!enabled) return <li>{children}</li>;
   return (
     <li
@@ -17,7 +19,7 @@ export function DraggableDoc({ id, enabled, children }: { id: string; enabled: b
         e.dataTransfer.setData(TYPE, id);
         e.dataTransfer.effectAllowed = "move";
       }}
-      title="Auf einen Ordner links ziehen, um die Datei zu verschieben"
+      title={tr("Auf einen Ordner links ziehen, um die Datei zu verschieben")}
     >
       {children}
     </li>

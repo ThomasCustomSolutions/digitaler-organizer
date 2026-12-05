@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
@@ -9,16 +10,19 @@ import { listOtherUsers } from "@/server/users";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
 import { FileIcon } from "@/components/file-icon";
-import { fmt, formatBytes } from "@/lib/format";
 import { storage } from "@/server/storage";
 import { decodeText, isCsvFile, isTextFile, TextPreview } from "@/components/text-preview";
 import { copyTemplate, deleteDocument } from "../actions";
 import { DocumentForm } from "./document-form";
 import { LinkedEvents } from "@/components/linked-events";
 
-export const metadata = { title: "Dokument" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Dokument") };
+}
 
 export default async function DocumentPage({ params }: PageProps<"/dokumente/[id]">) {
+  const tr = await getT();
   const user = await requirePermission("dokumente.sehen");
   const { id } = await params;
   const d = await db.document.findFirst({
@@ -52,33 +56,29 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
   return (
     <div className="max-w-3xl">
       <Link href={d.isTemplate ? "/dokumente?vorlagen" : `/dokumente${d.folder ? `?ordner=${encodeURIComponent(d.folder)}` : ""}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-        <ArrowLeft className="size-4" /> Zurück
-      </Link>
+        <ArrowLeft className="size-4" /> {tr("Zurück")}</Link>
       <PageHeader
         title={d.name}
-        description={`${d.isTemplate ? "Vorlage · " : ""}${formatBytes(d.size)} · hochgeladen am ${fmt(d.createdAt, "d. MMMM yyyy")}${d.ownerId !== user.id ? ` von ${d.owner.name}` : ""}`}
+        description={tr("{v0}{v1} · hochgeladen am {v2}{v3}", { v0: d.isTemplate ? tr("Vorlage · ") : "", v1: tr.bytes(d.size), v2: tr.fmt(d.createdAt, "d. MMMM yyyy"), v3: d.ownerId !== user.id ? ` von ${d.owner.name}` : "" })}
         action={
           <div className="flex flex-wrap gap-2">
             {(isImage || isPdf || isText) && (
               <a href={fileUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
-                <ExternalLink className="size-4" /> Öffnen
-              </a>
+                <ExternalLink className="size-4" /> {tr("Öffnen")}</a>
             )}
             <a href={`${fileUrl}?download`} className={buttonClass("secondary", "sm")}>
-              <Download className="size-4" /> Herunterladen
-            </a>
+              <Download className="size-4" /> {tr("Herunterladen")}</a>
             {d.isTemplate && can(user, "dokumente.anlegen") && (
               <form action={copyTemplate.bind(null, d.id)}>
                 <button className={buttonClass("primary", "sm")}>
-                  <Copy className="size-4" /> In meine Dokumente kopieren
-                </button>
+                  <Copy className="size-4" /> {tr("In meine Dokumente kopieren")}</button>
               </form>
             )}
             {share && <ShareDialog type="document" id={d.id} path={`/dokumente/${d.id}`} users={otherUsers} shares={d.shares} />}
             {permission === "owner" && (
               <>
                 <form action={deleteDocument.bind(null, d.id)}>
-                  <ConfirmButton confirm="Dieses Dokument endgültig löschen?" variant="danger" size="sm" aria-label="Dokument löschen">
+                  <ConfirmButton confirm={tr("Dieses Dokument endgültig löschen?")} variant="danger" size="sm" aria-label={tr("Dokument löschen")}>
                     <Trash2 className="size-4" />
                   </ConfirmButton>
                 </form>
@@ -103,7 +103,7 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
               <span className="grid size-12 place-items-center rounded-lg bg-surface-2 text-muted">
                 <FileIcon mimeType={d.mimeType} className="size-6" />
               </span>
-              <p className="text-sm text-muted">Keine Vorschau verfügbar. Nutze „Öffnen“ oder „Herunterladen“.</p>
+              <p className="text-sm text-muted">{tr("Keine Vorschau verfügbar. Nutze „Öffnen“ oder „Herunterladen“.")}</p>
             </div>
           )}
         </Card>
@@ -114,11 +114,10 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
               <div className="flex items-center gap-2">
                 {d.isTemplate ? (
                   <>
-                    <LayoutTemplate className="size-4 text-muted" /> Zentrale Vorlage
-                  </>
+                    <LayoutTemplate className="size-4 text-muted" /> {tr("Zentrale Vorlage")}</>
                 ) : (
                   <>
-                    <Folder className="size-4 text-muted" /> {d.folder || "Ohne Ordner"}
+                    <Folder className="size-4 text-muted" /> {d.folder || tr("Ohne Ordner")}
                   </>
                 )}
               </div>
@@ -130,7 +129,7 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
                 </div>
               )}
               {d.description && <p className="whitespace-pre-wrap">{d.description}</p>}
-              <Badge className="self-start">nur lesen</Badge>
+              <Badge className="self-start">{tr("nur lesen")}</Badge>
             </dl>
           ) : (
             <DocumentForm
@@ -144,7 +143,7 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
 
         {d.todos.length > 0 && (
           <Card className="p-5">
-            <h2 className="mb-2 font-semibold">Angehängt an Aufgaben</h2>
+            <h2 className="mb-2 font-semibold">{tr("Angehängt an Aufgaben")}</h2>
             <ul className="flex flex-col gap-1 text-sm">
               {d.todos.map((t) => (
                 <li key={t.id}>

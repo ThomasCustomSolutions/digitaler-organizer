@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useEffect, useRef, useState } from "react";
 import { Music, VolumeX } from "lucide-react";
 
@@ -123,6 +124,7 @@ function createEngine() {
 }
 
 export function AugenkrebsMusic() {
+  const tr = useT();
   const [active, setActive] = useState(false);
   const [playing, setPlaying] = useState(false);
   const stop = useRef<(() => void) | null>(null);
@@ -170,7 +172,7 @@ export function AugenkrebsMusic() {
       className="fixed right-4 bottom-24 z-50 flex items-center gap-2 rounded-full border-2 border-text bg-surface px-4 py-2 text-sm font-bold shadow-lg md:bottom-4"
     >
       {playing ? <VolumeX className="size-5" /> : <Music className="size-5" />}
-      {playing ? "Musik aus" : "Musik an"}
+      {playing ? tr("Musik aus") : tr("Musik an")}
     </button>
   );
 }

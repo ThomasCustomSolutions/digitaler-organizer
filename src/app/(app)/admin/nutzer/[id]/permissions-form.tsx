@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -21,6 +22,7 @@ export function PermissionsForm({
   disabled?: boolean;
   saved?: boolean;
 }) {
+  const tr = useT();
   const [state, action] = useActionState(setPermissions.bind(null, userId), undefined);
   const [perms, setPerms] = useState(() => new Set<Perm>(initial));
   const [dirty, setDirty] = useState(false);
@@ -47,7 +49,7 @@ export function PermissionsForm({
       <div className="grid gap-4 sm:grid-cols-2">
         {groups.map((g) => (
           <Card key={g} className="p-4">
-            <h2 className="mb-3 font-semibold">{g}</h2>
+            <h2 className="mb-3 font-semibold">{tr(g)}</h2>
             <div className="flex flex-col gap-3">
               {PERMISSIONS.filter((p) => p.group === g).map((p) => (
                 <label key={p.key} className={cn("flex items-start gap-3", disabled ? "opacity-70" : "cursor-pointer")}>
@@ -61,8 +63,8 @@ export function PermissionsForm({
                     className="mt-0.5 size-4 accent-[var(--accent)]"
                   />
                   <span>
-                    <span className="block text-sm font-medium">{p.label}</span>
-                    <span className="block text-xs text-muted">{p.hint}</span>
+                    <span className="block text-sm font-medium">{tr(p.label)}</span>
+                    <span className="block text-xs text-muted">{tr(p.hint)}</span>
                   </span>
                 </label>
               ))}
@@ -72,8 +74,8 @@ export function PermissionsForm({
       </div>
       {!disabled && (
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton>Rechte speichern</SubmitButton>
-          {saved && !dirty && <span className="text-sm text-success">Rechte gespeichert.</span>}
+          <SubmitButton>{tr("Rechte speichern")}</SubmitButton>
+          {saved && !dirty && <span className="text-sm text-success">{tr("Rechte gespeichert.")}</span>}
           {state?.error && <span className="text-sm text-danger">{state.error}</span>}
         </div>
       )}

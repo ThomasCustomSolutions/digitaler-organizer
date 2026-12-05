@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import "server-only";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/session";
@@ -11,6 +12,7 @@ export type RoomBooking = { eventId: string; start: Date; end: Date; title: stri
  * erscheinen nur als „Belegt“ ohne Titel.
  */
 export async function roomBookings(user: Actor | null, from: Date, to: Date, excludeEventId?: string) {
+  const tr = await getT();
   const where = { AND: [{ roomId: { not: null } }, overlapsRange(from, to), ...(excludeEventId ? [{ id: { not: excludeEventId } }] : [])] };
   const [events, visible] = await Promise.all([
     db.event.findMany({
@@ -28,7 +30,7 @@ export async function roomBookings(user: Actor | null, from: Date, to: Date, exc
       eventId: o.id,
       start: o.start,
       end: o.end,
-      title: canSee.has(o.id) ? o.title : "Belegt",
+      title: canSee.has(o.id) ? o.title : tr("Belegt"),
       mine: o.ownerId === user?.id,
     });
     map.set(o.roomId!, list);

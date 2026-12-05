@@ -1,7 +1,7 @@
 import "server-only";
 import { subHours } from "date-fns";
 import { db } from "@/lib/db";
-import { fmt } from "@/lib/format";
+import { makeT, parseLocale } from "@/lib/i18n";
 import { sendPush } from "@/server/push";
 import { nextReminderAt, occurrenceForReminder } from "@/lib/recurrence";
 
@@ -42,13 +42,26 @@ export async function processDueReminders(now = new Date()) {
       });
     }
 
-    const when = e.allDay ? `${fmt(occ.start, "EEEE, d. MMMM")} (ganztägig)` : `${fmt(occ.start, "EEEE, d. MMMM, HH:mm")} Uhr`;
-    delivered += await sendPush([e.ownerId, ...e.shares.map((s) => s.userId)], {
-      title: `Erinnerung: ${e.title}`,
-      body: [when, e.location].filter(Boolean).join(" · "),
-      url: `/kalender/${e.id}`,
-      tag: `event-${e.id}-${occ.start.getTime()}`,
+    // Text in der Sprache des jeweiligen Empfängers
+    const recipients = await db.user.findMany({
+      where: { id: { in: [e.ownerId, ...e.shares.map((s) => s.userId)] } },
+      select: { id: true, locale: true },
     });
+    for (const locale of new Set(recipients.map((r) => parseLocale(r.locale)))) {
+      const tr = makeT(locale);
+      const when = e.allDay
+        ? tr("{date} (ganztägig)", { date: tr.fmt(occ.start, "EEEE, d. MMMM") })
+        : tr("{date} Uhr", { date: tr.fmt(occ.start, "EEEE, d. MMMM, HH:mm") });
+      delivered += await sendPush(
+        recipients.filter((r) => parseLocale(r.locale) === locale).map((r) => r.id),
+        {
+          title: tr("Erinnerung: {title}", { title: e.title }),
+          body: [when, e.location].filter(Boolean).join(" · "),
+          url: `/kalender/${e.id}`,
+          tag: `event-${e.id}-${occ.start.getTime()}`,
+        },
+      );
+    }
   }
   return { due: due.length, delivered };
 }

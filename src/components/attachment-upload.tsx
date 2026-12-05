@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { FileUp } from "lucide-react";
@@ -15,6 +16,7 @@ import { ACCEPT, ALLOWED_HINT, MAX_UPLOAD_MB, checkFiles } from "@/lib/file-type
  * damit das Dateifeld nicht im umgebenden Formular landet.
  */
 export function AttachmentUploadDialog({ onCreated, onClose }: { query: string; onCreated: (o: LinkOption) => void; onClose: () => void }) {
+  const tr = useT();
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [pending, start] = useTransition();
@@ -23,7 +25,7 @@ export function AttachmentUploadDialog({ onCreated, onClose }: { query: string; 
   function upload(list: FileList | null) {
     const files = [...(list ?? [])];
     if (!files.length) return;
-    const err = checkFiles(files);
+    const err = checkFiles(files, tr);
     if (err) return setError(err);
     setError(null);
     const fd = new FormData();
@@ -37,8 +39,8 @@ export function AttachmentUploadDialog({ onCreated, onClose }: { query: string; 
   }
 
   return createPortal(
-    <Modal label="Datei hochladen und anhängen" onClose={onClose} className="max-w-lg">
-      <h2 className="mb-4 text-lg font-semibold">Datei hochladen und anhängen</h2>
+    <Modal label={tr("Datei hochladen und anhängen")} onClose={onClose} className="max-w-lg">
+      <h2 className="mb-4 text-lg font-semibold">{tr("Datei hochladen und anhängen")}</h2>
       <label
         onDragOver={(e) => {
           e.preventDefault();
@@ -58,19 +60,18 @@ export function AttachmentUploadDialog({ onCreated, onClose }: { query: string; 
       >
         <FileUp className="size-7 text-muted" />
         <span className="font-medium">
-          {pending ? "Wird hochgeladen …" : <>Datei hierher ziehen oder <span className="text-accent underline">auswählen</span></>}
+          {pending ? tr("Wird hochgeladen …") : <>{tr("Datei hierher ziehen oder")}{" "}<span className="text-accent underline">{tr("auswählen")}</span></>}
         </span>
         <span className="text-xs text-muted">
-          {ALLOWED_HINT} · bis {MAX_UPLOAD_MB} MB
+          {tr(ALLOWED_HINT)} {tr("· bis")}{" "}{MAX_UPLOAD_MB} MB
         </span>
         <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" onChange={(e) => upload(e.target.files)} />
       </label>
-      <p className="mt-2 text-xs text-muted">Die Datei landet auch unter Dokumente (ohne Ordner).</p>
+      <p className="mt-2 text-xs text-muted">{tr("Die Datei landet auch unter Dokumente (ohne Ordner).")}</p>
       <ErrorText>{error ?? undefined}</ErrorText>
       <div className="mt-4">
         <Button type="button" variant="ghost" onClick={onClose}>
-          Abbrechen
-        </Button>
+          {tr("Abbrechen")}</Button>
       </div>
     </Modal>,
     document.body,

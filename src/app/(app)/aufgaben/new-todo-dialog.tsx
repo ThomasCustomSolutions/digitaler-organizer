@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Plus, SlidersHorizontal } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
@@ -43,9 +44,16 @@ export function NewTodo({
   people: { id: string; name: string }[];
   today: string;
 }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const quickRef = useRef<HTMLFormElement>(null);
+  // Knopf „Neue Aufgabe“ im Seitenkopf öffnet das Fenster mit Details
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("neue-aufgabe", show);
+    return () => window.removeEventListener("neue-aufgabe", show);
+  }, []);
 
   return (
     <>
@@ -59,26 +67,26 @@ export function NewTodo({
       >
         <Input
           name="title"
-          placeholder="Neue Aufgabe hinzufügen …"
+          placeholder={tr("Neue Aufgabe hinzufügen …")}
           required
           maxLength={200}
           autoComplete="off"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <Button aria-label="Aufgabe hinzufügen" className="shrink-0">
+        <Button aria-label={tr("Aufgabe hinzufügen")} className="shrink-0">
           <Plus className="size-4" />
-          <span className="hidden sm:inline">Hinzufügen</span>
+          <span className="hidden sm:inline">{tr("Hinzufügen")}</span>
         </Button>
         <Button
           type="button"
           variant="secondary"
           className="shrink-0 whitespace-nowrap"
           onClick={() => setOpen(true)}
-          aria-label="Aufgabe mit Details anlegen"
+          aria-label={tr("Aufgabe mit Details anlegen")}
         >
           <SlidersHorizontal className="size-4" />
-          <span className="hidden sm:inline">Mit Details</span>
+          <span className="hidden sm:inline">{tr("Mit Details")}</span>
         </Button>
       </form>
       {open && (
@@ -113,6 +121,7 @@ function DetailDialog({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const tr = useT();
   const [state, action] = useActionState(
     createTodo.bind(null, listId),
     undefined,
@@ -126,14 +135,13 @@ function DetailDialog({
   }, [state]);
 
   return (
-    <Modal label="Neue Aufgabe" onClose={onClose} className="max-w-lg">
-      <h2 className="mb-1 font-semibold">Neue Aufgabe</h2>
+    <Modal label={tr("Neue Aufgabe")} onClose={onClose} className="max-w-lg">
+      <h2 className="mb-1 font-semibold">{tr("Neue Aufgabe")}</h2>
       <p className="mb-4 text-xs text-muted">
-        Felder mit <span className="text-danger">*</span> sind Pflicht.
-      </p>
+        {tr("Felder mit")}{" "}<span className="text-danger">*</span> {tr("sind Pflicht.")}</p>
       <ActionForm action={action} className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label required>Titel</Label>
+          <Label required>{tr("Titel")}</Label>
           <Input
             name="title"
             defaultValue={initialTitle}
@@ -143,33 +151,33 @@ function DetailDialog({
           />
         </label>
         <label className="flex flex-col gap-1.5">
-          <Label required>Fällig am</Label>
+          <Label required>{tr("Fällig am")}</Label>
           <DateInput name="dueDate" defaultValue={today} required />
         </label>
         <label className="flex flex-col gap-1.5">
-          <Label required>Priorität</Label>
+          <Label required>{tr("Priorität")}</Label>
           <Select name="priority" defaultValue="MITTEL" required>
             {Object.entries(priorityLabel).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {tr(v)}
               </option>
             ))}
           </Select>
         </label>
         <label className="flex flex-col gap-1.5">
-          <Label>Status</Label>
+          <Label>{tr("Status")}</Label>
           <Select name="status" defaultValue="OFFEN">
             {Object.entries(statusLabel).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {tr(v)}
               </option>
             ))}
           </Select>
         </label>
         <label className="flex flex-col gap-1.5">
-          <Label>Zuständig</Label>
+          <Label>{tr("Zuständig")}</Label>
           <Select name="assigneeId" defaultValue="">
-            <option value="">Niemand</option>
+            <option value="">{tr("Niemand")}</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -178,7 +186,7 @@ function DetailDialog({
           </Select>
         </label>
         <label className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label>Notizen</Label>
+          <Label>{tr("Notizen")}</Label>
           <Textarea name="notes" maxLength={5000} />
         </label>
         <div className="sm:col-span-2">
@@ -186,9 +194,8 @@ function DetailDialog({
         </div>
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Abbrechen
-          </Button>
-          <SubmitButton pendingText="Anlegen …">Anlegen</SubmitButton>
+            {tr("Abbrechen")}</Button>
+          <SubmitButton pendingText={tr("Anlegen …")}>{tr("Anlegen")}</SubmitButton>
         </div>
       </ActionForm>
     </Modal>

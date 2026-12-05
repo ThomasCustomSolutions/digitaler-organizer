@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 const MAX_BYTES = 200_000;
 const MAX_ROWS = 200;
 
@@ -61,7 +62,8 @@ function parseCsv(text: string) {
   return rows.filter((r) => r.some((v) => v.trim()));
 }
 
-export function TextPreview({ text, csv, truncated }: { text: string; csv: boolean; truncated: boolean }) {
+export async function TextPreview({ text, csv, truncated }: { text: string; csv: boolean; truncated: boolean }) {
+  const tr = await getT();
   const rows = csv ? parseCsv(text) : null;
   return (
     <div className="max-h-[60vh] overflow-auto">
@@ -89,10 +91,10 @@ export function TextPreview({ text, csv, truncated }: { text: string; csv: boole
           </tbody>
         </table>
       ) : (
-        <pre className="p-4 font-mono text-sm break-words whitespace-pre-wrap">{text || "(leere Datei)"}</pre>
+        <pre className="p-4 font-mono text-sm break-words whitespace-pre-wrap">{text || tr("(leere Datei)")}</pre>
       )}
       {(truncated || (rows && rows.length >= MAX_ROWS)) && (
-        <p className="border-t border-border px-4 py-2 text-xs text-muted">Vorschau gekürzt. Für alles bitte herunterladen.</p>
+        <p className="border-t border-border px-4 py-2 text-xs text-muted">{tr("Vorschau gekürzt. Für alles bitte herunterladen.")}</p>
       )}
     </div>
   );

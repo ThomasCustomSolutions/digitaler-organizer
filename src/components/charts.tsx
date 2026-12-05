@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
@@ -49,9 +50,10 @@ function Tooltip({ x, y, width, children }: { x: number; y: number; width: numbe
 }
 
 function TableView({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+  const tr = useT();
   return (
     <details className="mt-2 text-xs">
-      <summary className="cursor-pointer text-muted select-none hover:text-text">Als Tabelle</summary>
+      <summary className="cursor-pointer text-muted select-none hover:text-text">{tr("Als Tabelle")}</summary>
       <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-border">
         <table className="w-full text-left">
           <thead className="sticky top-0 bg-surface-2">
@@ -109,6 +111,7 @@ export function LineChart({
   single?: string;
   unit?: string;
 }) {
+  const tr = useT();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const colors = series.length === 1 ? [single] : SERIES_COLORS;
@@ -146,7 +149,7 @@ export function LineChart({
             height={height}
             className="touch-pan-y overflow-visible"
             role="img"
-            aria-label={series.map((s) => `${s.label}: ${s.values.reduce((a, b) => a + b, 0)} insgesamt`).join(", ")}
+            aria-label={series.map((s) => tr("{label}: {v1} insgesamt", { label: s.label, v1: s.values.reduce((a, b) => a + b, 0) })).join(", ")}
             onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
             onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
             onPointerLeave={() => setHover(null)}
@@ -229,14 +232,14 @@ export function LineChart({
         )}
       </div>
       <TableView
-        head={["Zeitraum", ...series.map((s) => s.label)]}
+        head={[tr("Zeitraum"), ...series.map((s) => s.label)]}
         rows={labels.map((_, i) => [longLabels[i], ...series.map((s) => s.values[i])])}
       />
     </div>
   );
 }
 
-function formatBytes(bytes: number) {
+function formatBytes(bytes: number, intl = "de-DE") {
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KB", "MB", "GB"];
   let v = bytes / 1024;
@@ -245,7 +248,7 @@ function formatBytes(bytes: number) {
     v /= 1024;
     i++;
   }
-  return `${v.toLocaleString("de-DE", { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
+  return `${v.toLocaleString(intl, { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
 }
 
 export function BarChart({
@@ -259,7 +262,8 @@ export function BarChart({
   color?: string;
   valueLabel?: string;
 }) {
-  const format = (v: number) => (unit === "bytes" ? formatBytes(v) : String(v));
+  const tr = useT();
+  const format = (v: number) => (unit === "bytes" ? formatBytes(v, tr.intl) : tr.num(v));
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
@@ -289,7 +293,7 @@ export function BarChart({
         ))}
       </ul>
       <TableView
-        head={["", valueLabel, ...(items.some((i) => i.hint) ? ["Info"] : [])]}
+        head={["", tr(valueLabel), ...(items.some((i) => i.hint) ? [tr("Info")] : [])]}
         rows={items.map((i) => [i.label, format(i.value), ...(items.some((x) => x.hint) ? [i.hint ?? ""] : [])])}
       />
     </div>

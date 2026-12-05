@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "@/components/modal";
@@ -30,6 +31,7 @@ export function QuickContactDialog({
   onCreated: (o: LinkOption) => void;
   onClose: () => void;
 }) {
+  const tr = useT();
   // Suchtext als Namen vorschlagen: „Erika Muster“ → Vorname Erika, Nachname Muster
   const [values, setValues] = useState<Record<string, string>>(() => {
     const [first = "", ...rest] = query.trim().split(/\s+/);
@@ -47,8 +49,8 @@ export function QuickContactDialog({
   }
 
   return createPortal(
-    <Modal label="Neuen Kontakt anlegen" onClose={onClose} className="max-w-lg">
-      <h2 className="mb-4 text-lg font-semibold">Neuen Kontakt anlegen</h2>
+    <Modal label={tr("Neuen Kontakt anlegen")} onClose={onClose} className="max-w-lg">
+      <h2 className="mb-4 text-lg font-semibold">{tr("Neuen Kontakt anlegen")}</h2>
       <div
         className="grid gap-3 sm:grid-cols-2"
         onKeyDown={(e) => {
@@ -59,7 +61,7 @@ export function QuickContactDialog({
         }}
       >
         {FIELDS.map((f) => (
-          <Field key={f.key} label={f.label}>
+          <Field key={f.key} label={tr(f.label)}>
             <Input
               type={"type" in f ? f.type : "text"}
               value={values[f.key] ?? ""}
@@ -70,15 +72,14 @@ export function QuickContactDialog({
           </Field>
         ))}
       </div>
-      <p className="mt-2 mb-2 text-xs text-muted">* Pflichtfelder. Weitere Angaben später unter Kontakte.</p>
+      <p className="mt-2 mb-2 text-xs text-muted">{tr("* Pflichtfelder. Weitere Angaben später unter Kontakte.")}</p>
       <ErrorText>{error}</ErrorText>
       <div className="mt-4 flex gap-2">
         <Button type="button" onClick={save} disabled={pending}>
-          {pending ? "Speichern …" : "Anlegen und verknüpfen"}
+          {pending ? tr("Speichern …") : tr("Anlegen und verknüpfen")}
         </Button>
         <Button type="button" variant="ghost" onClick={onClose}>
-          Abbrechen
-        </Button>
+          {tr("Abbrechen")}</Button>
       </div>
     </Modal>,
     document.body,

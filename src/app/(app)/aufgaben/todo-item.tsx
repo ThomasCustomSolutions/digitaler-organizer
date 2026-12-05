@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { CalendarClock, Check } from "lucide-react";
 import { cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
@@ -36,6 +37,7 @@ export function DueDate({
   done: boolean;
   className?: string;
 }) {
+  const tr = useT();
   if (!todo.dueLabel)
     return <span className={cn("text-sm text-muted", className)}>–</span>;
   const tone = done
@@ -52,14 +54,14 @@ export function DueDate({
         tone,
         className,
       )}
-      title={todo.overdue && !done ? "Überfällig" : undefined}
+      title={todo.overdue && !done ? tr("Überfällig") : undefined}
     >
       <CalendarClock className="size-4 shrink-0" />
       <span>{todo.dueLabel}</span>
       {todo.dueDate && !/\d/.test(todo.dueLabel) && (
         <span className="font-normal opacity-75">{todo.dueDate}</span>
       )}
-      {todo.overdue && !done && <span className="sr-only">(überfällig)</span>}
+      {todo.overdue && !done && <span className="sr-only">{tr("(überfällig)")}</span>}
     </span>
   );
 }
@@ -76,12 +78,13 @@ export function DoneToggle({
   onToggle: () => void;
   className?: string;
 }) {
+  const tr = useT();
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onToggle}
-      aria-label={done ? "Als offen markieren" : "Als erledigt markieren"}
+      aria-label={done ? tr("Als offen markieren") : tr("Als erledigt markieren")}
       aria-pressed={done}
       className={cn(
         "grid size-5 shrink-0 place-items-center rounded-md border-2 transition disabled:cursor-default",

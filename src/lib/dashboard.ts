@@ -51,7 +51,7 @@ export const AMOUNT: Record<"termine" | "aufgaben" | "dokumente" | "favoriten" |
   nachrichten: { s: 3, m: 6, l: 10 },
 };
 
-export function greeting(now: Date) {
+export function greeting(now: Date, tr: (k: string) => string = (k) => k) {
   const h = now.getHours();
-  return h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend";
+  return tr(h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend");
 }

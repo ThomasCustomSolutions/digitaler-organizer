@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Trash2 } from "lucide-react";
@@ -11,9 +12,13 @@ import { deleteTodo } from "../actions";
 import { TodoForm } from "./todo-form";
 import { DetailShell } from "@/components/detail-shell";
 
-export const metadata = { title: "Aufgabe" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Aufgabe") };
+}
 
 export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.sehen");
   const { id } = await params;
 
@@ -43,14 +48,13 @@ export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) 
   return (
     <DetailShell backHref={`/aufgaben?liste=${todo.listId}`} className="max-w-2xl">
       <PageHeader
-        title="Aufgabe bearbeiten"
-        description={readOnly ? "Du hast nur Leserechte für diese Liste." : undefined}
+        title={tr("Aufgabe bearbeiten")}
+        description={readOnly ? tr("Du hast nur Leserechte für diese Liste.") : undefined}
         action={
           !readOnly && (
             <form action={deleteTodo.bind(null, todo.id)}>
-              <ConfirmButton confirm="Diese Aufgabe löschen?" variant="danger" size="sm">
-                <Trash2 className="size-4" /> Löschen
-              </ConfirmButton>
+              <ConfirmButton confirm={tr("Diese Aufgabe löschen?")} variant="danger" size="sm">
+                <Trash2 className="size-4" /> {tr("Löschen")}</ConfirmButton>
             </form>
           )
         }

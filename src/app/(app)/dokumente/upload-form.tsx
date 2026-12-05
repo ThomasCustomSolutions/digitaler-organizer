@@ -1,25 +1,32 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { FileUp, Upload, X } from "lucide-react";
 import { uploadDocuments } from "./actions";
 import { Card, ErrorText, Field, Input, cn } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { FolderSelect } from "@/components/folder-select";
 import { ACCEPT, ALLOWED_HINT, MAX_UPLOAD_MB, checkFiles } from "@/lib/file-types";
-import { formatBytes } from "@/lib/format";
 
 /**
  * Hochladen per Ziehen und Ablegen oder Dateiauswahl. Nach der Auswahl erscheinen
  * Ordner und Schlagwörter. In den Vorlagen gibt es keinen Ordner.
  */
 export function UploadForm({ folders, currentFolder, template = false }: { folders: string[]; currentFolder: string; template?: boolean }) {
+  const tr = useT();
   const [state, action] = useActionState(uploadDocuments, undefined);
   const [files, setFiles] = useState<File[]>([]);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const localError = files.length ? checkFiles(files) : null;
+  const localError = files.length ? checkFiles(files, tr) : null;
+  // Knopf „Neues Dokument“ im Seitenkopf öffnet die Dateiauswahl
+  useEffect(() => {
+    const pick = () => input.current?.click();
+    window.addEventListener("neues-dokument", pick);
+    return () => window.removeEventListener("neues-dokument", pick);
+  }, []);
 
   function take(list: FileList | File[]) {
     const merged = [...files];
@@ -61,11 +68,10 @@ export function UploadForm({ folders, currentFolder, template = false }: { folde
         >
           <FileUp className="size-7 text-muted" />
           <span className="font-medium">
-            {template ? "Vorlagen hierher ziehen" : "Dateien hierher ziehen"} oder <span className="text-accent underline">auswählen</span>
+            {template ? tr("Vorlagen hierher ziehen") : tr("Dateien hierher ziehen")} {tr("oder")} <span className="text-accent underline">{tr("auswählen")}</span>
           </span>
           <span className="text-xs text-muted">
-            {ALLOWED_HINT} · bis {MAX_UPLOAD_MB} MB pro Datei
-          </span>
+            {tr(ALLOWED_HINT)} {tr("· bis")}{" "}{MAX_UPLOAD_MB} {tr("MB pro Datei")}</span>
           <input
             ref={input}
             name="files"
@@ -83,27 +89,27 @@ export function UploadForm({ folders, currentFolder, template = false }: { folde
               {files.map((f, i) => (
                 <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 text-sm">
                   <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                  <span className="text-xs text-muted">{formatBytes(f.size)}</span>
-                  <button type="button" onClick={() => remove(i)} aria-label={`${f.name} entfernen`} className="text-muted hover:text-danger">
+                  <span className="text-xs text-muted">{tr.bytes(f.size)}</span>
+                  <button type="button" onClick={() => remove(i)} aria-label={tr("{name} entfernen", { name: f.name })} className="text-muted hover:text-danger">
                     <X className="size-4" />
                   </button>
                 </li>
               ))}
             </ul>
             {!template && (
-              <Field label="Ordner">
+              <Field label={tr("Ordner")}>
                 <FolderSelect folders={folders} defaultValue={currentFolder} />
               </Field>
             )}
-            <Field label="Schlagwörter" hint="Mit Komma trennen, z. B. rechnung, auto" className={template ? "sm:col-span-2" : undefined}>
+            <Field label={tr("Schlagwörter")} hint={tr("Mit Komma trennen, z. B. rechnung, auto")} className={template ? "sm:col-span-2" : undefined}>
               <Input name="tags" />
             </Field>
             <div className="sm:col-span-2">
               <ErrorText>{localError ?? state?.error}</ErrorText>
             </div>
             <div className={cn("flex gap-2 sm:col-span-2", localError && "hidden")}>
-              <SubmitButton pendingText="Wird hochgeladen …">
-                <Upload className="size-4" /> {files.length === 1 ? "Datei hochladen" : `${files.length} Dateien hochladen`}
+              <SubmitButton pendingText={tr("Wird hochgeladen …")}>
+                <Upload className="size-4" /> {files.length === 1 ? tr("Datei hochladen") : tr("{length} Dateien hochladen", { length: files.length })}
               </SubmitButton>
             </div>
           </>

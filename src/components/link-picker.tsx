@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { Plus, X } from "lucide-react";
@@ -35,6 +36,7 @@ export function LinkPicker({
   createLabel?: string;
   createHint?: string;
 }) {
+  const tr = useT();
   const [selected, setSelected] = useState(initial);
   const [extra, setExtra] = useState<LinkOption[]>([]);
   const [query, setQuery] = useState("");
@@ -85,7 +87,7 @@ export function LinkPicker({
                 <button
                   type="button"
                   onClick={() => setSelected((list) => list.filter((x) => x.id !== s.id))}
-                  aria-label={`${s.label} entfernen`}
+                  aria-label={tr("{name} entfernen", { name: s.label })}
                   className="grid size-5 place-items-center rounded-full hover:bg-accent hover:text-accent-text"
                 >
                   <X className="size-3" />
@@ -95,7 +97,7 @@ export function LinkPicker({
           ))}
         </ul>
       ) : (
-        readOnly && <p className="text-sm text-muted">{empty}</p>
+        readOnly && <p className="text-sm text-muted">{tr(empty)}</p>
       )}
       {!readOnly && (
         <div className="relative">
@@ -132,8 +134,7 @@ export function LinkPicker({
             >
               {matches.length === 0 ? (
                 <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm text-muted">
-                  Kein Treffer
-                  {/* mousedown abfangen, sonst schließt sich die Liste vor dem Klick */}
+                  {tr("Kein Treffer")}{/* mousedown abfangen, sonst schließt sich die Liste vor dem Klick */}
                   {CreateDialog && (
                     <button
                       type="button"
@@ -141,7 +142,7 @@ export function LinkPicker({
                       onClick={() => setCreating(true)}
                       className="font-medium text-accent hover:underline"
                     >
-                      {createLabel}
+                      {tr(createLabel)}
                     </button>
                   )}
                 </li>
@@ -174,7 +175,7 @@ export function LinkPicker({
           onClick={() => setCreating(true)}
           className="inline-flex w-fit items-center gap-1.5 text-sm text-accent hover:underline"
         >
-          <Plus className="size-4" /> {createHint ?? createLabel}
+          <Plus className="size-4" /> {tr(createHint ?? createLabel)}
         </button>
       )}
       {creating && CreateDialog && (

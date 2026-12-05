@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { History } from "lucide-react";
 import { subDays } from "date-fns";
@@ -5,9 +6,11 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { ACTIONS, AREAS, RETENTION_DAYS, type Action, type Area } from "@/server/activity";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, buttonClass, cn } from "@/components/ui";
-import { fmt, relativeDay } from "@/lib/format";
 
-export const metadata = { title: "Protokoll" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Protokoll") };
+}
 
 const PAGE = 50;
 
@@ -39,6 +42,7 @@ const tone = (action: string): "danger" | "success" | "neutral" =>
       : "neutral";
 
 export default async function ActivityPage({ searchParams }: PageProps<"/admin/protokoll">) {
+  const tr = await getT();
   await requireAdmin();
   const sp = await searchParams;
   const area = isArea(sp.bereich) ? sp.bereich : null;
@@ -78,7 +82,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
   // Nach Tagen gruppieren
   const groups: { day: string; items: typeof entries }[] = [];
   for (const e of entries) {
-    const day = fmt(e.createdAt, "yyyy-MM-dd");
+    const day = tr.fmt(e.createdAt, "yyyy-MM-dd");
     if (groups.at(-1)?.day !== day) groups.push({ day, items: [] });
     groups.at(-1)!.items.push(e);
   }
@@ -86,36 +90,36 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
   return (
     <div className="max-w-4xl">
       <PageHeader
-        title="Aktivitätsprotokoll"
-        description={`Wer hat wann was geändert. Einträge werden ${RETENTION_DAYS} Tage aufbewahrt.`}
+        title={tr("Aktivitätsprotokoll")}
+        description={tr("Wer hat wann was geändert. Einträge werden {RETENTION_DAYS} Tage aufbewahrt.", { RETENTION_DAYS })}
       />
       <form className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]">
-        <Select name="nutzer" defaultValue={userId ?? ""} aria-label="Nutzer">
-          <option value="">Alle Nutzer</option>
+        <Select name="nutzer" defaultValue={userId ?? ""} aria-label={tr("Nutzer")}>
+          <option value="">{tr("Alle Nutzer")}</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
             </option>
           ))}
         </Select>
-        <Select name="bereich" defaultValue={area ?? ""} aria-label="Bereich">
-          <option value="">Alle Bereiche</option>
+        <Select name="bereich" defaultValue={area ?? ""} aria-label={tr("Bereich")}>
+          <option value="">{tr("Alle Bereiche")}</option>
           {Object.entries(AREAS).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
           ))}
         </Select>
-        <Input name="q" type="search" defaultValue={q} placeholder="Titel oder Name …" aria-label="Suchen" />
-        <Button variant="secondary">Filtern</Button>
+        <Input name="q" type="search" defaultValue={q} placeholder={tr("Titel oder Name …")} aria-label={tr("Suchen")} />
+        <Button variant="secondary">{tr("Filtern")}</Button>
       </form>
 
       {entries.length === 0 ? (
         <Card>
           <EmptyState
             icon={<History className="size-8" />}
-            title="Keine Einträge"
-            text="Für diese Auswahl gibt es nichts."
+            title={tr("Keine Einträge")}
+            text={tr("Für diese Auswahl gibt es nichts.")}
           />
         </Card>
       ) : (
@@ -123,17 +127,17 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
           {groups.map((g) => (
             <Card key={g.day}>
               <h2 className="border-b border-border px-4 py-2.5 text-sm font-semibold">
-                {relativeDay(g.items[0].createdAt)}
-                {relativeDay(g.items[0].createdAt).includes(",")
+                {tr.relativeDay(g.items[0].createdAt)}
+                {tr.relativeDay(g.items[0].createdAt).includes(",")
                   ? ""
-                  : `, ${fmt(g.items[0].createdAt, "d. MMMM yyyy")}`}
+                  : `, ${tr.fmt(g.items[0].createdAt, "d. MMMM yyyy")}`}
               </h2>
               <ul className="divide-y divide-border">
                 {g.items.map((e) => {
                   const href = targetHref(e.area, e.action, e.title, e.targetId);
                   return (
                     <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-                      <span className="w-11 shrink-0 text-muted tabular-nums">{fmt(e.createdAt, "HH:mm")}</span>
+                      <span className="w-11 shrink-0 text-muted tabular-nums">{tr.fmt(e.createdAt, "HH:mm")}</span>
                       <span className="font-medium">
                         {e.userId ? (
                           <Link
@@ -167,24 +171,22 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
       )}
 
       {pages > 1 && (
-        <nav className="mt-5 flex items-center justify-between text-sm" aria-label="Seiten">
+        <nav className="mt-5 flex items-center justify-between text-sm" aria-label={tr("Seiten")}>
           <Link
             href={link(page - 1)}
             aria-disabled={page <= 1}
             className={cn(buttonClass("secondary", "sm"), page <= 1 && "pointer-events-none opacity-50")}
           >
-            Neuere
-          </Link>
+            {tr("Neuere")}</Link>
           <span className="text-muted">
-            Seite {page} von {pages}
+            {tr("Seite {page} von {pages}", { page, pages })}
           </span>
           <Link
             href={link(page + 1)}
             aria-disabled={page >= pages}
             className={cn(buttonClass("secondary", "sm"), page >= pages && "pointer-events-none opacity-50")}
           >
-            Ältere
-          </Link>
+            {tr("Ältere")}</Link>
         </nav>
       )}
     </div>

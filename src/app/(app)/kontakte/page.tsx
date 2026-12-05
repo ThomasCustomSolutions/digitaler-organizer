@@ -1,16 +1,21 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
-import { Building2, Plus, Search, Star, Users } from "lucide-react";
+import { Building2, Plus, Star, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee } from "@/server/access";
-import { Badge, buttonClass, Card, EmptyState, Input, PageHeader } from "@/components/ui";
+import { Badge, buttonClass, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { searchTeam } from "@/server/team";
 import { cn } from "@/components/ui";
 
-export const metadata = { title: "Kontakte" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Kontakte") };
+}
 
 export default async function ContactsPage({ searchParams }: PageProps<"/kontakte">) {
+  const tr = await getT();
   const user = await requirePermission("kontakte.sehen");
   const { q, ansicht } = await searchParams;
   const query = typeof q === "string" ? q.trim() : "";
@@ -42,36 +47,23 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
   return (
     <>
       <PageHeader
-        title="Kontakte"
-        description={`${team.length + contacts.length} ${team.length + contacts.length === 1 ? "Eintrag" : "Einträge"}${query ? ` für „${query}“` : ""}`}
-        action={
+        title={tr("Kontakte")}
+        description={`${team.length + contacts.length} ${team.length + contacts.length === 1 ? tr("Eintrag") : tr("Einträge")}${query ? tr(" für „{query}“", { query }) : ""}`}
+        primary={
           can(user, "kontakte.anlegen") && (
             <Link href="/kontakte/neu" className={buttonClass()}>
-              <Plus className="size-4" /> Neuer Kontakt
-            </Link>
+              <Plus className="size-4" /> {tr("Neuer Kontakt")}</Link>
           )
         }
       />
 
-      <form className="relative mb-5" role="search">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-        <Input
-          name="q"
-          type="search"
-          defaultValue={query}
-          placeholder="Name, Firma, Funktion, E-Mail, Telefon oder Ort suchen …"
-          className="pl-9"
-          aria-label="Kontakte suchen"
-        />
-        {view !== "alle" && <input type="hidden" name="ansicht" value={view} />}
-      </form>
 
       <div className="mb-5 flex gap-2">
         {(
           [
-            ["alle", "Alle"],
-            ["team", "Team"],
-            ["kontakte", "Kontakte"],
+            ["alle", tr("Alle")],
+            ["team", tr("Team")],
+            ["kontakte", tr("Kontakte")],
           ] as const
         ).map(([key, label]) => {
           const params = new URLSearchParams();
@@ -96,8 +88,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
       {team.length > 0 && (
         <Card className="mb-5">
           <h2 className="flex items-center gap-2 border-b border-border px-4 py-3 font-semibold">
-            <Building2 className="size-4 text-accent" /> Team
-            <span className="text-sm font-normal text-muted">· alle Nutzer der App</span>
+            <Building2 className="size-4 text-accent" /> {tr("Team")}<span className="text-sm font-normal text-muted">{tr("· alle Nutzer der App")}</span>
           </h2>
           <ul className="divide-y divide-border">
             {team.map((m) => (
@@ -107,14 +98,14 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate font-medium">
                       {m.name}
-                      {m.id === user.id && <span className="font-normal text-muted"> (du)</span>}
+                      {m.id === user.id && <span className="font-normal text-muted"> {tr("(du)")}</span>}
                       {favTeam.has(m.id) && <Star className="size-3.5 fill-warning text-warning" />}
                     </p>
                     <p className="truncate text-sm text-muted">
                       {[m.position, m.email, m.mobile ?? m.phone].filter(Boolean).join(" · ") || "—"}
                     </p>
                   </div>
-                  <Badge tone="accent" className="hidden sm:inline-flex">Team</Badge>
+                  <Badge tone="accent" className="hidden sm:inline-flex">{tr("Team")}</Badge>
                 </Link>
               </li>
             ))}
@@ -126,8 +117,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
         {contacts.length === 0 ? (
           <EmptyState
             icon={<Users className="size-8" />}
-            title={query ? "Nichts gefunden" : "Noch keine Kontakte"}
-            text={query ? "Versuche einen anderen Suchbegriff." : "Lege deinen ersten Kontakt an."}
+            title={query ? tr("Nichts gefunden") : tr("Noch keine Kontakte")}
+            text={query ? tr("Versuche einen anderen Suchbegriff.") : tr("Lege deinen ersten Kontakt an.")}
           />
         ) : (
           <ul className="divide-y divide-border">
@@ -146,7 +137,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                         {[c.company, c.email, c.mobile ?? c.phone].filter(Boolean).join(" · ") || "—"}
                       </p>
                     </div>
-                    {c.ownerId !== user.id && <Badge className="hidden sm:inline-flex">von {c.owner.name}</Badge>}
+                    {c.ownerId !== user.id && <Badge className="hidden sm:inline-flex">{tr("von {name}", { name: c.owner.name })}</Badge>}
                   </Link>
                 </li>
               );
@@ -156,7 +147,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
       </Card>}
       {view === "team" && team.length === 0 && (
         <Card>
-          <EmptyState icon={<Users className="size-8" />} title="Nichts gefunden" text="Versuche einen anderen Suchbegriff." />
+          <EmptyState icon={<Users className="size-8" />} title={tr("Nichts gefunden")} text={tr("Versuche einen anderen Suchbegriff.")} />
         </Card>
       )}
     </>

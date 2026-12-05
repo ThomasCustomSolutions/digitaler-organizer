@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, RotateCcw } from "lucide-react";
@@ -8,9 +9,13 @@ import { Badge, Button, PageHeader } from "@/components/ui";
 import { resetPermissions } from "../actions";
 import { PermissionsForm } from "./permissions-form";
 
-export const metadata = { title: "Rechte" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Rechte") };
+}
 
 export default async function UserPermissionsPage({ params, searchParams }: PageProps<"/admin/nutzer/[id]">) {
+  const tr = await getT();
   const me = await requireAdmin();
   const { id } = await params;
   const saved = (await searchParams).gespeichert !== undefined;
@@ -23,27 +28,25 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
   return (
     <div className="max-w-4xl">
       <Link href="/admin/nutzer" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-        <ArrowLeft className="size-4" /> Nutzerverwaltung
-      </Link>
+        <ArrowLeft className="size-4" /> {tr("Nutzerverwaltung")}</Link>
       <PageHeader
-        title={`Rechte von ${u.name}`}
+        title={tr("Rechte von {name}", { name: u.name })}
         description={
           isAdmin
-            ? "Administratoren haben immer alle Rechte. Für weniger Rechte zuerst die Rolle ändern."
+            ? tr("Administratoren haben immer alle Rechte. Für weniger Rechte zuerst die Rolle ändern.")
             : u.customPermissions
-              ? "Eigene Einstellung. Abweichend von den Standardrechten der Rolle."
-              : "Aktuell gelten die Standardrechte der Rolle. Änderungen werden als eigene Einstellung gespeichert."
+              ? tr("Eigene Einstellung. Abweichend von den Standardrechten der Rolle.")
+              : tr("Aktuell gelten die Standardrechte der Rolle. Änderungen werden als eigene Einstellung gespeichert.")
         }
         action={
           <div className="flex items-center gap-2">
             <Badge tone={isAdmin ? "accent" : u.role === "guest" ? "warning" : "neutral"}>
-              {ROLE_LABELS[u.role] ?? u.role}
+              {tr(ROLE_LABELS[u.role] ?? u.role)}
             </Badge>
             {!locked && u.customPermissions && (
               <form action={resetPermissions.bind(null, u.id)}>
                 <Button variant="secondary" size="sm">
-                  <RotateCcw className="size-4" /> Standard der Rolle
-                </Button>
+                  <RotateCcw className="size-4" /> {tr("Standard der Rolle")}</Button>
               </form>
             )}
           </div>
@@ -57,9 +60,7 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
         saved={saved}
       />
       <p className="mt-4 text-xs text-muted">
-        Öffentliche Termine sieht jeder, auch ohne Anmeldung. „Alle verwalten“ erlaubt, Einträge anderer Nutzer zu
-        sehen, zu ändern und zu löschen. Konten und Rechte verwalten können nur Administratoren.
-      </p>
+        {tr("Öffentliche Termine sieht jeder, auch ohne Anmeldung. „Alle verwalten“ erlaubt, Einträge anderer Nutzer zu sehen, zu ändern und zu löschen. Konten und Rechte verwalten können nur Administratoren.")}</p>
     </div>
   );
 }

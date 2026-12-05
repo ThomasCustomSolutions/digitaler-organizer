@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useRef, type ComponentProps } from "react";
 import { Input, Select, cn } from "@/components/ui";
 
@@ -53,12 +54,13 @@ export function TimeSelect({
   label: string;
   className?: string;
 }) {
+  const tr = useT();
   const [h = "00", m = "00"] = value.split(":");
   const minutes = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort();
   return (
     <div className={cn("flex items-center gap-1", className)}>
       <input type="hidden" name={name} value={`${h}:${m}`} />
-      <Select aria-label={`${label}: Stunde`} value={h} onChange={(e) => onChange(`${e.target.value}:${m}`)} className="w-16! shrink-0 pr-5! pl-2!">
+      <Select aria-label={tr("{label}: Stunde", { label })} value={h} onChange={(e) => onChange(`${e.target.value}:${m}`)} className="w-16! shrink-0 pr-5! pl-2!">
         {HOURS.map((x) => (
           <option key={x} value={x}>
             {x}
@@ -66,7 +68,7 @@ export function TimeSelect({
         ))}
       </Select>
       <span aria-hidden>:</span>
-      <Select aria-label={`${label}: Minute`} value={m} onChange={(e) => onChange(`${h}:${e.target.value}`)} className="w-16! shrink-0 pr-5! pl-2!">
+      <Select aria-label={tr("{label}: Minute", { label })} value={m} onChange={(e) => onChange(`${h}:${e.target.value}`)} className="w-16! shrink-0 pr-5! pl-2!">
         {minutes.map((x) => (
           <option key={x} value={x}>
             {x}

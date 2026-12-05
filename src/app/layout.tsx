@@ -5,6 +5,8 @@ import "./globals.css";
 import { cookies } from "next/headers";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { I18nProvider } from "@/components/i18n-provider";
+import { getLocale, getT } from "@/server/i18n";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 // Überschriften im Theme „Cockpit“ (technische, schmale Schrift wie auf der Visitenkarte)
@@ -15,12 +17,15 @@ const saira = Saira_Semi_Condensed({
   preload: false,
 });
 
-export const metadata: Metadata = {
-  title: { default: "Organizer", template: "%s · Organizer" },
-  description: "Digitaler Organizer für Termine, Aufgaben, Kontakte und Dokumente",
-  appleWebApp: { capable: true, title: "Organizer", statusBarStyle: "default" },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const tr = await getT();
+  return {
+    title: { default: "Organizer", template: "%s · Organizer" },
+    description: tr("Digitaler Organizer für Termine, Aufgaben, Kontakte und Dokumente"),
+    appleWebApp: { capable: true, title: "Organizer", statusBarStyle: "default" },
+    icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  };
+}
 
 export async function generateViewport(): Promise<Viewport> {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
@@ -41,16 +46,19 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const locale = await getLocale();
   return (
     <html
-      lang="de"
+      lang={locale}
       className={`${inter.variable} ${saira.variable} h-full antialiased`}
       data-theme={theme === "system" ? undefined : theme}
     >
       <body className="min-h-full">
-        {children}
+        <I18nProvider locale={locale}>
+          {children}
+          <AugenkrebsMusic />
+        </I18nProvider>
         <ServiceWorkerRegister />
-        <AugenkrebsMusic />
       </body>
     </html>
   );

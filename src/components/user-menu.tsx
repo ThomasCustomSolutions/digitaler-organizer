@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "@/components/i18n-provider";
 import { Dropdown } from "@/components/dropdown";
 import Link from "next/link";
 import { ChartLine, History, LogOut, Settings, ShieldCheck } from "lucide-react";
@@ -32,6 +35,7 @@ export function UserMenu({
   isAdmin: boolean;
   theme: Theme;
 }) {
+  const tr = useT();
   return (
     <Dropdown className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
@@ -47,31 +51,26 @@ export function UserMenu({
         </div>
         <div className="my-1 border-t border-border" />
         <Link href="/auswertungen" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
-          <ChartLine className="size-4" /> Auswertungen
-        </Link>
+          <ChartLine className="size-4" /> {tr("Auswertungen")}</Link>
         <Link href="/einstellungen" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
-          <Settings className="size-4" /> Einstellungen
-        </Link>
+          <Settings className="size-4" /> {tr("Einstellungen")}</Link>
         {isAdmin && (
           <Link
             href="/admin/nutzer"
             className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2"
           >
-            <ShieldCheck className="size-4" /> Nutzerverwaltung
-          </Link>
+            <ShieldCheck className="size-4" /> {tr("Nutzerverwaltung")}</Link>
         )}
         {isAdmin && (
           <Link
             href="/admin/protokoll"
             className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2"
           >
-            <History className="size-4" /> Protokoll
-          </Link>
+            <History className="size-4" /> {tr("Protokoll")}</Link>
         )}
         <form action="/api/abmelden" method="post">
           <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-surface-2">
-            <LogOut className="size-4" /> Abmelden
-          </button>
+            <LogOut className="size-4" /> {tr("Abmelden")}</button>
         </form>
       </div>
     </Dropdown>

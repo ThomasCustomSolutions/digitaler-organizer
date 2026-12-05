@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { CalendarDays, Plus, Repeat } from "lucide-react";
 import { db } from "@/lib/db";
@@ -5,7 +6,6 @@ import { can, type Actor } from "@/lib/session";
 import { canSeeEvent } from "@/server/access";
 import { recurrenceLabel } from "@/lib/recurrence";
 import { buttonClass, Card, CardHeader, EmptyState } from "@/components/ui";
-import { fmt } from "@/lib/format";
 
 /** Termine, mit denen ein Kontakt oder Dokument verknüpft ist (nur die für den Nutzer sichtbaren). */
 export async function LinkedEvents({
@@ -17,6 +17,7 @@ export async function LinkedEvents({
   link: { contacts: { some: { id: string } } } | { documents: { some: { id: string } } };
   newHref: string;
 }) {
+  const tr = await getT();
   const events = await db.event.findMany({
     where: { AND: [canSeeEvent(user), link] },
     orderBy: { start: "desc" },
@@ -30,18 +31,17 @@ export async function LinkedEvents({
   return (
     <Card>
       <CardHeader
-        title="Termine"
+        title={tr("Termine")}
         icon={<CalendarDays className="size-4 text-accent" />}
         action={
           can(user, "kalender.anlegen") && (
             <Link href={newHref} className={buttonClass("ghost", "sm")}>
-              <Plus className="size-4" /> Termin
-            </Link>
+              <Plus className="size-4" /> {tr("Termin")}</Link>
           )
         }
       />
       {list.length === 0 ? (
-        <EmptyState title="Noch mit keinem Termin verknüpft" />
+        <EmptyState title={tr("Noch mit keinem Termin verknüpft")} />
       ) : (
         <ul className="divide-y divide-border">
           {list.map((e) => (
@@ -52,13 +52,13 @@ export async function LinkedEvents({
                     {e.title}
                   </p>
                   <p className="truncate text-xs text-muted">
-                    {fmt(e.start, e.allDay ? "EEE, d. MMM yyyy" : "EEE, d. MMM yyyy, HH:mm 'Uhr'")}
+                    {tr.fmt(e.start, e.allDay ? "EEE, d. MMM yyyy" : "EEE, d. MMM yyyy, HH:mm 'Uhr'")}
                     {e.location && ` · ${e.location}`}
                   </p>
                 </div>
                 {e.recurrence && (
                   <span className="inline-flex items-center gap-1 text-xs text-muted">
-                    <Repeat className="size-3" /> {recurrenceLabel(e.recurrence)}
+                    <Repeat className="size-3" /> {recurrenceLabel(e.recurrence, undefined, tr)}
                   </span>
                 )}
               </Link>

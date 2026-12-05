@@ -1,7 +1,9 @@
 "use server";
 
+import { getT } from "@/server/i18n";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -19,8 +21,9 @@ const loginSchema = z.object({
 });
 
 export async function login(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
 
   // Ohne @ ist es ein Benutzername: zugehörige (ggf. Platzhalter-)Adresse nachschlagen
   let email = parsed.data.login.toLowerCase();
@@ -34,7 +37,7 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
         area: "konto",
         title: "Unbekannter Benutzername",
       });
-      return { error: "Benutzername oder Passwort ist falsch." };
+      return { error: tr("Benutzername oder Passwort ist falsch.") };
     }
     email = u.email;
   }
@@ -45,6 +48,11 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
       headers: await headers(),
     });
     await logActivity({ actor: user, action: "anmeldung", area: "konto", title: "Anmeldung", targetId: user.id });
+    // Sprache: im Konto gespeicherte gilt, sonst die vor dem Login gewählte übernehmen
+    const jar = await cookies();
+    const row = await db.user.findUnique({ where: { id: user.id }, select: { locale: true } });
+    if (row?.locale) jar.set(LOCALE_COOKIE, parseLocale(row.locale), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+    else await db.user.update({ where: { id: user.id }, data: { locale: parseLocale(jar.get(LOCALE_COOKIE)?.value) } });
   } catch (e) {
     if (e instanceof APIError) {
       const banned = e.body?.code === "BANNED_USER";
@@ -55,7 +63,7 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
         area: "konto",
         title: banned ? "Konto gesperrt" : "Falsches Passwort oder unbekannte Adresse",
       });
-      return { error: banned ? "Dieses Konto ist gesperrt." : "Anmeldedaten sind falsch." };
+      return { error: banned ? tr("Dieses Konto ist gesperrt.") : tr("Anmeldedaten sind falsch.") };
     }
     throw e;
   }
@@ -72,10 +80,11 @@ const setupSchema = z
   .refine((d) => d.password === d.password2, { message: "Die Passwörter stimmen nicht überein." });
 
 export async function setupFirstAdmin(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   if ((await db.user.count()) > 0) redirect("/login");
 
   const parsed = setupSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const { name, email, password } = parsed.data;
 
   // Aufruf ohne Header = serverseitig vertrauenswürdig, nur für die Ersteinrichtung.
@@ -95,14 +104,15 @@ const RESET_MESSAGE =
   "Falls es das Konto gibt, ist die Anfrage unterwegs: per E-Mail mit einem Link oder, bei Konten ohne E-Mail, an die Administratoren. Sie geben dir dann ein Einmal-Passwort.";
 
 export async function requestReset(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const input = z
     .string()
     .trim()
     .toLowerCase()
-    .min(1, "Bitte E-Mail oder Benutzername eingeben.")
+    .min(1, tr("Bitte E-Mail oder Benutzername eingeben."))
     .max(200)
     .safeParse(formData.get("login"));
-  if (!input.success) return { error: input.error.issues[0].message };
+  if (!input.success) return { error: tr(input.error.issues[0].message) };
 
   let email: string | null = input.data.includes("@") ? input.data : null;
   if (!email) {
@@ -120,15 +130,16 @@ export async function requestReset(_: FormState, formData: FormData): Promise<Fo
       await auth.api.requestPasswordReset({ body: { email, redirectTo: "/passwort-neu" } });
     } catch (e) {
       console.error("[password-reset]", e);
-      return { error: "Die E-Mail konnte gerade nicht verschickt werden. Bitte später erneut versuchen." };
+      return { error: tr("Die E-Mail konnte gerade nicht verschickt werden. Bitte später erneut versuchen.") };
     }
   }
   // Immer dieselbe Antwort, damit niemand herausfinden kann, welche Konten es gibt
-  return { message: RESET_MESSAGE };
+  return { message: tr(RESET_MESSAGE) };
 }
 
 /** Konto ohne E-Mail: Anfrage für die Admins vormerken und sie per Push benachrichtigen (höchstens stündlich). */
 async function requestFromAdmins(u: { id: string; name: string; passwordRequestedAt: Date | null }) {
+  const tr = await getT();
   const recent = u.passwordRequestedAt && Date.now() - u.passwordRequestedAt.getTime() < 60 * 60 * 1000;
   await db.user.update({ where: { id: u.id }, data: { passwordRequestedAt: new Date() } });
   if (recent) return;
@@ -143,8 +154,8 @@ async function requestFromAdmins(u: { id: string; name: string; passwordRequeste
   await sendPush(
     admins.map((a) => a.id),
     {
-      title: "Passwort-Anfrage",
-      body: `${u.name} hat das Passwort vergessen und braucht ein Einmal-Passwort.`,
+      title: tr("Passwort-Anfrage"),
+      body: tr("{name} hat das Passwort vergessen und braucht ein Einmal-Passwort.", { name: u.name }),
       url: "/admin/nutzer",
       tag: `pw-${u.id}`,
     },
@@ -160,8 +171,9 @@ const resetSchema = z
   .refine((d) => d.password === d.password2, { message: "Die Passwörter stimmen nicht überein." });
 
 export async function resetPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const parsed = resetSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   try {
     const owner = await db.verification.findFirst({
       where: { identifier: `reset-password:${parsed.data.token}` },
@@ -178,7 +190,7 @@ export async function resetPassword(_: FormState, formData: FormData): Promise<F
         targetId: u.id,
       });
   } catch (e) {
-    if (e instanceof APIError) return { error: "Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an." };
+    if (e instanceof APIError) return { error: tr("Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.") };
     throw e;
   }
   redirect("/login?reset=1");
@@ -195,10 +207,11 @@ const ownPasswordSchema = z
 
 /** Pflicht-Passwortwechsel nach einem Einmal-Passwort vom Admin. */
 export async function setOwnPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const actor = await getActor();
   if (!actor) redirect("/login");
   const parsed = ownPasswordSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   try {
     await auth.api.changePassword({
       body: {
@@ -209,7 +222,7 @@ export async function setOwnPassword(_: FormState, formData: FormData): Promise<
       headers: await headers(),
     });
   } catch (e) {
-    if (e instanceof APIError) return { error: "Das Einmal-Passwort ist falsch." };
+    if (e instanceof APIError) return { error: tr("Das Einmal-Passwort ist falsch.") };
     throw e;
   }
   await db.user.update({ where: { id: actor.id }, data: { mustChangePassword: false } });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, GripVertical, LayoutGrid, Maximize } from "lucide-react";
@@ -33,6 +34,7 @@ export function DashboardGrid({
   heading: ReactNode;
   customizer: ReactNode;
 }) {
+  const tr = useT();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [order, setOrder] = useState(() => items.map((i) => i.key));
@@ -83,7 +85,7 @@ export function DashboardGrid({
     next.splice(to, 0, key);
     if (keyboard) {
       focusKey.current = key;
-      setAnnounce(`${widgetLabel(key)}: Position ${to + 1} von ${next.length}`);
+      setAnnounce(tr("{v0}: Position {v1} von {length}", { v0: tr(widgetLabel(key)), v1: to + 1, length: next.length }));
       persist(next, sizes);
     }
     setOrder(next);
@@ -93,7 +95,7 @@ export function DashboardGrid({
   function resize(key: Widget, size: Size) {
     const next = { ...sizes, [key]: size };
     setSizes(next);
-    setAnnounce(`${widgetLabel(key)}: ${SIZES.find((s) => s.key === size)!.label}`);
+    setAnnounce(`${tr(widgetLabel(key))}: ${tr(SIZES.find((s) => s.key === size)!.label)}`);
     persist(order, next);
   }
 
@@ -120,7 +122,7 @@ export function DashboardGrid({
   function onPointerUp() {
     if (!dragging) return;
     const next = over ? move(dragging, order.indexOf(over)) : order;
-    setAnnounce(`${widgetLabel(dragging)}: Position ${next.indexOf(dragging) + 1} von ${next.length}`);
+    setAnnounce(tr("{v0}: Position {v1} von {length}", { v0: tr(widgetLabel(dragging)), v1: next.indexOf(dragging) + 1, length: next.length }));
     setDragging(null);
     setOver(null);
     if (over) persist(next, sizes);
@@ -142,9 +144,8 @@ export function DashboardGrid({
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         {heading}
         <div className="flex flex-wrap items-center gap-1">
-          <Button type="button" variant="ghost" size="sm" onClick={bigScreen} title="Übersicht im Vollbild, z. B. für einen großen Bildschirm">
-            <Maximize className="size-4" /> Big Screen
-          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={bigScreen} title={tr("Übersicht im Vollbild, z. B. für einen großen Bildschirm")}>
+            <Maximize className="size-4" /> {tr("Big Screen")}</Button>
           <Button
             type="button"
             variant={editing ? "primary" : "ghost"}
@@ -152,7 +153,7 @@ export function DashboardGrid({
             onClick={() => setEditing((v) => !v)}
             aria-pressed={editing}
           >
-            {editing ? <Check className="size-4" /> : <LayoutGrid className="size-4" />} {editing ? "Fertig" : "Anordnen"}
+            {editing ? <Check className="size-4" /> : <LayoutGrid className="size-4" />} {editing ? tr("Fertig") : tr("Anordnen")}
           </Button>
           {customizer}
         </div>
@@ -160,17 +161,15 @@ export function DashboardGrid({
 
       {editing && (
         <p className="mb-4 rounded-lg border border-border bg-surface-2 px-4 py-2.5 text-sm text-muted">
-          Bereiche am Griff <GripVertical className="inline size-4 align-text-bottom" /> ziehen oder den Griff mit Tab
-          ansteuern und mit den Pfeiltasten verschieben. Die Größe wählst du oben rechts im Bereich.
-        </p>
+          {tr("Bereiche am Griff")}{" "}<GripVertical className="inline size-4 align-text-bottom" /> {tr("ziehen oder den Griff mit Tab ansteuern und mit den Pfeiltasten verschieben. Die Größe wählst du oben rechts im Bereich.")}</p>
       )}
       {dragging && (
         <div
           className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-[140%] rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-text shadow-lg"
           style={{ left: pos.x, top: pos.y }}
         >
-          {widgetLabel(dragging)}
-          {over && ` ${order.indexOf(over) < order.indexOf(dragging) ? "vor" : "hinter"} „${widgetLabel(over)}“`}
+          {tr(widgetLabel(dragging))}
+          {over && ` ${order.indexOf(over) < order.indexOf(dragging) ? tr("vor") : tr("hinter")} „${tr(widgetLabel(over))}“`}
         </div>
       )}
       <p className="sr-only" aria-live="polite">
@@ -191,7 +190,7 @@ export function DashboardGrid({
             <section
               key={key}
               data-widget={key}
-              aria-label={widgetLabel(key)}
+              aria-label={tr(widgetLabel(key))}
               className={cn(
                 "@container relative flex min-w-0 flex-col",
                 SPAN[size],
@@ -209,7 +208,7 @@ export function DashboardGrid({
                       else grips.current.delete(key);
                     }}
                     className="grid size-9 shrink-0 cursor-grab touch-none place-items-center rounded-lg border border-border bg-surface text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing"
-                    aria-label={`${widgetLabel(key)} verschieben, Position ${i + 1} von ${order.length}. Pfeiltasten zum Verschieben.`}
+                    aria-label={tr("{v0} verschieben, Position {v1} von {length}. Pfeiltasten zum Verschieben.", { v0: tr(widgetLabel(key)), v1: i + 1, length: order.length })}
                     onPointerDown={(e) => onPointerDown(e, key)}
                     onKeyDown={(e) => {
                       const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
@@ -222,22 +221,22 @@ export function DashboardGrid({
                   >
                     <GripVertical className="size-5" />
                   </button>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{widgetLabel(key)}</span>
-                  <div role="radiogroup" aria-label={`Größe von ${widgetLabel(key)}`} className="flex shrink-0 rounded-lg border border-border bg-surface p-0.5">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{tr(widgetLabel(key))}</span>
+                  <div role="radiogroup" aria-label={tr("Größe von {v0}", { v0: tr(widgetLabel(key)) })} className="flex shrink-0 rounded-lg border border-border bg-surface p-0.5">
                     {SIZES.map((s) => (
                       <button
                         key={s.key}
                         type="button"
                         role="radio"
                         aria-checked={size === s.key}
-                        title={s.label}
+                        title={tr(s.label)}
                         onClick={() => resize(key, s.key)}
                         className={cn(
                           "h-7 min-w-8 rounded-md px-2 text-xs font-semibold",
                           size === s.key ? "bg-accent text-accent-text" : "text-muted hover:text-text",
                         )}
                       >
-                        {s.label[0]}
+                        {tr(s.label)[0]}
                       </button>
                     ))}
                   </div>

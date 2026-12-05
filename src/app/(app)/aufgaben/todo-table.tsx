@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
@@ -64,6 +65,7 @@ export function TodoTable({
   todos: TodoView[];
   readOnly: boolean;
 }) {
+  const tr = useT();
   const [sort, setSort] = useState<{ key: Key; dir: 1 | -1 }>({
     key: "due",
     dir: 1,
@@ -100,7 +102,7 @@ export function TodoTable({
         <thead>
           <tr className="bg-surface-2 text-left">
             <th className="w-10 border-b border-border px-3 py-2">
-              <span className="sr-only">Erledigt</span>
+              <span className="sr-only">{tr("Erledigt")}</span>
             </th>
             {COLUMNS.map((c) => {
               const active = sort.key === c.key;
@@ -137,7 +139,7 @@ export function TodoTable({
                       active ? "text-accent" : "text-muted",
                     )}
                   >
-                    {c.label}
+                    {tr(c.label)}
                     <Icon className={cn("size-3.5", !active && "opacity-50")} />
                   </button>
                 </th>
@@ -190,19 +192,19 @@ export function TodoTable({
                     value={t.status}
                     disabled={readOnly}
                     onChange={(e) => change(t.id, e.target.value as Status)}
-                    aria-label={`Status von „${t.title}“`}
+                    aria-label={tr("Status von „{title}“", { title: t.title })}
                     className="select-field h-8 w-full min-w-28 appearance-none rounded-md border border-border bg-surface pr-7 pl-2 text-xs!"
                   >
                     {Object.entries(statusLabel).map(([k, v]) => (
                       <option key={k} value={k}>
-                        {v}
+                        {tr(v)}
                       </option>
                     ))}
                   </select>
                 </td>
                 <td className="border-b border-border px-3 py-2.5">
                   <Badge tone={priorityTone[t.priority]}>
-                    {priorityLabel[t.priority]}
+                    {tr(priorityLabel[t.priority])}
                   </Badge>
                 </td>
                 <td className="border-b border-border px-3 py-2">

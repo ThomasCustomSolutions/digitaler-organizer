@@ -1,42 +1,10 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
-import {
-  addMonths,
-  addWeeks,
-  getISOWeek,
-  subWeeks,
-  eachDayOfInterval,
-  endOfDay,
-  endOfMonth,
-  endOfWeek,
-  isSameDay,
-  isSameMonth,
-  isToday,
-  parse,
-  startOfDay,
-  startOfMonth,
-  startOfWeek,
-  subMonths,
-} from "date-fns";
-import {
-  Bell,
-  Cake,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  DoorOpen,
-  EyeOff,
-  FileText,
-  Globe,
-  MapPin,
-  Plus,
-  Repeat,
-  Users,
-  Video,
-} from "lucide-react";
+import { addMonths, addWeeks, getISOWeek, subWeeks, eachDayOfInterval, endOfDay, endOfMonth, endOfWeek, isSameDay, isSameMonth, isToday, parse, startOfDay, startOfMonth, startOfWeek, subMonths } from "date-fns";
+import { Bell, Cake, CalendarDays, ChevronLeft, ChevronRight, DoorOpen, EyeOff, FileText, Globe, MapPin, Plus, Repeat, Users, Video } from "lucide-react";
 import { categoryOf, chipClass, dotClass } from "@/lib/categories";
 import { recurrenceLabel } from "@/lib/recurrence";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
-import { fmt, relativeDay } from "@/lib/format";
 import { reminderLabel } from "@/lib/reminders";
 
 const weekdays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -99,7 +67,7 @@ export type CalendarEvent = {
 };
 
 /** Monatsansicht mit Tagesliste. Wird im Kalender und im öffentlichen Kalender genutzt. */
-export function MonthCalendar({
+export async function MonthCalendar({
   events,
   range: { selected, month, gridStart, gridEnd, view, weeks },
   basePath,
@@ -121,11 +89,12 @@ export function MonthCalendar({
   /** Zusätzliche Knöpfe in der Kopfzeile */
   toolbar?: React.ReactNode;
 }) {
+  const tr = await getT();
   const days = eachDayOfInterval({ start: gridStart, end: gridEnd });
   const rows = Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
   const eventsOn = (day: Date) => events.filter((e) => e.start <= endOfDay(day) && e.end >= startOfDay(day));
   const selectedEvents = eventsOn(selected);
-  const monthParam = (d: Date) => fmt(d, "yyyy-MM");
+  const monthParam = (d: Date) => tr.fmt(d, "yyyy-MM");
   /** Link mit allen aktuellen Einstellungen, einzelne Werte überschrieben */
   const href = (p: Record<string, string | undefined>) => {
     const all: Record<string, string | undefined> = { ...extraParams, ansicht: view === "monat" ? undefined : view, ...p };
@@ -133,20 +102,20 @@ export function MonthCalendar({
     return `${basePath}${q.size ? `?${q}` : ""}`;
   };
   const dayHref = (d: Date) =>
-    href({ tag: fmt(d, "yyyy-MM-dd"), monat: view === "monat" && isSameMonth(d, month) ? monthParam(month) : undefined });
+    href({ tag: tr.fmt(d, "yyyy-MM-dd"), monat: view === "monat" && isSameMonth(d, month) ? monthParam(month) : undefined });
   const isWeekView = weeks > 0;
   const maxChips = weeks === 1 ? 12 : weeks === 2 ? 6 : weeks > 0 ? 4 : 3;
   const prev = isWeekView
-    ? href({ tag: fmt(subWeeks(selected, weeks), "yyyy-MM-dd") })
-    : href({ monat: monthParam(subMonths(month, 1)), tag: fmt(selected, "yyyy-MM-dd") });
+    ? href({ tag: tr.fmt(subWeeks(selected, weeks), "yyyy-MM-dd") })
+    : href({ monat: monthParam(subMonths(month, 1)), tag: tr.fmt(selected, "yyyy-MM-dd") });
   const next = isWeekView
-    ? href({ tag: fmt(addWeeks(selected, weeks), "yyyy-MM-dd") })
-    : href({ monat: monthParam(addMonths(month, 1)), tag: fmt(selected, "yyyy-MM-dd") });
+    ? href({ tag: tr.fmt(addWeeks(selected, weeks), "yyyy-MM-dd") })
+    : href({ monat: monthParam(addMonths(month, 1)), tag: tr.fmt(selected, "yyyy-MM-dd") });
   const kwFirst = getISOWeek(gridStart);
   const kwLast = getISOWeek(gridEnd);
   const heading = isWeekView
-    ? `KW ${kwFirst}${kwLast !== kwFirst ? `–${kwLast}` : ""} · ${fmt(gridStart, isSameMonth(gridStart, gridEnd) ? "d." : "d. MMM")} – ${fmt(gridEnd, "d. MMM yyyy")}`
-    : fmt(month, "MMMM yyyy");
+    ? tr("KW {kwFirst}{v1} · {v2} – {v3}", { kwFirst, v1: kwLast !== kwFirst ? `–${kwLast}` : "", v2: tr.fmt(gridStart, isSameMonth(gridStart, gridEnd) ? "d." : "d. MMM"), v3: tr.fmt(gridEnd, "d. MMM yyyy") })
+    : tr.fmt(month, "MMMM yyyy");
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -155,42 +124,41 @@ export function MonthCalendar({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
           <h2 className="text-lg font-semibold">{heading}</h2>
           <div className="flex items-center gap-1">
-            <Link href={prev} className={buttonClass("ghost", "sm")} aria-label={isWeekView ? "Zurück" : "Vorheriger Monat"}>
+            <Link href={prev} className={buttonClass("ghost", "sm")} aria-label={isWeekView ? tr("Zurück") : tr("Vorheriger Monat")}>
               <ChevronLeft className="size-4" />
             </Link>
             <Link href={href({})} className={buttonClass("secondary", "sm")}>
-              Heute
-            </Link>
-            <Link href={next} className={buttonClass("ghost", "sm")} aria-label={isWeekView ? "Weiter" : "Nächster Monat"}>
+              {tr("Heute")}</Link>
+            <Link href={next} className={buttonClass("ghost", "sm")} aria-label={isWeekView ? tr("Weiter") : tr("Nächster Monat")}>
               <ChevronRight className="size-4" />
             </Link>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-          <nav aria-label="Ansicht" className="flex flex-wrap gap-1 rounded-lg bg-surface-2 p-0.5">
+          <nav aria-label={tr("Ansicht")} className="flex flex-wrap gap-1 rounded-lg bg-surface-2 p-0.5">
             {VIEWS.map((v) => (
               <Link
                 key={v.value}
-                href={href({ ansicht: v.value === "monat" ? undefined : v.value, tag: fmt(selected, "yyyy-MM-dd"), monat: undefined })}
+                href={href({ ansicht: v.value === "monat" ? undefined : v.value, tag: tr.fmt(selected, "yyyy-MM-dd"), monat: undefined })}
                 aria-current={v.value === view ? "page" : undefined}
                 className={cn(
                   "rounded-md px-2.5 py-1 text-xs font-medium transition",
                   v.value === view ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
                 )}
               >
-                {v.label}
+                {tr(v.label)}
               </Link>
             ))}
           </nav>
           {toolbar}
         </div>
         <div className="grid grid-cols-[2rem_repeat(7,minmax(0,1fr))] border-b border-border text-center text-xs font-medium text-muted sm:grid-cols-[2.5rem_repeat(7,minmax(0,1fr))]">
-          <div className="py-2" title="Kalenderwoche">
-            KW
+          <div className="py-2" title={tr("Kalenderwoche")}>
+            {tr("KW")}
           </div>
           {weekdays.map((w) => (
             <div key={w} className="py-2">
-              {w}
+              {tr(w)}
             </div>
           ))}
         </div>
@@ -198,9 +166,9 @@ export function MonthCalendar({
           {rows.map((week) => [
             <Link
               key={`kw-${week[0].toISOString()}`}
-              href={href({ ansicht: "woche", tag: fmt(week[0], "yyyy-MM-dd"), monat: undefined })}
+              href={href({ ansicht: "woche", tag: tr.fmt(week[0], "yyyy-MM-dd"), monat: undefined })}
               className="flex justify-center border-r border-b border-border bg-surface-2/40 pt-2 text-[11px] font-medium text-muted hover:text-accent"
-              title={`Kalenderwoche ${getISOWeek(week[0])} als Woche anzeigen`}
+              title={tr("Kalenderwoche {v0} als Woche anzeigen", { v0: getISOWeek(week[0]) })}
             >
               {getISOWeek(week[0])}
             </Link>,
@@ -226,7 +194,7 @@ export function MonthCalendar({
                     isSelected && !isToday(day) && "ring-2 ring-accent",
                   )}
                 >
-                  {fmt(day, isWeekView && (day.getDate() === 1 || day === week[0]) ? "d.M." : "d")}
+                  {tr.fmt(day, isWeekView && (day.getDate() === 1 || day === week[0]) ? "d.M." : "d")}
                 </span>
                 {/* Mobil: Punkte, Desktop: Titel */}
                 <span className="flex flex-wrap justify-center gap-0.5 sm:hidden">
@@ -247,12 +215,12 @@ export function MonthCalendar({
                       )}
                     >
                       {e.birthday && "🎂 "}
-                      {!e.allDay && isSameDay(e.start, day) && `${fmt(e.start, "HH:mm")} `}
+                      {!e.allDay && isSameDay(e.start, day) && `${tr.fmt(e.start, "HH:mm")} `}
                       {e.title}
                     </span>
                   ))}
                   {dayEvents.length > maxChips && (
-                    <span className="px-1 text-[11px] text-muted">+{dayEvents.length - maxChips} weitere</span>
+                    <span className="px-1 text-[11px] text-muted">{tr("+{n} weitere", { n: dayEvents.length - maxChips })}</span>
                   )}
                 </span>
               </Link>
@@ -265,13 +233,13 @@ export function MonthCalendar({
       {/* Tagesliste */}
       <Card className="self-start">
         <CardHeader
-          title={`${relativeDay(selected)}${relativeDay(selected).includes(",") ? "" : `, ${fmt(selected, "d. MMMM")}`}`}
+          title={`${tr.relativeDay(selected)}${tr.relativeDay(selected).includes(",") ? "" : `, ${tr.fmt(selected, "d. MMMM")}`}`}
           action={
             canCreate && (
               <Link
-                href={`/kalender/neu?datum=${fmt(selected, "yyyy-MM-dd")}`}
+                href={`/kalender/neu?datum=${tr.fmt(selected, "yyyy-MM-dd")}`}
                 className={buttonClass("ghost", "sm")}
-                aria-label="Termin an diesem Tag anlegen"
+                aria-label={tr("Termin an diesem Tag anlegen")}
               >
                 <Plus className="size-4" />
               </Link>
@@ -279,7 +247,7 @@ export function MonthCalendar({
           }
         />
         {selectedEvents.length === 0 ? (
-          <EmptyState icon={<CalendarDays className="size-7" />} title="Keine Termine" />
+          <EmptyState icon={<CalendarDays className="size-7" />} title={tr("Keine Termine")} />
         ) : (
           <ul className="divide-y divide-border">
             {selectedEvents.map((e) => {
@@ -287,11 +255,11 @@ export function MonthCalendar({
                 <>
                   <div className="w-16 shrink-0 text-sm text-muted">
                     {e.birthday ? (
-                      <Cake className="size-4 text-warning" aria-label="Geburtstag" />
+                      <Cake className="size-4 text-warning" aria-label={tr("Geburtstag")} />
                     ) : e.allDay ? (
                       "ganztags"
                     ) : isSameDay(e.start, selected) ? (
-                      fmt(e.start, "HH:mm")
+                      tr.fmt(e.start, "HH:mm")
                     ) : (
                       "…"
                     )}
@@ -301,14 +269,14 @@ export function MonthCalendar({
                       {categoryOf(e.category) && (
                         <span
                           className={cn("size-2.5 shrink-0 rounded-full", dotClass(e.category))}
-                          title={categoryOf(e.category)!.label}
+                          title={tr(categoryOf(e.category)!.label)}
                         />
                       )}
-                      {e.birthday ? `Geburtstag: ${e.title}` : e.title}
+                      {e.birthday ? tr("Geburtstag: {title}", { title: e.title }) : e.title}
                       {e.hidden && <EyeOff className="size-3.5 shrink-0" aria-label="ausgeblendet" />}
                     </p>
                     <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
-                      {!e.allDay && <span>bis {fmt(e.end, isSameDay(e.start, e.end) ? "HH:mm" : "d.M. HH:mm")}</span>}
+                      {!e.allDay && <span>{tr("bis")} {tr.fmt(e.end, isSameDay(e.start, e.end) ? "HH:mm" : "d.M. HH:mm")}</span>}
                       {e.location && e.location !== e.room?.name && (
                         <span className="inline-flex items-center gap-1">
                           <MapPin className="size-3" />
@@ -324,32 +292,30 @@ export function MonthCalendar({
                       {e.meetingUrl && (
                         <span className="inline-flex items-center gap-1">
                           <Video className="size-3" />
-                          online
+                          {tr("online")}
                         </span>
                       )}
                       {e.needsMinutes && (
                         <span className="inline-flex items-center gap-1">
                           <FileText className="size-3" />
-                          Protokoll
-                        </span>
+                          {tr("Protokoll")}</span>
                       )}
                       {e.reminderMinutes !== null && (
                         <span className="inline-flex items-center gap-1">
                           <Bell className="size-3" />
-                          {reminderLabel(e.reminderMinutes)}
+                          {reminderLabel(e.reminderMinutes, tr)}
                         </span>
                       )}
                       {e.recurrence && (
                         <span className="inline-flex items-center gap-1">
                           <Repeat className="size-3" />
-                          {recurrenceLabel(e.recurrence, e.start)}
+                          {recurrenceLabel(e.recurrence, e.start, tr)}
                         </span>
                       )}
                       {e.isPublic && (
                         <span className="inline-flex items-center gap-1">
                           <Globe className="size-3" />
-                          öffentlich
-                        </span>
+                          {tr("öffentlich")}</span>
                       )}
                       {currentUserId && !e.birthday && e.ownerId !== currentUserId && (
                         <span className="inline-flex items-center gap-1">

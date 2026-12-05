@@ -56,10 +56,13 @@ export function allowedMimeType(name: string): string | null {
 }
 
 /** Fehlertext für eine Dateiliste, oder null wenn alles passt (auch im Browser nutzbar). */
-export function checkFiles(files: { name: string; size: number }[]): string | null {
+export function checkFiles(
+  files: { name: string; size: number }[],
+  tr: (k: string, v?: Record<string, string | number>) => string = (k, v) => k.replace(/\{(\w+)\}/g, (_, x) => String(v?.[x] ?? "")),
+): string | null {
   const bad = files.find((f) => !allowedMimeType(f.name));
-  if (bad) return `„${bad.name}“ hat einen nicht erlaubten Dateityp. Erlaubt sind ${ALLOWED_HINT}.`;
+  if (bad) return tr("„{name}“ hat einen nicht erlaubten Dateityp. Erlaubt sind {allowed}.", { name: bad.name, allowed: tr(ALLOWED_HINT) });
   const big = files.find((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024);
-  if (big) return `„${big.name}“ ist größer als ${MAX_UPLOAD_MB} MB.`;
+  if (big) return tr("„{name}“ ist größer als {mb} MB.", { name: big.name, mb: MAX_UPLOAD_MB });
   return null;
 }

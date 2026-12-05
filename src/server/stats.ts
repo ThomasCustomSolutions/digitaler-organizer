@@ -1,10 +1,11 @@
+import { getT } from "@/server/i18n";
+import type { Tr } from "@/lib/i18n";
 import "server-only";
 import { addDays, addWeeks, endOfDay, startOfDay, startOfWeek, subDays } from "date-fns";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { listVisibleTo } from "@/server/access";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
-import { fmt } from "@/lib/format";
 
 export const PERIODS = {
   "7": { days: 7, label: "7 Tage", bucket: "day" },
@@ -18,17 +19,17 @@ export const isPeriod = (v: unknown): v is PeriodKey => typeof v === "string" &&
 type Bucket = { start: Date; end: Date; label: string; long: string };
 
 /** Zeitraster: Tage oder Wochen (Montag bis Sonntag), das letzte endet heute. */
-function buckets(period: PeriodKey, now: Date): Bucket[] {
+function buckets(period: PeriodKey, now: Date, tr: Tr): Bucket[] {
   const p = PERIODS[period];
   const from = startOfDay(subDays(now, p.days - 1));
   const out: Bucket[] = [];
   if (p.bucket === "day") {
     for (let d = from; d <= now; d = addDays(d, 1))
-      out.push({ start: d, end: endOfDay(d), label: fmt(d, "d.M."), long: fmt(d, "EEEE, d. MMMM") });
+      out.push({ start: d, end: endOfDay(d), label: tr.fmt(d, "d.M."), long: tr.fmt(d, "EEEE, d. MMMM") });
   } else {
     for (let w = startOfWeek(from, { weekStartsOn: 1 }); w <= now; w = addWeeks(w, 1)) {
       const end = endOfDay(addDays(w, 6));
-      out.push({ start: w, end, label: fmt(w, "d.M."), long: `Woche ab ${fmt(w, "d. MMMM")}` });
+      out.push({ start: w, end, label: tr.fmt(w, "d.M."), long: tr("Woche ab {date}", { date: tr.fmt(w, "d. MMMM") }) });
     }
   }
   return out;
@@ -45,8 +46,9 @@ export type Series = { label: string; long: string; values: number[] };
 
 /** Auswertungen für einen Nutzer: nur seine eigenen Aufgaben und Termine. */
 export async function userStats(user: Actor, period: PeriodKey) {
+  const tr = await getT();
   const now = new Date();
-  const bs = buckets(period, now);
+  const bs = buckets(period, now, tr);
   const from = bs[0].start;
   const inBucket = (d: Date | null) => (d ? bs.findIndex((b) => d >= b.start && d <= b.end) : -1);
 
@@ -90,16 +92,16 @@ export async function userStats(user: Actor, period: PeriodKey) {
       doneTotal: done.reduce((a, b) => a + b, 0),
       overdueNow: overdue.at(-1) ?? 0,
       flow: [
-        { label: "Erledigt", values: done },
-        { label: "Neu", values: created },
+        { label: tr("Erledigt"), values: done },
+        { label: tr("Neu"), values: created },
       ],
       overdue,
       byStatus: (Object.keys(STATUS) as (keyof typeof STATUS)[]).map((k) => ({
-        label: STATUS[k],
+        label: tr(STATUS[k]),
         value: todos.filter((t) => t.status === k).length,
       })),
       byPriority: (Object.keys(PRIORITY) as (keyof typeof PRIORITY)[]).map((k) => ({
-        label: PRIORITY[k],
+        label: tr(PRIORITY[k]),
         value: open.filter((t) => t.priority === k).length,
       })),
     };
@@ -125,14 +127,15 @@ export async function userStats(user: Actor, period: PeriodKey) {
     longLabels: bs.map((b) => b.long),
     bucket: PERIODS[period].bucket,
     tasks,
-    events: { total: events.length, byWeekday: WEEKDAYS.map((label, i) => ({ label, value: perWeekday[i] })) },
+    events: { total: events.length, byWeekday: WEEKDAYS.map((label, i) => ({ label: tr(label), value: perWeekday[i] })) },
   };
 }
 
 /** Admin-Auswertungen aus dem Protokoll und der Dokumentablage. */
 export async function adminStats(period: PeriodKey) {
+  const tr = await getT();
   const now = new Date();
-  const bs = buckets(period, now);
+  const bs = buckets(period, now, tr);
   const logs = await db.activityLog.findMany({
     where: { createdAt: { gte: bs[0].start } },
     select: { createdAt: true, action: true, userId: true },
@@ -154,7 +157,7 @@ export async function adminStats(period: PeriodKey) {
   const docs = await db.document.groupBy({ by: ["folder", "isTemplate"], _sum: { size: true }, _count: true });
   const byTop = new Map<string, { size: number; count: number }>();
   for (const d of docs) {
-    const top = d.isTemplate ? "Vorlagen" : d.folder || "Ohne Ordner";
+    const top = d.isTemplate ? tr("Vorlagen") : d.folder || tr("Ohne Ordner");
     const cur = byTop.get(top) ?? { size: 0, count: 0 };
     cur.size += d._sum.size ?? 0;
     cur.count += d._count;
@@ -167,7 +170,7 @@ export async function adminStats(period: PeriodKey) {
   const rest = storage.slice(7);
   if (rest.length)
     top.push({
-      label: `Sonstige (${rest.length})`,
+      label: tr("Sonstige ({length})", { length: rest.length }),
       value: rest.reduce((a, b) => a + b.value, 0),
       count: rest.reduce((a, b) => a + b.count, 0),
     });
@@ -176,8 +179,8 @@ export async function adminStats(period: PeriodKey) {
     labels: bs.map((b) => b.label),
     longLabels: bs.map((b) => b.long),
     activity: [
-      { label: "Änderungen", values: changes },
-      { label: "Anmeldungen", values: logins },
+      { label: tr("Änderungen"), values: changes },
+      { label: tr("Anmeldungen"), values: logins },
     ],
     failedTotal: failed.reduce((a, b) => a + b, 0),
     activeUsers: active.size,

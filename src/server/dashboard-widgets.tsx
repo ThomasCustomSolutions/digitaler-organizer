@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { addDays, endOfDay, isBefore, startOfDay, startOfToday } from "date-fns";
@@ -9,7 +10,7 @@ import { canSee, canSeeEvent, permissionOf } from "@/server/access";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { FileIcon } from "@/components/file-icon";
-import { dateOnly, fromNow, relativeDay } from "@/lib/format";
+import { dateOnly } from "@/lib/format";
 import { TodoRow } from "@/app/(app)/aufgaben/todo-row";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { NewsCard, NewsCardSkeleton } from "@/components/news-card";
@@ -33,6 +34,7 @@ export type DashboardData = {
  * `big`: Big-Screen-Ansicht, jeder Bereich zeigt dann so viel wie in „Groß“.
  */
 export async function loadDashboard(user: Actor, now: Date, big = false): Promise<DashboardData> {
+  const tr = await getT();
   const today = startOfToday();
   const show = {
     aufgaben: can(user, "aufgaben.sehen"),
@@ -105,10 +107,10 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
 
   if (on("zahlen")) {
     const stats = [
-      { label: "Termine heute", value: expandEvents(todayRaw, startOfDay(now), endOfDay(now)).length, icon: CalendarDays, href: "/kalender", tone: "accent", on: true },
-      { label: "Offene Aufgaben", value: openCount, icon: CheckSquare, href: "/aufgaben", tone: "accent", on: show.aufgaben },
-      { label: "Überfällig", value: overdueCount, icon: AlertTriangle, href: "/aufgaben?filter=ueberfaellig", tone: overdueCount ? "danger" : "muted", on: show.aufgaben },
-      { label: "Dokumente", value: docCount, icon: FileText, href: "/dokumente", tone: "accent", on: show.dokumente },
+      { label: tr("Termine heute"), value: expandEvents(todayRaw, startOfDay(now), endOfDay(now)).length, icon: CalendarDays, href: "/kalender", tone: "accent", on: true },
+      { label: tr("Offene Aufgaben"), value: openCount, icon: CheckSquare, href: "/aufgaben", tone: "accent", on: show.aufgaben },
+      { label: tr("Überfällig"), value: overdueCount, icon: AlertTriangle, href: "/aufgaben?filter=ueberfaellig", tone: overdueCount ? "danger" : "muted", on: show.aufgaben },
+      { label: tr("Dokumente"), value: docCount, icon: FileText, href: "/dokumente", tone: "accent", on: show.dokumente },
     ].filter((x) => x.on);
     nodes.zahlen = (
       <div className="grid h-full grid-cols-2 gap-3 @2xl:grid-cols-4">
@@ -127,10 +129,10 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
 
   if (on("schnell")) {
     const quick = [
-      { href: "/kalender/neu", label: "Termin", icon: Plus, on: can(user, "kalender.anlegen") },
-      { href: "/aufgaben", label: "Aufgabe", icon: Plus, on: can(user, "aufgaben.anlegen") },
-      { href: "/kontakte/neu", label: "Kontakt", icon: UserPlus, on: can(user, "kontakte.anlegen") },
-      { href: "/dokumente", label: "Dokument", icon: Upload, on: can(user, "dokumente.anlegen") },
+      { href: "/kalender/neu", label: tr("Termin"), icon: Plus, on: can(user, "kalender.anlegen") },
+      { href: "/aufgaben", label: tr("Aufgabe"), icon: Plus, on: can(user, "aufgaben.anlegen") },
+      { href: "/kontakte/neu", label: tr("Kontakt"), icon: UserPlus, on: can(user, "kontakte.anlegen") },
+      { href: "/dokumente", label: tr("Dokument"), icon: Upload, on: can(user, "dokumente.anlegen") },
     ].filter((x) => x.on);
     if (quick.length)
       nodes.schnell = (
@@ -153,12 +155,12 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     nodes.termine = (
       <Card className="h-full overflow-hidden">
         <CardHeader
-          title={simple ? (own ? "Kommende Termine" : "Kommende öffentliche Termine") : "Nächste Termine"}
+          title={simple ? (own ? tr("Kommende Termine") : tr("Kommende öffentliche Termine")) : tr("Nächste Termine")}
           icon={<CalendarDays className="size-4 text-accent" />}
-          action={<Link href="/kalender" className="text-sm text-accent hover:underline">Kalender</Link>}
+          action={<Link href="/kalender" className="text-sm text-accent hover:underline">{tr("Kalender")}</Link>}
         />
         {upcoming.length === 0 ? (
-          <EmptyState title="Keine Termine in den nächsten Tagen" />
+          <EmptyState title={tr("Keine Termine in den nächsten Tagen")} />
         ) : (
           <ul className="divide-y divide-border">
             {upcoming.map((e) => (
@@ -188,12 +190,12 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     nodes.aufgaben = (
       <Card className="h-full overflow-hidden">
         <CardHeader
-          title="Meine Aufgaben"
+          title={tr("Meine Aufgaben")}
           icon={<CheckSquare className="size-4 text-accent" />}
-          action={<Link href="/aufgaben" className="text-sm text-accent hover:underline">Alle Aufgaben</Link>}
+          action={<Link href="/aufgaben" className="text-sm text-accent hover:underline">{tr("Alle Aufgaben")}</Link>}
         />
         {todos.length === 0 ? (
-          <EmptyState title="Alles erledigt" text="Keine offenen Aufgaben." />
+          <EmptyState title={tr("Alles erledigt")} text={tr("Keine offenen Aufgaben.")} />
         ) : (
           <ul className="flex flex-col gap-2 p-3">
             {todos.map((t) => (
@@ -205,7 +207,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
                   title: t.title,
                   status: t.status,
                   priority: t.priority,
-                  dueLabel: t.dueDate ? relativeDay(t.dueDate) : null,
+                  dueLabel: t.dueDate ? tr.relativeDay(t.dueDate) : null,
                   overdue: !!t.dueDate && isBefore(t.dueDate, today),
                   assigneeName: t.list.name,
                 }}
@@ -221,12 +223,12 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     nodes.dokumente = (
       <Card className="h-full overflow-hidden">
         <CardHeader
-          title="Zuletzt abgelegt"
+          title={tr("Zuletzt abgelegt")}
           icon={<FileText className="size-4 text-accent" />}
-          action={<Link href="/dokumente" className="text-sm text-accent hover:underline">Dokumente</Link>}
+          action={<Link href="/dokumente" className="text-sm text-accent hover:underline">{tr("Dokumente")}</Link>}
         />
         {docs.length === 0 ? (
-          <EmptyState title="Noch keine Dokumente" />
+          <EmptyState title={tr("Noch keine Dokumente")} />
         ) : (
           <ul className="divide-y divide-border">
             {docs.map((d) => (
@@ -234,7 +236,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
                 <Link href={`/dokumente/${d.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
                   <FileIcon mimeType={d.mimeType} className="size-4 shrink-0 text-muted" />
                   <span className="min-w-0 flex-1 truncate text-sm">{d.name}</span>
-                  <span className="shrink-0 text-xs text-muted">{fromNow(d.createdAt, now)}</span>
+                  <span className="shrink-0 text-xs text-muted">{tr.fromNow(d.createdAt, now)}</span>
                 </Link>
               </li>
             ))}
@@ -264,12 +266,12 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     nodes.favoriten = (
       <Card className="h-full overflow-hidden">
         <CardHeader
-          title="Favoriten"
+          title={tr("Favoriten")}
           icon={<Star className="size-4 text-accent" />}
-          action={<Link href="/kontakte" className="text-sm text-accent hover:underline">Kontakte</Link>}
+          action={<Link href="/kontakte" className="text-sm text-accent hover:underline">{tr("Kontakte")}</Link>}
         />
         {rows.length === 0 ? (
-          <EmptyState title="Keine Favoriten" text="Markiere Kontakte als Favorit, um sie hier zu sehen." />
+          <EmptyState title={tr("Keine Favoriten")} text={tr("Markiere Kontakte als Favorit, um sie hier zu sehen.")} />
         ) : (
           <ul className="divide-y divide-border">
             {rows.map(({ key, name, tel, email, href }) => (
@@ -279,12 +281,12 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
                   {name}
                 </Link>
                 {email && (
-                  <a href={`mailto:${email}`} className={buttonClass("ghost", "sm")} aria-label={`E-Mail an ${name}`} title={email}>
+                  <a href={`mailto:${email}`} className={buttonClass("ghost", "sm")} aria-label={tr("E-Mail an {name}", { name })} title={email}>
                     <Mail className="size-4" />
                   </a>
                 )}
                 {tel && (
-                  <a href={`tel:${tel}`} className={buttonClass("ghost", "sm")} aria-label={`${name} anrufen`} title={tel}>
+                  <a href={`tel:${tel}`} className={buttonClass("ghost", "sm")} aria-label={tr("{name} anrufen", { name })} title={tel}>
                     <Phone className="size-4" />
                   </a>
                 )}

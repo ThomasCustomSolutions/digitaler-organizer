@@ -33,6 +33,8 @@ model User {
   dashboardHidden String[] @default([])
   /// Reihenfolge und Größe der Übersichts-Bereiche: [{ key, size: "s"|"m"|"l" }] (siehe src/lib/dashboard.ts)
   dashboardLayout Json?
+  /// Sprache der Oberfläche, auch für E-Mails und Push: "de" oder "en" (null = noch nicht gewählt, dann Deutsch)
+  locale String?
   /// Team-Kontakte (Nutzer-IDs), die dieser Nutzer als Favorit markiert hat
   favoriteTeam  String[]  @default([])
   /// Termine (IDs), die dieser Nutzer im Kalender ausgeblendet hat

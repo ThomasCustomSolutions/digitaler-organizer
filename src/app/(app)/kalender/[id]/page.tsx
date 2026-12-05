@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -13,14 +14,17 @@ import { Badge, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
 import { EventExport } from "@/components/event-export";
 import { webCalendarLinks } from "@/server/ical";
-import { fmt } from "@/lib/format";
 import { EventForm } from "../event-form";
 import { DetailShell } from "@/components/detail-shell";
 import { deleteEvent, setEventHidden, updateEvent } from "../actions";
 
-export const metadata = { title: "Termin" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Termin") };
+}
 
 export default async function EventPage({ params, searchParams }: PageProps<"/kalender/[id]">) {
+  const tr = await getT();
   const user = await requireUser();
   const { id } = await params;
   // Von der Übersicht geöffnet: Schließen führt dorthin zurück
@@ -49,30 +53,29 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
   const section = (opts: typeof linked.contacts | null, sel: typeof linked.contacts) =>
     opts === null || (readOnly && sel.length === 0) ? null : { options: opts, selected: sel };
 
-  const backHref = fromDashboard ? "/" : `/kalender?tag=${fmt(e.start, "yyyy-MM-dd")}`;
+  const backHref = fromDashboard ? "/" : `/kalender?tag=${tr.fmt(e.start, "yyyy-MM-dd")}`;
 
   return (
     <DetailShell backHref={backHref} className="max-w-2xl">
       <PageHeader
-        title={permission === "read" ? "Termin" : "Termin bearbeiten"}
+        title={permission === "read" ? tr("Termin") : tr("Termin bearbeiten")}
         action={
           <div className="flex items-center gap-2">
             {e.ownerId !== user.id && (
               <Badge>
-                von {e.owner.name} · {permission === "read" ? "nur lesen" : "kann bearbeiten"}
+                {tr("von {name}", { name: e.owner.name })} · {permission === "read" ? tr("nur lesen") : tr("kann bearbeiten")}
               </Badge>
             )}
             {e.meetingUrl && (
               <a href={e.meetingUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "sm")}>
-                <Video className="size-4" /> Beitreten
-              </a>
+                <Video className="size-4" /> {tr("Beitreten")}</a>
             )}
             <form action={setEventHidden.bind(null, e.id, !hidden, hidden ? `/kalender/${e.id}` : backHref)}>
               <button
                 type="submit"
                 className={buttonClass("ghost", "sm")}
-                title={hidden ? "Wieder im Kalender anzeigen" : "Für mich im Kalender ausblenden"}
-                aria-label={hidden ? "Einblenden" : "Ausblenden"}
+                title={hidden ? tr("Wieder im Kalender anzeigen") : tr("Für mich im Kalender ausblenden")}
+                aria-label={hidden ? tr("Einblenden") : tr("Ausblenden")}
               >
                 {hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
               </button>
@@ -85,10 +88,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
               <>
                 <form action={deleteEvent.bind(null, e.id, fromDashboard ? "/" : undefined)}>
                   <ConfirmButton
-                    confirm="Diesen Termin löschen?"
+                    confirm={tr("Diesen Termin löschen?")}
                     variant="danger"
                     size="sm"
-                    aria-label="Termin löschen"
+                    aria-label={tr("Termin löschen")}
                   >
                     <Trash2 className="size-4" />
                   </ConfirmButton>
@@ -121,14 +124,14 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
           description: e.description ?? "",
           location: e.location ?? "",
           allDay: e.allDay,
-          startDate: fmt(e.start, "yyyy-MM-dd"),
-          startTime: fmt(e.start, "HH:mm"),
-          endDate: fmt(e.end, "yyyy-MM-dd"),
-          endTime: fmt(e.end, "HH:mm"),
+          startDate: tr.fmt(e.start, "yyyy-MM-dd"),
+          startTime: tr.fmt(e.start, "HH:mm"),
+          endDate: tr.fmt(e.end, "yyyy-MM-dd"),
+          endTime: tr.fmt(e.end, "HH:mm"),
           reminder: e.reminderMinutes === null ? "" : String(e.reminderMinutes),
           isPublic: e.isPublic,
           recurrence: e.recurrence ?? "",
-          recurrenceUntil: e.recurrenceUntil ? fmt(e.recurrenceUntil, "yyyy-MM-dd") : "",
+          recurrenceUntil: e.recurrenceUntil ? tr.fmt(e.recurrenceUntil, "yyyy-MM-dd") : "",
           category: e.category ?? "",
           meetingUrl: e.meetingUrl ?? "",
           needsMinutes: e.needsMinutes,

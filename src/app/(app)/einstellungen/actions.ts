@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { APIError } from "better-auth/api";
@@ -29,14 +30,15 @@ const profileSchema = z.object({
 });
 
 export async function updateProfile(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requireUser();
   const parsed = profileSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const { name, ...contact } = parsed.data;
   await auth.api.updateUser({ body: { name }, headers: await headers() });
   await db.user.update({ where: { id: user.id }, data: contact });
   revalidatePath("/", "layout");
-  return { message: "Gespeichert." };
+  return { message: tr("Gespeichert.") };
 }
 
 const pwSchema = z
@@ -48,9 +50,10 @@ const pwSchema = z
   .refine((d) => d.newPassword === d.newPassword2, { message: "Die neuen Passwörter stimmen nicht überein." });
 
 export async function changePassword(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requireUser();
   const parsed = pwSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   try {
     await auth.api.changePassword({
       body: {
@@ -61,7 +64,7 @@ export async function changePassword(_: FormState, formData: FormData): Promise<
       headers: await headers(),
     });
   } catch (e) {
-    if (e instanceof APIError) return { error: "Das aktuelle Passwort ist falsch." };
+    if (e instanceof APIError) return { error: tr("Das aktuelle Passwort ist falsch.") };
     throw e;
   }
   await logActivity({
@@ -71,7 +74,7 @@ export async function changePassword(_: FormState, formData: FormData): Promise<
     title: "In den Einstellungen",
     targetId: user.id,
   });
-  return { message: "Passwort geändert. Andere Geräte wurden abgemeldet." };
+  return { message: tr("Passwort geändert. Andere Geräte wurden abgemeldet.") };
 }
 
 const subSchema = z.object({
@@ -95,24 +98,27 @@ export async function deletePushSubscription(endpoint: string) {
 }
 
 export async function sendTestPush() {
+  const tr = await getT();
   const user = await requireUser();
   const sent = await sendPush([user.id], {
-    title: "Test-Benachrichtigung",
-    body: "Erinnerungen kommen auf diesem Gerät an.",
+    title: tr("Test-Benachrichtigung"),
+    body: tr("Erinnerungen kommen auf diesem Gerät an."),
     url: "/einstellungen",
   });
   return { sent };
 }
 
 export async function saveNewsTopics(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requireUser();
   const topics = [...new Set(formData.getAll("topic").map(String))].filter(isNewsTopic);
   await db.user.update({ where: { id: user.id }, data: { newsTopics: topics } });
   revalidatePath("/");
-  return { message: topics.length ? "Gespeichert." : "Gespeichert. Der Nachrichten-Bereich ist ausgeblendet." };
+  return { message: topics.length ? tr("Gespeichert.") : tr("Gespeichert. Der Nachrichten-Bereich ist ausgeblendet.") };
 }
 
 export async function saveWeatherCity(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requireUser();
   const city = z
     .string()
@@ -122,21 +128,21 @@ export async function saveWeatherCity(_: FormState, formData: FormData): Promise
   if (!city) {
     await db.user.update({ where: { id: user.id }, data: { weatherCity: "" } });
     revalidatePath("/");
-    return { message: "Wetter ausgeblendet." };
+    return { message: tr("Wetter ausgeblendet.") };
   }
   let place;
   try {
     place = await findPlace(city);
   } catch {
-    return { error: "Der Wetterdienst ist gerade nicht erreichbar. Bitte später erneut versuchen." };
+    return { error: tr("Der Wetterdienst ist gerade nicht erreichbar. Bitte später erneut versuchen.") };
   }
-  if (!place) return { error: `„${city}“ wurde nicht gefunden.` };
+  if (!place) return { error: tr("„{city}“ wurde nicht gefunden.", { city }) };
   await db.user.update({
     where: { id: user.id },
     data: { weatherCity: place.name, weatherLat: place.lat, weatherLon: place.lon },
   });
   revalidatePath("/");
-  return { message: `Gespeichert: ${place.name}.` };
+  return { message: tr("Gespeichert: {name}.", { name: place.name }) };
 }
 
 /** Kalender-Abo: neuen geheimen Link erzeugen (der alte wird ungültig) oder das Abo beenden. */
@@ -152,12 +158,13 @@ export async function setCalendarFeed(enabled: boolean) {
 
 /** Übersicht anpassen: welche Bereiche ausgeblendet sind. */
 export async function saveDashboard(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requireUser();
   const shown = new Set(formData.getAll("widget").map(String));
   const hidden = WIDGETS.map((w) => w.key).filter((k) => !shown.has(k));
   await db.user.update({ where: { id: user.id }, data: { dashboardHidden: hidden } });
   revalidatePath("/");
-  return { message: "Gespeichert." };
+  return { message: tr("Gespeichert.") };
 }
 
 /** Übersicht: Reihenfolge und Größe der Bereiche speichern (Ziehen, Tastatur, Größenwahl). */

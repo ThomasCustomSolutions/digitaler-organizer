@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
@@ -17,6 +18,7 @@ export function DetailShell({
   className?: string;
   children: ReactNode;
 }) {
+  const tr = useT();
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const dirty = useRef(false);
@@ -37,7 +39,7 @@ export function DetailShell({
       return menus.length > 0;
     };
     const leave = () => {
-      if (dirty.current && !window.confirm("Ungespeicherte Änderungen verwerfen?")) return;
+      if (dirty.current && !window.confirm(tr("Ungespeicherte Änderungen verwerfen?"))) return;
       router.push(backHref);
     };
 
@@ -70,7 +72,7 @@ export function DetailShell({
       document.removeEventListener("click", onClick);
       document.removeEventListener("keydown", onKey);
     };
-  }, [backHref, router]);
+  }, [backHref, router, tr]);
 
   return (
     <div ref={ref} className={className}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -7,6 +8,7 @@ import { NEWS_TOPICS } from "@/lib/news";
 import { saveNewsTopics } from "./actions";
 
 export function NewsForm({ selected }: { selected: string[] }) {
+  const tr = useT();
   const [state, action] = useActionState(saveNewsTopics, undefined);
   return (
     <ActionForm action={action} className="flex flex-col gap-4">
@@ -21,13 +23,13 @@ export function NewsForm({ selected }: { selected: string[] }) {
               className="size-4 accent-[var(--accent)]"
             />
             <span>
-              {t.label} <span className="text-muted">· {t.source}</span>
+              {tr(t.label)} <span className="text-muted">· {t.source}</span>
             </span>
           </label>
         ))}
       </div>
       <div className="flex items-center gap-3">
-        <SubmitButton>Speichern</SubmitButton>
+        <SubmitButton>{tr("Speichern")}</SubmitButton>
         {state?.message && <span className="text-sm text-success">{state.message}</span>}
       </div>
     </ActionForm>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { useActionState, useState } from "react";
@@ -68,6 +69,7 @@ export function EventForm({
   rooms?: RoomOption[];
   eventId?: string;
 }) {
+  const tr = useT();
   const [state, formAction] = useActionState(action, undefined);
   const [allDay, setAllDay] = useState(values.allDay);
   const [startDate, setStartDate] = useState(values.startDate);
@@ -107,7 +109,7 @@ export function EventForm({
       <ActionForm action={formAction} className="grid gap-4 sm:grid-cols-2">
         {backTo && <input type="hidden" name="zurueck" value={backTo} />}
         <fieldset disabled={readOnly} className="contents">
-          <Field label="Titel" className="sm:col-span-2">
+          <Field label={tr("Titel")} className="sm:col-span-2">
             <Input name="title" defaultValue={values.title} required maxLength={200} autoFocus={!values.title} />
           </Field>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
@@ -118,10 +120,9 @@ export function EventForm({
               onChange={(e) => setAllDay(e.target.checked)}
               className="size-4 accent-[var(--accent)]"
             />
-            Ganztägig
-          </label>
+            {tr("Ganztägig")}</label>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <Field label="Beginn">
+            <Field label={tr("Beginn")}>
               <DateInput
                 name="startDate"
                 value={startDate}
@@ -130,43 +131,43 @@ export function EventForm({
               />
             </Field>
             {!allDay && (
-              <Field label="Uhrzeit">
-                <TimeSelect name="startTime" label="Beginn" value={startTime} onChange={(t) => moveStart(startDate, t)} />
+              <Field label={tr("Uhrzeit")}>
+                <TimeSelect name="startTime" label={tr("Beginn")} value={startTime} onChange={(t) => moveStart(startDate, t)} />
               </Field>
             )}
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <Field label="Ende">
+            <Field label={tr("Ende")}>
               <DateInput name="endDate" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
             </Field>
             {!allDay && (
-              <Field label="Uhrzeit">
-                <TimeSelect name="endTime" label="Ende" value={endTime} onChange={changeEndTime} />
+              <Field label={tr("Uhrzeit")}>
+                <TimeSelect name="endTime" label={tr("Ende")} value={endTime} onChange={changeEndTime} />
               </Field>
             )}
           </div>
-          <Field label="Ort">
+          <Field label={tr("Ort")}>
             <Input name="location" defaultValue={values.location} maxLength={200} />
           </Field>
-          <Field label="Erinnerung" hint="Kommt als Push-Nachricht, wenn sie in den Einstellungen aktiviert ist.">
+          <Field label={tr("Erinnerung")} hint={tr("Kommt als Push-Nachricht, wenn sie in den Einstellungen aktiviert ist.")}>
             <ReminderInput initial={values.reminder} />
           </Field>
-          <Field label="Wiederholung">
+          <Field label={tr("Wiederholung")}>
             <Select name="recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
               {RECURRENCES.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {tr(o.label)}
                 </option>
               ))}
             </Select>
           </Field>
           {recurrence ? (
             <Field
-              label="Serie endet am"
-              hint={`${recurrenceLabel(recurrence, at(startDate, startTime)) ?? ""}. ` + (
+              label={tr("Serie endet am")}
+              hint={`${recurrenceLabel(recurrence, at(startDate, startTime), tr) ?? ""}. ` + (
                 recurrence === "jaehrlich"
-                  ? "Leer lassen für eine Serie ohne Ende."
-                  : "Leer lassen: Die Serie endet nach einem Jahr.")
+                  ? tr("Leer lassen für eine Serie ohne Ende.")
+                  : tr("Leer lassen: Die Serie endet nach einem Jahr."))
               }
             >
               <DateInput name="recurrenceUntil" defaultValue={values.recurrenceUntil} />
@@ -175,27 +176,27 @@ export function EventForm({
             <div className="hidden sm:block" />
           )}
           <Field
-            label="Sichtbarkeit"
-            hint="Öffentliche Termine sehen alle Nutzer und Gäste (nur lesen)."
+            label={tr("Sichtbarkeit")}
+            hint={tr("Öffentliche Termine sehen alle Nutzer und Gäste (nur lesen).")}
             className="sm:col-span-2"
           >
             <Select name="visibility" defaultValue={values.isPublic ? "oeffentlich" : "privat"}>
-              <option value="privat">Privat (nur ich und Personen, mit denen ich teile)</option>
-              <option value="oeffentlich">Öffentlich</option>
+              <option value="privat">{tr("Privat (nur ich und Personen, mit denen ich teile)")}</option>
+              <option value="oeffentlich">{tr("Öffentlich")}</option>
             </Select>
           </Field>
-          <Field label="Kategorie" hint="Farbe im Kalender, z. B. online blau, vor Ort rot.">
+          <Field label={tr("Kategorie")} hint={tr("Farbe im Kalender, z. B. online blau, vor Ort rot.")}>
             <Select name="category" defaultValue={values.category}>
-              <option value="">Keine</option>
+              <option value="">{tr("Keine")}</option>
               {CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>
-                  {c.label}
+                  {tr(c.label)}
                 </option>
               ))}
             </Select>
           </Field>
           {rooms.length > 0 ? (
-            <Field label="Raum" hint="Belegte Räume werden markiert, freie vorgeschlagen.">
+            <Field label={tr("Raum")} hint={tr("Belegte Räume werden markiert, freie vorgeschlagen.")}>
               <RoomPicker
                 rooms={rooms}
                 value={values.roomId}
@@ -209,8 +210,8 @@ export function EventForm({
             <div className="hidden sm:block" />
           )}
           <Field
-            label="Online-Meeting (Teams, Zoom …)"
-            hint="Link zur Besprechung, erscheint als Knopf „Beitreten“."
+            label={tr("Online-Meeting (Teams, Zoom …)")}
+            hint={tr("Link zur Besprechung, erscheint als Knopf „Beitreten“.")}
             className="sm:col-span-2"
           >
             <Input
@@ -228,50 +229,49 @@ export function EventForm({
               defaultChecked={values.needsMinutes}
               className="size-4 accent-[var(--accent)]"
             />
-            Meeting: Protokoll nötig
-            <span className="text-xs text-muted">(erscheint danach in der Protokoll-Liste)</span>
+            {tr("Meeting: Protokoll nötig")}<span className="text-xs text-muted">{tr("(erscheint danach in der Protokoll-Liste)")}</span>
           </label>
           {links?.contacts && (
-            <LinkField label="Kontakte" hint={readOnly ? undefined : "Teilnehmer oder Ansprechpartner zum Termin."}>
+            <LinkField label={tr("Kontakte")} hint={readOnly ? undefined : tr("Teilnehmer oder Ansprechpartner zum Termin.")}>
               <LinkPicker
                 name="contactIds"
                 hrefBase="/kontakte"
-                placeholder="Kontakt suchen und hinzufügen …"
+                placeholder={tr("Kontakt suchen und hinzufügen …")}
                 options={links.contacts.options}
                 selected={links.contacts.selected}
                 readOnly={readOnly}
-                empty="Keine Kontakte verknüpft"
+                empty={tr("Keine Kontakte verknüpft")}
                 CreateDialog={links.canCreateContact ? QuickContactDialog : undefined}
-                createLabel="Als neuen Kontakt anlegen"
-                createHint="Kontakt fehlt? Neu anlegen"
+                createLabel={tr("Als neuen Kontakt anlegen")}
+                createHint={tr("Kontakt fehlt? Neu anlegen")}
               />
             </LinkField>
           )}
           {links?.documents && (
             <LinkField
-              label="Dokumente"
+              label={tr("Dokumente")}
               hint={
                 readOnly
                   ? undefined
-                  : "Unterlagen zum Termin. Alle, mit denen der Termin geteilt ist, dürfen deine angehängten Dateien lesen."
+                  : tr("Unterlagen zum Termin. Alle, mit denen der Termin geteilt ist, dürfen deine angehängten Dateien lesen.")
               }
             >
               <LinkPicker
                 name="documentIds"
                 hrefBase="/dokumente"
-                placeholder="Dokument suchen und hinzufügen …"
+                placeholder={tr("Dokument suchen und hinzufügen …")}
                 options={links.documents.options}
                 selected={links.documents.selected}
                 readOnly={readOnly}
-                empty="Keine Dokumente verknüpft"
+                empty={tr("Keine Dokumente verknüpft")}
                 CreateDialog={links.canUploadDocument ? AttachmentUploadDialog : undefined}
-                createLabel="Neue Datei hochladen"
-                createHint="Datei hochladen und anhängen"
+                createLabel={tr("Neue Datei hochladen")}
+                createHint={tr("Datei hochladen und anhängen")}
               />
               <LockedAttachments locked={links.documents.locked} />
             </LinkField>
           )}
-          <Field label="Beschreibung" className="sm:col-span-2">
+          <Field label={tr("Beschreibung")} className="sm:col-span-2">
             <Textarea name="description" defaultValue={values.description} maxLength={5000} />
           </Field>
         </fieldset>
@@ -279,9 +279,9 @@ export function EventForm({
           <ErrorText>{state?.error}</ErrorText>
         </div>
         <div className="flex gap-2 sm:col-span-2">
-          {!readOnly && <SubmitButton pendingText="Speichern …">Speichern</SubmitButton>}
+          {!readOnly && <SubmitButton pendingText={tr("Speichern …")}>{tr("Speichern")}</SubmitButton>}
           <Link href={cancelHref} className={buttonClass("ghost")}>
-            {readOnly ? "Zurück" : "Abbrechen"}
+            {readOnly ? tr("Zurück") : tr("Abbrechen")}
           </Link>
         </div>
       </ActionForm>
@@ -302,6 +302,7 @@ function LinkField({ label, hint, children }: { label: string; hint?: string; ch
 
 /** Erinnerung: Vorauswahl oder eigene Zeit (Zahl + Einheit). Gesendet wird die Minutenzahl. */
 function ReminderInput({ initial }: { initial: string }) {
+  const tr = useT();
   const isPreset = reminderOptions.some((o) => o.value === initial);
   const [choice, setChoice] = useState(isPreset ? initial : "eigene");
   const start = !isPreset && initial ? splitReminder(Number(initial)) : { amount: 3, unit: 1440 };
@@ -311,13 +312,13 @@ function ReminderInput({ initial }: { initial: string }) {
   return (
     <div className="flex flex-col gap-2">
       <input type="hidden" name="reminder" value={minutes} />
-      <Select value={choice} onChange={(e) => setChoice(e.target.value)} aria-label="Erinnerung">
+      <Select value={choice} onChange={(e) => setChoice(e.target.value)} aria-label={tr("Erinnerung")}>
         {reminderOptions.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.label}
+            {tr(o.label)}
           </option>
         ))}
-        <option value="eigene">Eigene Zeit …</option>
+        <option value="eigene">{tr("Eigene Zeit …")}</option>
       </Select>
       {choice === "eigene" && (
         <div className="flex items-center gap-2">
@@ -329,16 +330,16 @@ function ReminderInput({ initial }: { initial: string }) {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             className="w-24"
-            aria-label="Anzahl"
+            aria-label={tr("Anzahl")}
           />
-          <Select value={unit} onChange={(e) => setUnit(Number(e.target.value))} aria-label="Einheit" className="w-32">
+          <Select value={unit} onChange={(e) => setUnit(Number(e.target.value))} aria-label={tr("Einheit")} className="w-32">
             {REMINDER_UNITS.map((u) => (
               <option key={u.value} value={u.value}>
-                {u.label}
+                {tr(u.label)}
               </option>
             ))}
           </Select>
-          <span className="text-sm text-muted">vorher</span>
+          <span className="text-sm text-muted">{tr("vorher")}</span>
         </div>
       )}
     </div>

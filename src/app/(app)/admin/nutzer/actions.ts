@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -47,12 +48,13 @@ const createSchema = z
   .refine((d) => d.username || d.email, "Bitte einen Benutzernamen oder eine E-Mail-Adresse angeben.");
 
 export async function createUser(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const admin = await requireAdmin();
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const { username, email, ...rest } = parsed.data;
   if (username && (await db.user.findUnique({ where: { username } })))
-    return { error: "Dieser Benutzername ist bereits vergeben." };
+    return { error: tr("Dieser Benutzername ist bereits vergeben.") };
   try {
     const { user } = await auth.api.createUser({
       body: { ...rest, email: email || placeholderEmail(username) },
@@ -67,10 +69,10 @@ export async function createUser(_: FormState, formData: FormData): Promise<Form
       targetId: user.id,
     });
   } catch (e) {
-    return { error: errorText(e) };
+    return { error: tr(errorText(e)) };
   }
   revalidatePath("/admin/nutzer");
-  return { message: `${parsed.data.name} wurde angelegt.` };
+  return { message: tr("{name} wurde angelegt.", { name: parsed.data.name }) };
 }
 
 async function guardSelf(userId: string) {
@@ -80,7 +82,10 @@ async function guardSelf(userId: string) {
 }
 
 const nameOf = async (userId: string) =>
-  (await db.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "Unbekannt";
+  {
+  const tr = await getT();
+  return (await db.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? tr("Unbekannt");
+};
 
 export async function setRole(userId: string, formData: FormData) {
   const admin = await guardSelf(userId);
@@ -143,26 +148,27 @@ export async function toggleBan(userId: string, banned: boolean) {
 }
 
 export async function resetPassword(userId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const admin = await requireAdmin();
-  const pw = z.string().min(8, "Mindestens 8 Zeichen.").safeParse(formData.get("password"));
-  if (!pw.success) return { error: pw.error.issues[0].message };
+  const pw = z.string().min(8, tr("Mindestens 8 Zeichen.")).safeParse(formData.get("password"));
+  if (!pw.success) return { error: tr(pw.error.issues[0].message) };
   const once = formData.get("once") === "on";
   try {
     await auth.api.setUserPassword({ body: { userId, newPassword: pw.data }, headers: await headers() });
   } catch (e) {
-    return { error: errorText(e) };
+    return { error: tr(errorText(e)) };
   }
   await db.user.update({ where: { id: userId }, data: { mustChangePassword: once, passwordRequestedAt: null } });
   await logActivity({
     actor: admin,
     action: "passwort",
     area: "nutzer",
-    title: `${await nameOf(userId)} (durch Admin${once ? ", Einmal-Passwort" : ""})`,
+    title: `${await nameOf(userId)} (durch Admin${once ? tr(", Einmal-Passwort") : ""})`,
     targetId: userId,
   });
   // Kein revalidatePath: sonst verschwindet das Formular samt Bestätigung sofort.
   // „Schließen“ lädt die Liste neu.
-  return { message: once ? "Einmal-Passwort gesetzt. Bitte persönlich weitergeben." : "Passwort gesetzt." };
+  return { message: once ? tr("Einmal-Passwort gesetzt. Bitte persönlich weitergeben.") : tr("Passwort gesetzt.") };
 }
 
 /** Offene Passwort-Anfrage verwerfen (z. B. wenn sie nicht vom Nutzer selbst kam). */

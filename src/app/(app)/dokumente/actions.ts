@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/server/i18n";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -39,14 +40,15 @@ const deleteWhere = (user: Actor) => ({
 });
 
 export async function uploadDocuments(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requirePermission("dokumente.anlegen");
   const files = filesOf(formData);
-  if (files.length === 0) return { error: "Bitte mindestens eine Datei auswählen." };
-  const err = checkFiles(files);
+  if (files.length === 0) return { error: tr("Bitte mindestens eine Datei auswählen.") };
+  const err = checkFiles(files, tr);
   if (err) return { error: err };
 
   const isTemplate = formData.get("vorlage") === "1";
-  if (isTemplate && !can(user, "vorlagen")) return { error: "Keine Berechtigung für Vorlagen." };
+  if (isTemplate && !can(user, "vorlagen")) return { error: tr("Keine Berechtigung für Vorlagen.") };
   const folder = isTemplate ? "" : normalizeFolder(formData.get("folder"));
   const tags = parseTags(formData.get("tags"));
 
@@ -57,10 +59,11 @@ export async function uploadDocuments(_: FormState, formData: FormData): Promise
 
 /** Hochladen direkt aus einem Termin oder einer Aufgabe. Gibt die neue Auswahl-Option zurück. */
 export async function uploadAttachment(formData: FormData): Promise<{ error: string } | { options: LinkOption[] }> {
+  const tr = await getT();
   const user = await requirePermission("dokumente.anlegen");
   const files = filesOf(formData);
-  if (files.length === 0) return { error: "Bitte eine Datei auswählen." };
-  const err = checkFiles(files);
+  if (files.length === 0) return { error: tr("Bitte eine Datei auswählen.") };
+  const err = checkFiles(files, tr);
   if (err) return { error: err };
   const folder = normalizeFolder(formData.get("folder"));
   const options: LinkOption[] = [];
@@ -75,9 +78,10 @@ const metaSchema = z.object({
 });
 
 export async function updateDocument(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requirePermission("dokumente.sehen");
   const parsed = metaSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const res = await db.document.updateMany({
     where: { AND: [{ id }, editWhere(user)] },
     data: {
@@ -87,20 +91,21 @@ export async function updateDocument(id: string, _: FormState, formData: FormDat
       tags: parseTags(formData.get("tags")),
     },
   });
-  if (res.count === 0) return { error: "Keine Berechtigung." };
+  if (res.count === 0) return { error: tr("Keine Berechtigung.") };
   await logActivity({ actor: user, action: "geaendert", area: "dokumente", title: parsed.data.name, targetId: id });
   revalidatePath("/dokumente");
-  return { message: "Gespeichert." };
+  return { message: tr("Gespeichert.") };
 }
 
 /** Dokument per Ziehen in einen anderen Ordner legen. */
 export async function moveDocument(id: string, folder: string): Promise<{ error?: string }> {
+  const tr = await getT();
   const user = await requirePermission("dokumente.anlegen");
   const res = await db.document.updateMany({
     where: { AND: [{ id, isTemplate: false }, canEdit(user, "dokumente")] },
     data: { folder: normalizeFolder(folder) },
   });
-  if (res.count === 0) return { error: "Keine Berechtigung, dieses Dokument zu verschieben." };
+  if (res.count === 0) return { error: tr("Keine Berechtigung, dieses Dokument zu verschieben.") };
   revalidatePath("/dokumente");
   return {};
 }

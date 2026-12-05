@@ -1,5 +1,6 @@
 import { addDays, addMonths, addWeeks, addYears, getDay, getDaysInMonth, isWeekend, startOfMonth } from "date-fns";
 import { computeReminderAt } from "@/lib/reminders";
+import { makeT, type Tr } from "@/lib/i18n";
 
 /** Serientermine: Der gespeicherte Termin ist das erste Vorkommen, weitere werden beim Anzeigen berechnet. */
 export const RECURRENCES = [
@@ -25,13 +26,16 @@ const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Fr
 const ORDINAL = ["1.", "2.", "3.", "4.", "5."];
 
 /** Lesbare Beschreibung, mit Startdatum genauer (z. B. „Jeden 1. Montag im Monat“). */
-export function recurrenceLabel(r: string | null, start?: Date) {
+export function recurrenceLabel(r: string | null, start?: Date, tr: Tr = makeT("de")) {
   if (!r || !isRecurrence(r)) return null;
   if (start && r === "monatlich_wochentag")
-    return `Jeden ${ORDINAL[Math.floor((start.getDate() - 1) / 7)]} ${WEEKDAYS[getDay(start)]} im Monat`;
-  if (start && r === "monatlich_letzter") return `Jeden letzten ${WEEKDAYS[getDay(start)]} im Monat`;
-  if (start && r === "monatlich") return `Monatlich am ${start.getDate()}.`;
-  return RECURRENCES.find((x) => x.value === r)!.label;
+    return tr("Jeden {n} {day} im Monat", {
+      n: tr(ORDINAL[Math.floor((start.getDate() - 1) / 7)]),
+      day: tr(WEEKDAYS[getDay(start)]),
+    });
+  if (start && r === "monatlich_letzter") return tr("Jeden letzten {day} im Monat", { day: tr(WEEKDAYS[getDay(start)]) });
+  if (start && r === "monatlich") return tr("Monatlich am {n}.", { n: start.getDate() });
+  return tr(RECURRENCES.find((x) => x.value === r)!.label);
 }
 
 /** n-ter (0-basiert) bzw. letzter Wochentag wd im Monat von m, mit Uhrzeit von time. */

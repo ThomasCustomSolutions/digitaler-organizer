@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { Modal } from "@/components/modal";
 import { useState, useTransition } from "react";
 import { Search, Share2, UserPlus, X } from "lucide-react";
@@ -30,6 +31,7 @@ export function ShareDialog({
   shares: { userId: string; canEdit: boolean }[];
   ownerName?: string;
 }) {
+  const tr = useT();
   const initial = Object.fromEntries(
     users.map((u) => {
       const s = shares.find((x) => x.userId === u.id);
@@ -79,7 +81,7 @@ export function ShareDialog({
         type="button"
         variant="secondary"
         size="sm"
-        title={names ? `Geteilt mit ${names}` : "Mit anderen teilen"}
+        title={names ? tr("Geteilt mit {names}", { names }) : tr("Mit anderen teilen")}
         onClick={() => {
           // Immer vom aktuellen Eintrag ausgehen: Beim Wechsel zwischen Listen bleibt
           // die Komponente erhalten, ihr Zustand würde sonst vom vorherigen Eintrag stammen.
@@ -90,10 +92,9 @@ export function ShareDialog({
         }}
       >
         <Share2 className="size-4" />
-        Teilen
-        {sharedUsers.length > 0 && (
+        {tr("Teilen")}{sharedUsers.length > 0 && (
           <span className="ml-1 flex -space-x-1.5">
-            <span className="sr-only">, geteilt mit {names}</span>
+            <span className="sr-only">{tr(", geteilt mit")}{" "}{names}</span>
             {sharedUsers.slice(0, 3).map((u) => (
               <span key={u.id} aria-hidden>
                 <Avatar
@@ -112,15 +113,15 @@ export function ShareDialog({
       </Button>
       {open && (
         <Modal
-          label="Freigeben"
+          label={tr("Freigeben")}
           onClose={() => setOpen(false)}
           className="max-w-md"
         >
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-semibold">Freigeben</h2>
+            <h2 className="font-semibold">{tr("Freigeben")}</h2>
             <button
               onClick={() => setOpen(false)}
-              aria-label="Schließen"
+              aria-label={tr("Schließen")}
               className="text-muted"
             >
               <X className="size-5" />
@@ -128,8 +129,7 @@ export function ShareDialog({
           </div>
 
           <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
-            Personen mit Zugriff
-          </h3>
+            {tr("Personen mit Zugriff")}</h3>
           <ul className="mb-4 flex max-h-60 flex-col gap-1 overflow-y-auto">
             {ownerName && (
               <li className="flex items-center gap-3 rounded-lg px-1 py-1.5">
@@ -137,7 +137,7 @@ export function ShareDialog({
                 <p className="min-w-0 flex-1 truncate text-sm font-medium">
                   {ownerName}
                 </p>
-                <span className="px-2 text-xs text-muted">Eigentümer</span>
+                <span className="px-2 text-xs text-muted">{tr("Eigentümer")}</span>
               </li>
             )}
             {withAccess.map((u) => (
@@ -153,21 +153,21 @@ export function ShareDialog({
                 <div className="w-32 shrink-0">
                   <Select
                     className="h-9"
-                    aria-label={`Recht für ${u.name}`}
+                    aria-label={tr("Recht für {name}", { name: u.name })}
                     value={levels[u.id]}
                     onChange={(e) =>
                       setLevels({ ...levels, [u.id]: e.target.value as Level })
                     }
                   >
-                    <option value="read">{levelText.read}</option>
-                    <option value="edit">{levelText.edit}</option>
+                    <option value="read">{tr(levelText.read)}</option>
+                    <option value="edit">{tr(levelText.edit)}</option>
                   </Select>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLevels({ ...levels, [u.id]: "none" })}
-                  aria-label={`Zugriff für ${u.name} entfernen`}
-                  title="Zugriff entfernen"
+                  aria-label={tr("Zugriff für {name} entfernen", { name: u.name })}
+                  title={tr("Zugriff entfernen")}
                   className="rounded p-1 text-muted hover:bg-danger-soft hover:text-danger"
                 >
                   <X className="size-4" />
@@ -176,18 +176,15 @@ export function ShareDialog({
             ))}
             {withAccess.length === 0 && (
               <li className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted">
-                Noch mit niemandem geteilt.
-              </li>
+                {tr("Noch mit niemandem geteilt.")}</li>
             )}
           </ul>
 
           <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
-            Person hinzufügen
-          </h3>
+            {tr("Person hinzufügen")}</h3>
           {users.length === 0 ? (
             <p className="text-sm text-muted">
-              Es gibt noch keine weiteren Nutzer.
-            </p>
+              {tr("Es gibt noch keine weiteren Nutzer.")}</p>
           ) : (
             <>
               <div className="relative mb-2">
@@ -195,8 +192,8 @@ export function ShareDialog({
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Name oder Benutzername suchen …"
-                  aria-label="Person suchen"
+                  placeholder={tr("Name oder Benutzername suchen …")}
+                  aria-label={tr("Person suchen")}
                   className="pl-9"
                 />
               </div>
@@ -221,7 +218,7 @@ export function ShareDialog({
                       </span>
                       <UserPlus
                         className="size-4 text-accent"
-                        aria-label="hinzufügen"
+                        aria-label={tr("hinzufügen")}
                       />
                     </button>
                   </li>
@@ -229,8 +226,8 @@ export function ShareDialog({
                 {candidates.length === 0 && (
                   <li className="px-1 py-2 text-xs text-muted">
                     {q
-                      ? "Niemand gefunden."
-                      : "Alle Personen haben schon Zugriff."}
+                      ? tr("Niemand gefunden.")
+                      : tr("Alle Personen haben schon Zugriff.")}
                   </li>
                 )}
               </ul>
@@ -241,11 +238,9 @@ export function ShareDialog({
           </div>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setOpen(false)}>
-              Abbrechen
-            </Button>
+              {tr("Abbrechen")}</Button>
             <Button onClick={save} disabled={pending || users.length === 0}>
-              Speichern
-            </Button>
+              {tr("Speichern")}</Button>
           </div>
         </Modal>
       )}

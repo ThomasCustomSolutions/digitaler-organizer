@@ -1,28 +1,32 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { requireUser } from "@/lib/session";
 import { adminStats, isPeriod, PERIODS, userStats, type PeriodKey } from "@/server/stats";
 import { BarChart, LineChart } from "@/components/charts";
 import { Card, PageHeader, cn } from "@/components/ui";
-import { formatBytes } from "@/lib/format";
 
-export const metadata = { title: "Auswertungen" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Auswertungen") };
+}
 
 export default async function StatsPage({ searchParams }: PageProps<"/auswertungen">) {
+  const tr = await getT();
   const user = await requireUser();
   const sp = await searchParams;
   const period: PeriodKey = isPeriod(sp.zeitraum) ? sp.zeitraum : "90";
   const isAdmin = user.role === "admin";
   const [s, a] = await Promise.all([userStats(user, period), isAdmin ? adminStats(period) : null]);
-  const per = s.bucket === "day" ? "pro Tag" : "pro Woche";
+  const per = s.bucket === "day" ? tr("pro Tag") : tr("pro Woche");
 
   return (
     <>
       <PageHeader
-        title="Auswertungen"
-        description="Deine Aufgaben und Termine im Verlauf."
+        title={tr("Auswertungen")}
+        description={tr("Deine Aufgaben und Termine im Verlauf.")}
         action={
-          <nav className="flex rounded-lg border border-border bg-surface p-0.5" aria-label="Zeitraum">
+          <nav className="flex rounded-lg border border-border bg-surface p-0.5" aria-label={tr("Zeitraum")}>
             {(Object.keys(PERIODS) as PeriodKey[]).map((k) => (
               <Link
                 key={k}
@@ -33,7 +37,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
                   k === period ? "bg-accent-soft font-medium text-accent" : "text-muted hover:text-text",
                 )}
               >
-                {PERIODS[k].label}
+                {tr(PERIODS[k].label)}
               </Link>
             ))}
           </nav>
@@ -44,75 +48,73 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {s.tasks && (
           <>
-            <Stat label="Erledigte Aufgaben" value={s.tasks.doneTotal} />
-            <Stat label="Neue Aufgaben" value={s.tasks.createdTotal} />
-            <Stat label="Jetzt überfällig" value={s.tasks.overdueNow} danger={s.tasks.overdueNow > 0} />
+            <Stat label={tr("Erledigte Aufgaben")} value={s.tasks.doneTotal} />
+            <Stat label={tr("Neue Aufgaben")} value={s.tasks.createdTotal} />
+            <Stat label={tr("Jetzt überfällig")} value={s.tasks.overdueNow} danger={s.tasks.overdueNow > 0} />
           </>
         )}
-        <Stat label="Termine im Zeitraum" value={s.events.total} />
+        <Stat label={tr("Termine im Zeitraum")} value={s.events.total} />
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {s.tasks && (
           <>
-            <Section title={`Aufgaben ${per}`} hint="Neu angelegt und erledigt" wide>
+            <Section title={tr("Aufgaben {per}", { per })} hint={tr("Neu angelegt und erledigt")} wide>
               <LineChart labels={s.labels} longLabels={s.longLabels} series={s.tasks.flow} />
             </Section>
-            <Section title="Überfällige Aufgaben" hint={`Stand am Ende jedes Abschnitts (${per})`}>
+            <Section title={tr("Überfällige Aufgaben")} hint={tr("Stand am Ende jedes Abschnitts ({per})", { per })}>
               <LineChart
                 labels={s.labels}
                 longLabels={s.longLabels}
-                series={[{ label: "Überfällig", values: s.tasks.overdue }]}
-                single="var(--danger)"
+                series={[{ label: tr("Überfällig"), values: s.tasks.overdue }]}
+                single={"var(--danger)"}
                 height={180}
               />
             </Section>
-            <Section title="Aufgaben nach Status" hint="Alle Aufgaben, aktueller Stand">
+            <Section title={tr("Aufgaben nach Status")} hint={tr("Alle Aufgaben, aktueller Stand")}>
               <BarChart items={s.tasks.byStatus} />
             </Section>
-            <Section title="Offene Aufgaben nach Priorität" hint="Offen und in Arbeit">
+            <Section title={tr("Offene Aufgaben nach Priorität")} hint={tr("Offen und in Arbeit")}>
               <BarChart items={s.tasks.byPriority} />
             </Section>
           </>
         )}
-        <Section title="Termine pro Wochentag" hint={`Im gewählten Zeitraum, Serien einzeln gezählt`}>
+        <Section title={tr("Termine pro Wochentag")} hint={tr("Im gewählten Zeitraum, Serien einzeln gezählt")}>
           <BarChart items={s.events.byWeekday} />
         </Section>
       </div>
 
       {a && (
         <>
-          <h2 className="mt-10 mb-1 text-lg font-semibold">Für Admins</h2>
+          <h2 className="mt-10 mb-1 text-lg font-semibold">{tr("Für Admins")}</h2>
           <p className="mb-4 text-sm text-muted">
-            Aus dem Aktivitätsprotokoll und der Dokumentablage, für alle Nutzer.
-          </p>
+            {tr("Aus dem Aktivitätsprotokoll und der Dokumentablage, für alle Nutzer.")}</p>
           <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Aktive Nutzer" value={a.activeUsers} />
-            <Stat label="Anmeldungen" value={a.loginsTotal} />
-            <Stat label="Fehlgeschlagene Anmeldungen" value={a.failedTotal} danger={a.failedTotal > 0} />
-            <Stat label="Speicher belegt" value={formatBytes(a.storageTotal)} />
+            <Stat label={tr("Aktive Nutzer")} value={a.activeUsers} />
+            <Stat label={tr("Anmeldungen")} value={a.loginsTotal} />
+            <Stat label={tr("Fehlgeschlagene Anmeldungen")} value={a.failedTotal} danger={a.failedTotal > 0} />
+            <Stat label={tr("Speicher belegt")} value={tr.bytes(a.storageTotal)} />
           </div>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <Section title={`Aktivität ${per}`} hint="Änderungen an Einträgen und Anmeldungen" wide>
+            <Section title={tr("Aktivität {per}", { per })} hint={tr("Änderungen an Einträgen und Anmeldungen")} wide>
               {a.loginsTotal + a.changesTotal === 0 ? (
                 <p className="py-8 text-center text-sm text-muted">
-                  Noch keine Einträge im Protokoll für diesen Zeitraum.
-                </p>
+                  {tr("Noch keine Einträge im Protokoll für diesen Zeitraum.")}</p>
               ) : (
                 <LineChart labels={a.labels} longLabels={a.longLabels} series={a.activity} />
               )}
             </Section>
-            <Section title="Speicher nach Ordner" hint="Oberste Ordner-Ebene, alle Nutzer">
+            <Section title={tr("Speicher nach Ordner")} hint={tr("Oberste Ordner-Ebene, alle Nutzer")}>
               {a.storage.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted">Noch keine Dokumente.</p>
+                <p className="py-8 text-center text-sm text-muted">{tr("Noch keine Dokumente.")}</p>
               ) : (
                 <BarChart
                   unit="bytes"
-                  valueLabel="Größe"
+                  valueLabel={tr("Größe")}
                   items={a.storage.map((x) => ({
                     label: x.label,
                     value: x.value,
-                    hint: `${x.count} ${x.count === 1 ? "Datei" : "Dateien"}`,
+                    hint: `${x.count} ${x.count === 1 ? tr("Datei") : tr("Dateien")}`,
                   }))}
                 />
               )}

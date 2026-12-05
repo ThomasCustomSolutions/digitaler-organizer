@@ -1,3 +1,4 @@
+import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isBefore, startOfToday } from "date-fns";
@@ -9,16 +10,19 @@ import { getTeamMember } from "@/server/team";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { Badge, buttonClass, Card, CardHeader, cn, EmptyState, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
-import { fmt, relativeDay } from "@/lib/format";
 import { statusLabel } from "@/lib/todo-labels";
 import { addDays } from "date-fns";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { toggleTeamFavorite } from "../../actions";
 
-export const metadata = { title: "Team" };
+export async function generateMetadata() {
+  const tr = await getT();
+  return { title: tr("Team") };
+}
 
 /** Ein Nutzer der App als Kontakt, mit gemeinsamen Terminen und zugewiesenen Aufgaben. */
 export default async function TeamMemberPage({ params }: PageProps<"/kontakte/team/[id]">) {
+  const tr = await getT();
   const user = await requirePermission("kontakte.sehen");
   const { id } = await params;
   const m = await getTeamMember(id);
@@ -54,10 +58,10 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
     .slice(0, 5);
 
   const rows = [
-    m.position && { icon: Briefcase, label: "Funktion", value: m.position, href: undefined },
-    m.email && { icon: Mail, label: "E-Mail", value: m.email, href: `mailto:${m.email}` },
-    m.mobile && { icon: Smartphone, label: "Mobil", value: m.mobile, href: `tel:${m.mobile}` },
-    m.phone && { icon: Phone, label: "Telefon", value: m.phone, href: `tel:${m.phone}` },
+    m.position && { icon: Briefcase, label: tr("Funktion"), value: m.position, href: undefined },
+    m.email && { icon: Mail, label: tr("E-Mail"), value: m.email, href: `mailto:${m.email}` },
+    m.mobile && { icon: Smartphone, label: tr("Mobil"), value: m.mobile, href: `tel:${m.mobile}` },
+    m.phone && { icon: Phone, label: tr("Telefon"), value: m.phone, href: `tel:${m.phone}` },
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string }[];
 
   const today = startOfToday();
@@ -67,23 +71,22 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
   return (
     <div className="max-w-2xl">
       <PageHeader
-        title="Team"
+        title={tr("Team")}
         action={
           <div className="flex items-center gap-2">
             <form action={toggleTeamFavorite.bind(null, m.id)}>
               <button
                 className={buttonClass("secondary", "sm")}
                 aria-pressed={favorite}
-                title={favorite ? "Nicht mehr Favorit" : "Als Favorit markieren"}
+                title={favorite ? tr("Nicht mehr Favorit") : tr("Als Favorit markieren")}
               >
                 <Star className={cn("size-4", favorite && "fill-warning text-warning")} />
-                {favorite ? "Favorit" : "Als Favorit"}
+                {favorite ? tr("Favorit") : tr("Als Favorit")}
               </button>
             </form>
             {self && (
               <Link href="/einstellungen" className={buttonClass("secondary", "sm")}>
-                <Pencil className="size-4" /> Meine Daten bearbeiten
-              </Link>
+                <Pencil className="size-4" /> {tr("Meine Daten bearbeiten")}</Link>
             )}
           </div>
         }
@@ -95,11 +98,11 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
             <div>
               <h2 className="flex items-center gap-2 text-xl font-semibold">
                 {m.name}
-                {favorite && <Star className="size-4 fill-warning text-warning" aria-label="Favorit" />}
+                {favorite && <Star className="size-4 fill-warning text-warning" aria-label={tr("Favorit")} />}
               </h2>
               <div className="mt-1 flex gap-2">
-                <Badge tone="accent">Team</Badge>
-                <Badge>{ROLE_LABELS[m.role] ?? m.role}</Badge>
+                <Badge tone="accent">{tr("Team")}</Badge>
+                <Badge>{tr(ROLE_LABELS[m.role] ?? m.role)}</Badge>
               </div>
             </div>
           </div>
@@ -123,24 +126,24 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
             ))}
             {rows.length === 0 && (
               <p className="text-sm text-muted">
-                {self ? "Trag Funktion und Telefonnummern in den Einstellungen ein." : "Noch keine Kontaktdaten hinterlegt."}
+                {self ? tr("Trag Funktion und Telefonnummern in den Einstellungen ein.") : tr("Noch keine Kontaktdaten hinterlegt.")}
               </p>
             )}
           </dl>
         </Card>
 
         <Card>
-          <CardHeader title="Gemeinsame Termine" icon={<CalendarDays className="size-4 text-accent" />} />
+          <CardHeader title={tr("Gemeinsame Termine")} icon={<CalendarDays className="size-4 text-accent" />} />
           {events.length === 0 ? (
-            <EmptyState title="Keine kommenden Termine" />
+            <EmptyState title={tr("Keine kommenden Termine")} />
           ) : (
             <ul className="divide-y divide-border">
               {events.map((e) => (
                 <li key={e.key}>
                   <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
                     <span className="w-28 shrink-0 text-sm text-muted">
-                      {relativeDay(e.start)}
-                      {!e.allDay && `, ${fmt(e.start, "HH:mm")}`}
+                      {tr.relativeDay(e.start)}
+                      {!e.allDay && `, ${tr.fmt(e.start, "HH:mm")}`}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{e.title}</span>
                   </Link>
@@ -152,9 +155,9 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
 
         {todos && (
           <Card>
-            <CardHeader title={`Offene Aufgaben von ${m.name.split(" ")[0]}`} icon={<CheckSquare className="size-4 text-accent" />} />
+            <CardHeader title={tr("Offene Aufgaben von {v0}", { v0: m.name.split(" ")[0] })} icon={<CheckSquare className="size-4 text-accent" />} />
             {todos.length === 0 ? (
-              <EmptyState title="Keine offenen Aufgaben" />
+              <EmptyState title={tr("Keine offenen Aufgaben")} />
             ) : (
               <ul className="divide-y divide-border">
                 {todos.map((t) => {
@@ -165,12 +168,12 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{t.title}</span>
                           <span className="block truncate text-xs text-muted">
-                            {t.list.name} · {statusLabel[t.status]}
+                            {t.list.name} · {tr(statusLabel[t.status])}
                           </span>
                         </span>
                         {t.dueDate && (
                           <span className={cn("shrink-0 text-xs", overdue ? "text-danger" : "text-muted")}>
-                            {relativeDay(t.dueDate)}
+                            {tr.relativeDay(t.dueDate)}
                           </span>
                         )}
                       </Link>
