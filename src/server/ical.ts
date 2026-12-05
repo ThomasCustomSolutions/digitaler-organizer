@@ -11,8 +11,12 @@ const RRULE: Record<string, string> = {
   woechentlich: "FREQ=WEEKLY",
   zweiwoechentlich: "FREQ=WEEKLY;INTERVAL=2",
   monatlich: "FREQ=MONTHLY",
+  werktags: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+  quartalsweise: "FREQ=MONTHLY;INTERVAL=3",
+  halbjaehrlich: "FREQ=MONTHLY;INTERVAL=6",
   jaehrlich: "FREQ=YEARLY",
 };
+const ICAL_DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const utc = (d: Date) =>
@@ -174,11 +178,19 @@ function eventLines(e: IcsEvent, host: string, origin: string, now: string) {
 
 /** Wiederholungsregel im iCalendar-Format (auch für den Google-Link). */
 export function rruleOf(e: Pick<IcsEvent, "recurrence" | "recurrenceUntil" | "allDay" | "start">) {
-  if (!e.recurrence || !RRULE[e.recurrence] || !isRecurrence(e.recurrence)) return null;
+  if (!e.recurrence || !isRecurrence(e.recurrence)) return null;
+  const wd = ICAL_DAYS[e.start.getDay()];
+  const rule =
+    e.recurrence === "monatlich_wochentag"
+      ? `FREQ=MONTHLY;BYDAY=${Math.floor((e.start.getDate() - 1) / 7) + 1}${wd}`
+      : e.recurrence === "monatlich_letzter"
+        ? `FREQ=MONTHLY;BYDAY=-1${wd}`
+        : RRULE[e.recurrence];
+  if (!rule) return null;
   // Ältere Serien ohne Enddatum: wie in der App nach einem Jahr enden lassen
   const end = e.recurrenceUntil ?? defaultSeriesEnd(e.start, e.recurrence);
   const until = end ? `;UNTIL=${e.allDay ? day(end) : utc(end)}` : "";
-  return `${RRULE[e.recurrence]}${until}`;
+  return `${rule}${until}`;
 }
 
 /** Ein einzelner Termin als .ics-Datei (Export für Apple, Outlook und andere). */

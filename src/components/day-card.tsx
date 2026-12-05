@@ -4,6 +4,7 @@ import { addDays, endOfDay, startOfDay } from "date-fns";
 import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Snowflake, Sun, Sunrise } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
+import { notHidden } from "@/server/hidden-events";
 import { canSee, canSeeEvent } from "@/server/access";
 import { birthdaysBetween } from "@/server/birthdays";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
@@ -34,7 +35,7 @@ export async function DayCard({ user, now }: { user: Actor; now: Date }) {
     OR: [{ assigneeId: user.id }, { assigneeId: null }],
   };
   const [raw, dueToday, overdue, birthdays] = await Promise.all([
-    db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(from, to)] } }),
+    db.event.findMany({ where: { AND: [canSeeEvent(user), await notHidden(user.id), overlapsRange(from, to)] } }),
     todos ? db.todo.count({ where: { ...openTodo, dueDate: dateOnly(now) } }) : 0,
     todos ? db.todo.count({ where: { ...openTodo, dueDate: { lt: dateOnly(now) } } }) : 0,
     birthdaysBetween(user, from, to),

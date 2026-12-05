@@ -33,6 +33,8 @@ model User {
   dashboardHidden String[] @default([])
   /// Team-Kontakte (Nutzer-IDs), die dieser Nutzer als Favorit markiert hat
   favoriteTeam  String[]  @default([])
+  /// Termine (IDs), die dieser Nutzer im Kalender ausgeblendet hat
+  hiddenEvents  String[]  @default([])
   /// Einmal-Passwort vom Admin: beim nächsten Login muss ein eigenes gewählt werden
   mustChangePassword Boolean @default(false)
   /// Offene Anfrage „Passwort vergessen“ (Konten ohne E-Mail), sichtbar für Admins
@@ -140,6 +142,15 @@ model Event {
   /// Zeitpunkt, zu dem erinnert werden soll (start - reminderMinutes)
   reminderAt        DateTime?
   reminderSentAt    DateTime?
+  /// Kategorie mit Farbe (siehe src/lib/categories.ts). null = Standard
+  category          String?
+  /// Link zum Online-Meeting (Teams, Zoom, …)
+  meetingUrl        String?
+  /// Meeting mit Protokollpflicht (Liste unter /kalender/protokolle)
+  needsMinutes      Boolean      @default(false)
+  minutes           EventMinutes[]
+  roomId            String?
+  room              Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
   ownerId           String
   owner             User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   shares            EventShare[]
@@ -151,6 +162,29 @@ model Event {
 
   @@index([ownerId, start])
   @@index([reminderAt])
+  @@index([roomId, start])
+}
+
+/// Protokoll-Status je Vorkommen eines Meetings (Serien haben mehrere)
+model EventMinutes {
+  eventId    String
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// Beginn des Vorkommens
+  occurrence DateTime
+  doneAt     DateTime @default(now())
+  doneBy     String
+
+  @@id([eventId, occurrence])
+}
+
+/// Besprechungsräume, vom Admin gepflegt
+model Room {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  capacity    Int?
+  description String?
+  events      Event[]
+  createdAt   DateTime @default(now())
 }
 
 model EventShare {

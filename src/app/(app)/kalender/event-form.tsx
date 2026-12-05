@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { buttonClass, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { reminderOptions } from "@/lib/reminders";
-import { RECURRENCES } from "@/lib/recurrence";
+import { REMINDER_UNITS, reminderOptions, splitReminder } from "@/lib/reminders";
+import { RECURRENCES, recurrenceLabel } from "@/lib/recurrence";
+import { CATEGORIES } from "@/lib/categories";
+import { QuickContactDialog } from "@/components/quick-contact";
+import { RoomPicker, type RoomOption } from "@/components/room-picker";
 import type { FormState } from "@/app/(auth)/actions";
 import { LinkPicker, type LinkOption } from "@/components/link-picker";
 import { DateInput, TimeSelect } from "@/components/date-time";
@@ -18,6 +21,8 @@ const valid = (d: Date) => !isNaN(d.getTime());
 export type EventLinks = {
   contacts: { options: LinkOption[]; selected: LinkOption[] } | null;
   documents: { options: LinkOption[]; selected: LinkOption[] } | null;
+  /** Darf Kontakte anlegen (Knopf „Neu anlegen“ im Popup) */
+  canCreateContact?: boolean;
 };
 
 export type EventValues = {
@@ -33,6 +38,10 @@ export type EventValues = {
   isPublic: boolean;
   recurrence: string;
   recurrenceUntil: string;
+  category: string;
+  meetingUrl: string;
+  needsMinutes: boolean;
+  roomId: string;
 };
 
 export function EventForm({
@@ -42,6 +51,8 @@ export function EventForm({
   readOnly = false,
   links,
   backTo,
+  rooms = [],
+  eventId,
 }: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   values: EventValues;
@@ -50,6 +61,8 @@ export function EventForm({
   links?: EventLinks;
   /** Rücksprung nach dem Speichern, z. B. "/" für die Übersicht */
   backTo?: string;
+  rooms?: RoomOption[];
+  eventId?: string;
 }) {
   const [state, formAction] = useActionState(action, undefined);
   const [allDay, setAllDay] = useState(values.allDay);
@@ -132,13 +145,7 @@ export function EventForm({
             <Input name="location" defaultValue={values.location} maxLength={200} />
           </Field>
           <Field label="Erinnerung" hint="Kommt als Push-Nachricht, wenn sie in den Einstellungen aktiviert ist.">
-            <Select name="reminder" defaultValue={values.reminder}>
-              {reminderOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
+            <ReminderInput initial={values.reminder} />
           </Field>
           <Field label="Wiederholung">
             <Select name="recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
@@ -152,10 +159,10 @@ export function EventForm({
           {recurrence ? (
             <Field
               label="Serie endet am"
-              hint={
+              hint={`${recurrenceLabel(recurrence, at(startDate, startTime)) ?? ""}. ` + (
                 recurrence === "jaehrlich"
                   ? "Leer lassen für eine Serie ohne Ende."
-                  : "Leer lassen: Die Serie endet nach einem Jahr."
+                  : "Leer lassen: Die Serie endet nach einem Jahr.")
               }
             >
               <DateInput name="recurrenceUntil" defaultValue={values.recurrenceUntil} />
@@ -173,6 +180,53 @@ export function EventForm({
               <option value="oeffentlich">Öffentlich</option>
             </Select>
           </Field>
+          <Field label="Kategorie" hint="Farbe im Kalender, z. B. online blau, vor Ort rot.">
+            <Select name="category" defaultValue={values.category}>
+              <option value="">Keine</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {rooms.length > 0 ? (
+            <Field label="Raum" hint="Belegte Räume werden markiert, freie vorgeschlagen.">
+              <RoomPicker
+                rooms={rooms}
+                value={values.roomId}
+                start={at(startDate, allDay ? "00:00" : startTime)}
+                end={at(endDate, allDay ? "23:59" : endTime)}
+                eventId={eventId}
+                disabled={readOnly}
+              />
+            </Field>
+          ) : (
+            <div className="hidden sm:block" />
+          )}
+          <Field
+            label="Online-Meeting (Teams, Zoom …)"
+            hint="Link zur Besprechung, erscheint als Knopf „Beitreten“."
+            className="sm:col-span-2"
+          >
+            <Input
+              name="meetingUrl"
+              type="url"
+              defaultValue={values.meetingUrl}
+              placeholder="https://teams.microsoft.com/l/meetup-join/…"
+              maxLength={1000}
+            />
+          </Field>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              name="needsMinutes"
+              defaultChecked={values.needsMinutes}
+              className="size-4 accent-[var(--accent)]"
+            />
+            Meeting: Protokoll nötig
+            <span className="text-xs text-muted">(erscheint danach in der Protokoll-Liste)</span>
+          </label>
           {links?.contacts && (
             <LinkField label="Kontakte" hint={readOnly ? undefined : "Teilnehmer oder Ansprechpartner zum Termin."}>
               <LinkPicker
@@ -183,6 +237,9 @@ export function EventForm({
                 selected={links.contacts.selected}
                 readOnly={readOnly}
                 empty="Keine Kontakte verknüpft"
+                CreateDialog={links.canCreateContact ? QuickContactDialog : undefined}
+                createLabel="Als neuen Kontakt anlegen"
+                createHint="Kontakt fehlt? Neu anlegen"
               />
             </LinkField>
           )}
@@ -227,6 +284,51 @@ function LinkField({ label, hint, children }: { label: string; hint?: string; ch
       <span className="text-sm font-medium">{label}</span>
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
+    </div>
+  );
+}
+
+/** Erinnerung: Vorauswahl oder eigene Zeit (Zahl + Einheit). Gesendet wird die Minutenzahl. */
+function ReminderInput({ initial }: { initial: string }) {
+  const isPreset = reminderOptions.some((o) => o.value === initial);
+  const [choice, setChoice] = useState(isPreset ? initial : "eigene");
+  const start = !isPreset && initial ? splitReminder(Number(initial)) : { amount: 3, unit: 1440 };
+  const [amount, setAmount] = useState(String(start.amount));
+  const [unit, setUnit] = useState(start.unit);
+  const minutes = choice === "eigene" ? (amount === "" ? "" : String(Math.round(Number(amount) * unit))) : choice;
+  return (
+    <div className="flex flex-col gap-2">
+      <input type="hidden" name="reminder" value={minutes} />
+      <Select value={choice} onChange={(e) => setChoice(e.target.value)} aria-label="Erinnerung">
+        {reminderOptions.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+        <option value="eigene">Eigene Zeit …</option>
+      </Select>
+      {choice === "eigene" && (
+        <div className="flex items-center gap-2">
+          <Input
+            type="number"
+            min={0}
+            max={999}
+            step="any"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="w-24"
+            aria-label="Anzahl"
+          />
+          <Select value={unit} onChange={(e) => setUnit(Number(e.target.value))} aria-label="Einheit" className="w-32">
+            {REMINDER_UNITS.map((u) => (
+              <option key={u.value} value={u.value}>
+                {u.label}
+              </option>
+            ))}
+          </Select>
+          <span className="text-sm text-muted">vorher</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { DoorOpen, Eye, EyeOff, FileText, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requireUser } from "@/lib/session";
 import { canSeeEvent } from "@/server/access";
@@ -13,7 +13,11 @@ export const metadata = { title: "Kalender" };
 
 export default async function CalendarPage({ searchParams }: PageProps<"/kalender">) {
   const user = await requireUser();
-  const range = calendarRange(await searchParams);
+  const sp = await searchParams;
+  const range = calendarRange(sp);
+  const showHidden = sp.ausgeblendet === "1";
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { hiddenEvents: true } });
+  const hiddenIds = new Set(me?.hiddenEvents ?? []);
 
   const events: CalendarEvent[] = [
     // Geburtstage zuerst, damit sie in vollen Tagen sichtbar bleiben
@@ -21,12 +25,40 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
     ...expandEvents(
       await db.event.findMany({
         where: { AND: [canSeeEvent(user), overlapsRange(range.gridStart, range.gridEnd)] },
-        include: { owner: { select: { name: true } } },
+        include: { owner: { select: { name: true } }, room: { select: { name: true } } },
       }),
       range.gridStart,
       range.gridEnd,
-    ),
+    )
+      .map((e) => ({ ...e, hidden: hiddenIds.has(e.id) }))
+      .filter((e) => showHidden || !e.hidden),
   ];
+  const hiddenCount = hiddenIds.size;
+  const toolLink = "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-text";
+  const toolbar = (
+    <div className="ml-auto flex flex-wrap items-center gap-1">
+      <Link href="/kalender/protokolle" className={toolLink}>
+        <FileText className="size-3.5" /> Protokolle
+      </Link>
+      <Link href="/kalender/raeume" className={toolLink}>
+        <DoorOpen className="size-3.5" /> Räume
+      </Link>
+      {hiddenCount > 0 && (
+        <Link
+          href={(() => {
+            const q = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"));
+            if (showHidden) q.delete("ausgeblendet");
+            else q.set("ausgeblendet", "1");
+            return `/kalender${q.size ? `?${q}` : ""}`;
+          })()}
+          className={toolLink}
+        >
+          {showHidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+          {showHidden ? "Ausgeblendete verbergen" : `${hiddenCount} ausgeblendet`}
+        </Link>
+      )}
+    </div>
+  );
 
   const canCreate = can(user, "kalender.anlegen");
 
@@ -43,7 +75,15 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
           )
         }
       />
-      <MonthCalendar events={events} range={range} basePath="/kalender" canCreate={canCreate} currentUserId={user.id} />
+      <MonthCalendar
+        events={events}
+        range={range}
+        basePath="/kalender"
+        canCreate={canCreate}
+        currentUserId={user.id}
+        extraParams={showHidden ? { ausgeblendet: "1" } : {}}
+        toolbar={toolbar}
+      />
     </>
   );
 }

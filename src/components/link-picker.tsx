@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Input } from "@/components/ui";
 
-export type LinkOption = { id: string; label: string; sub?: string | null };
+export type LinkOption = { id: string; label: string; sub?: string | null; search?: string };
 
 /**
  * Mehrfachauswahl mit Suchfeld, z. B. Kontakte oder Dokumente an einem Termin.
@@ -19,6 +19,9 @@ export function LinkPicker({
   placeholder,
   readOnly = false,
   empty = "Nichts verknüpft",
+  CreateDialog,
+  createLabel = "Neu anlegen",
+  createHint,
 }: {
   name: string;
   options: LinkOption[];
@@ -27,22 +30,36 @@ export function LinkPicker({
   placeholder: string;
   readOnly?: boolean;
   empty?: string;
+  /** Optional: Popup zum Neuanlegen (z. B. Kontakt). Bekommt den Suchtext als Vorschlag. */
+  CreateDialog?: React.ComponentType<{ query: string; onCreated: (o: LinkOption) => void; onClose: () => void }>;
+  createLabel?: string;
+  createHint?: string;
 }) {
   const [selected, setSelected] = useState(initial);
+  const [extra, setExtra] = useState<LinkOption[]>([]);
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const listId = useId();
   const chosen = new Set(selected.map((s) => s.id));
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = terms.length
-    ? options
-        .filter((o) => !chosen.has(o.id))
-        .filter((o) => terms.every((t) => `${o.label} ${o.sub ?? ""}`.toLowerCase().includes(t)))
-        .slice(0, 8)
-    : [];
+  const haystack = (o: LinkOption) => `${o.label} ${o.sub ?? ""} ${o.search ?? ""}`.toLowerCase();
+  // Ohne Suchtext: die ersten Einträge als Vorschlag. Treffer am Wortanfang zuerst.
+  const startsWord = (o: LinkOption) => terms.length > 0 && haystack(o).split(/[\s·,]+/).some((w) => w.startsWith(terms[0]));
+  const matches = [...extra, ...options]
+    .filter((o) => !chosen.has(o.id))
+    .filter((o) => terms.every((t) => haystack(o).includes(t)))
+    .sort((a, b) => Number(startsWord(b)) - Number(startsWord(a)))
+    .slice(0, 8);
 
   function add(o: LinkOption) {
-    setSelected((s) => [...s, o]);
+    setSelected((s) => (s.some((x) => x.id === o.id) ? s : [...s, o]));
     setQuery("");
+  }
+  function created(o: LinkOption) {
+    setExtra((e) => [o, ...e]);
+    add(o);
+    setCreating(false);
   }
 
   return (
@@ -85,8 +102,19 @@ export function LinkPicker({
           <Input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onClick={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
             onKeyDown={(e) => {
+              if (e.key === "Escape" && open) {
+                e.preventDefault();
+                e.stopPropagation();
+                setOpen(false);
+              }
               if (e.key === "Enter") {
                 e.preventDefault();
                 if (matches[0]) add(matches[0]);
@@ -97,18 +125,33 @@ export function LinkPicker({
             aria-controls={listId}
             autoComplete="off"
           />
-          {query && (
+          {open && (matches.length > 0 || query) && (
             <ul
               id={listId}
               className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg"
             >
               {matches.length === 0 ? (
-                <li className="px-3 py-2 text-sm text-muted">Kein Treffer</li>
+                <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm text-muted">
+                  Kein Treffer
+                  {/* mousedown abfangen, sonst schließt sich die Liste vor dem Klick */}
+                  {CreateDialog && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setCreating(true)}
+                      className="font-medium text-accent hover:underline"
+                    >
+                      {createLabel}
+                    </button>
+                  )}
+                </li>
               ) : (
                 matches.map((o) => (
                   <li key={o.id}>
                     <button
                       type="button"
+                      // mousedown: Fokus bleibt im Suchfeld, die Liste schließt sich nicht vorher
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => add(o)}
                       className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface-2"
                     >
@@ -124,6 +167,18 @@ export function LinkPicker({
             </ul>
           )}
         </div>
+      )}
+      {!readOnly && CreateDialog && (
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="inline-flex w-fit items-center gap-1.5 text-sm text-accent hover:underline"
+        >
+          <Plus className="size-4" /> {createHint ?? createLabel}
+        </button>
+      )}
+      {creating && CreateDialog && (
+        <CreateDialog query={query} onCreated={created} onClose={() => setCreating(false)} />
       )}
     </div>
   );

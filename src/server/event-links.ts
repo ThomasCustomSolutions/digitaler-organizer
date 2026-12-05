@@ -4,17 +4,39 @@ import { can, type Actor } from "@/lib/session";
 import { canSee } from "@/server/access";
 import type { LinkOption } from "@/components/link-picker";
 
-type ContactLike = { id: string; firstName: string; lastName: string; company: string | null };
+type ContactLike = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  company: string | null;
+  postalCode?: string | null;
+  city?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  mobile?: string | null;
+};
 type DocLike = { id: string; name: string; folder: string };
 
 export const contactOption = (c: ContactLike): LinkOption => ({
   id: c.id,
   label: `${c.firstName} ${c.lastName}`.trim(),
-  sub: c.company,
+  sub: [c.company, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || null,
+  // Zusätzlich durchsuchbar (PLZ, Ort, E-Mail, Telefon), wird nicht angezeigt
+  search: [c.email, c.phone, c.mobile].filter(Boolean).join(" "),
 });
 export const documentOption = (d: DocLike): LinkOption => ({ id: d.id, label: d.name, sub: d.folder || null });
 
-const contactSelect = { id: true, firstName: true, lastName: true, company: true } as const;
+const contactSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  company: true,
+  postalCode: true,
+  city: true,
+  email: true,
+  phone: true,
+  mobile: true,
+} as const;
 const docSelect = { id: true, name: true, folder: true } as const;
 
 /** Auswahl für den Termin-Dialog: alle Kontakte und Dokumente, die der Nutzer sehen darf. */

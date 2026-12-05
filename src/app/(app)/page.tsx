@@ -3,6 +3,7 @@ import { addDays, endOfDay, isBefore, isSameDay, startOfDay, startOfToday } from
 import { AlertTriangle, CalendarDays, CheckSquare, FileText, Phone, Plus, Star, Upload, UserPlus } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requireUser, type Actor } from "@/lib/session";
+import { notHidden } from "@/server/hidden-events";
 import { canSee, canSeeEvent, permissionOf } from "@/server/access";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
@@ -52,8 +53,8 @@ export default async function Dashboard() {
   };
 
   const [todayRaw, upcomingRaw, openCount, overdueCount, todos, docs, docCount, favorites] = await Promise.all([
-    db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(startOfDay(now), endOfDay(now))] } }),
-    db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(now, addDays(today, 8))] } }),
+    db.event.findMany({ where: { AND: [canSeeEvent(user), await notHidden(user.id), overlapsRange(startOfDay(now), endOfDay(now))] } }),
+    db.event.findMany({ where: { AND: [canSeeEvent(user), await notHidden(user.id), overlapsRange(now, addDays(today, 8))] } }),
     db.todo.count({ where: openTodoWhere }),
     db.todo.count({ where: { ...openTodoWhere, dueDate: { lt: dateOnly(now) } } }),
     db.todo.findMany({
@@ -396,7 +397,7 @@ async function SimpleDashboard({ user, now, hidden }: { user: Actor; now: Date; 
   const own = can(user, "kalender.sehen");
   const horizon = addDays(now, 90);
   const events = expandEvents(
-    await db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(now, horizon)] } }),
+    await db.event.findMany({ where: { AND: [canSeeEvent(user), await notHidden(user.id), overlapsRange(now, horizon)] } }),
     now,
     horizon,
   )

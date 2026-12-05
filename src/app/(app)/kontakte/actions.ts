@@ -103,3 +103,26 @@ export async function toggleTeamFavorite(memberId: string) {
   revalidatePath(`/kontakte/team/${memberId}`);
   revalidatePath("/");
 }
+
+/**
+ * Kontakt direkt aus dem Termin-Dialog anlegen (Popup). Vor- und Nachname sind Pflicht.
+ * Liefert die neue Auswahl-Option statt weiterzuleiten.
+ */
+export async function createContactQuick(
+  input: Record<string, string>,
+): Promise<{ error: string } | { option: { id: string; label: string; sub: string | null } }> {
+  const user = await requirePermission("kontakte.anlegen");
+  const parsed = contactSchema
+    .extend({ lastName: z.string().trim().min(1, "Bitte einen Nachnamen eingeben.").max(100) })
+    // Nicht ausgefüllte Felder fehlen im Popup ganz; wie leere Formularfelder behandeln
+    .safeParse({
+      ...Object.fromEntries(["company", "email", "phone", "mobile", "street", "postalCode", "city", "notes"].map((k) => [k, ""])),
+      ...input,
+    });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const c = await db.contact.create({ data: { ...parsed.data, ownerId: user.id } });
+  const label = `${c.firstName} ${c.lastName}`.trim();
+  await logActivity({ actor: user, action: "angelegt", area: "kontakte", title: label, targetId: c.id });
+  revalidatePath("/kontakte");
+  return { option: { id: c.id, label, sub: [c.company, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || null } };
+}

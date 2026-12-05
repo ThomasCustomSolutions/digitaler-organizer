@@ -1,13 +1,18 @@
-import { addDays, addMonths, addWeeks, addYears } from "date-fns";
+import { addDays, addMonths, addWeeks, addYears, getDay, getDaysInMonth, isWeekend, startOfMonth } from "date-fns";
 import { computeReminderAt } from "@/lib/reminders";
 
 /** Serientermine: Der gespeicherte Termin ist das erste Vorkommen, weitere werden beim Anzeigen berechnet. */
 export const RECURRENCES = [
   { value: "", label: "Keine Wiederholung" },
   { value: "taeglich", label: "Täglich" },
+  { value: "werktags", label: "Werktags (Mo–Fr)" },
   { value: "woechentlich", label: "Wöchentlich" },
   { value: "zweiwoechentlich", label: "Alle 2 Wochen" },
-  { value: "monatlich", label: "Monatlich" },
+  { value: "monatlich", label: "Monatlich (gleicher Tag)" },
+  { value: "monatlich_wochentag", label: "Monatlich (z. B. jeder 1. Montag)" },
+  { value: "monatlich_letzter", label: "Monatlich (z. B. letzter Freitag)" },
+  { value: "quartalsweise", label: "Quartalsweise (alle 3 Monate)" },
+  { value: "halbjaehrlich", label: "Halbjährlich" },
   { value: "jaehrlich", label: "Jährlich" },
 ] as const;
 
@@ -16,19 +21,73 @@ export type Recurrence = Exclude<(typeof RECURRENCES)[number]["value"], "">;
 export const isRecurrence = (v: unknown): v is Recurrence =>
   typeof v === "string" && v !== "" && RECURRENCES.some((r) => r.value === v);
 
-export const recurrenceLabel = (r: string | null) => RECURRENCES.find((x) => x.value === r && r)?.label ?? null;
+const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+const ORDINAL = ["1.", "2.", "3.", "4.", "5."];
 
-const step: Record<Recurrence, (d: Date, n: number) => Date> = {
-  taeglich: addDays,
-  woechentlich: addWeeks,
-  zweiwoechentlich: (d, n) => addWeeks(d, 2 * n),
-  monatlich: addMonths,
-  jaehrlich: addYears,
-};
+/** Lesbare Beschreibung, mit Startdatum genauer (z. B. „Jeden 1. Montag im Monat“). */
+export function recurrenceLabel(r: string | null, start?: Date) {
+  if (!r || !isRecurrence(r)) return null;
+  if (start && r === "monatlich_wochentag")
+    return `Jeden ${ORDINAL[Math.floor((start.getDate() - 1) / 7)]} ${WEEKDAYS[getDay(start)]} im Monat`;
+  if (start && r === "monatlich_letzter") return `Jeden letzten ${WEEKDAYS[getDay(start)]} im Monat`;
+  if (start && r === "monatlich") return `Monatlich am ${start.getDate()}.`;
+  return RECURRENCES.find((x) => x.value === r)!.label;
+}
+
+/** n-ter (0-basiert) bzw. letzter Wochentag wd im Monat von m, mit Uhrzeit von time. */
+function weekdayInMonth(m: Date, wd: number, nth: number | "last", time: Date) {
+  const first = startOfMonth(m);
+  let day: number;
+  if (nth === "last") {
+    const lastDay = getDaysInMonth(first);
+    const lastWd = getDay(new Date(first.getFullYear(), first.getMonth(), lastDay));
+    day = lastDay - ((lastWd - wd + 7) % 7);
+  } else {
+    day = 1 + ((wd - getDay(first) + 7) % 7) + 7 * nth;
+    if (day > getDaysInMonth(first)) return null; // z. B. kein 5. Montag in diesem Monat
+  }
+  const d = new Date(first.getFullYear(), first.getMonth(), day);
+  d.setHours(time.getHours(), time.getMinutes(), time.getSeconds(), 0);
+  return d;
+}
+
+/** Beginn aller Vorkommen in zeitlicher Reihenfolge (ohne Ende; der Aufrufer bricht ab). */
+function* starts(start: Date, r: Recurrence): Generator<Date> {
+  const simple: Partial<Record<Recurrence, (d: Date, n: number) => Date>> = {
+    taeglich: addDays,
+    woechentlich: addWeeks,
+    zweiwoechentlich: (d, n) => addWeeks(d, 2 * n),
+    monatlich: addMonths,
+    quartalsweise: (d, n) => addMonths(d, 3 * n),
+    halbjaehrlich: (d, n) => addMonths(d, 6 * n),
+    jaehrlich: addYears,
+  };
+  const f = simple[r];
+  if (f) {
+    for (let n = 0; n < MAX; n++) yield f(start, n);
+    return;
+  }
+  if (r === "werktags") {
+    yield start;
+    let d = start;
+    for (let n = 0; n < MAX; n++) {
+      d = addDays(d, 1);
+      if (!isWeekend(d)) yield d;
+    }
+    return;
+  }
+  const wd = getDay(start);
+  const nth = r === "monatlich_letzter" ? "last" : Math.floor((start.getDate() - 1) / 7);
+  yield start;
+  for (let n = 1; n < MAX; n++) {
+    const d = weekdayInMonth(addMonths(startOfMonth(start), n), wd, nth, start);
+    if (d) yield d;
+  }
+}
 
 type Series = { start: Date; end: Date; recurrence: string | null; recurrenceUntil: Date | null };
 
-const MAX = 1000;
+const MAX = 2000;
 
 /**
  * Serien ohne Enddatum enden nach einem Jahr (sonst füllt z. B. eine tägliche Serie
@@ -47,8 +106,7 @@ export function occurrencesBetween(ev: Series, from: Date, to: Date) {
   const duration = ev.end.getTime() - ev.start.getTime();
   const out: { start: Date; end: Date }[] = [];
   const until = seriesEnd(ev as Series & { recurrence: Recurrence });
-  for (let n = 0; n < MAX; n++) {
-    const start = step[ev.recurrence](ev.start, n);
+  for (const start of starts(ev.start, ev.recurrence)) {
     if (start > to || (until && start > until)) break;
     const end = new Date(start.getTime() + duration);
     if (end >= from) out.push({ start, end });
@@ -92,8 +150,7 @@ export function nextReminderAt(
   if (ev.reminderMinutes === null) return null;
   if (!isRecurrence(ev.recurrence)) return computeReminderAt(ev.start, ev.allDay, ev.reminderMinutes);
   const until = seriesEnd(ev as Series & { recurrence: Recurrence });
-  for (let n = 0; n < MAX; n++) {
-    const start = step[ev.recurrence](ev.start, n);
+  for (const start of starts(ev.start, ev.recurrence)) {
     if (until && start > until) return null;
     const at = computeReminderAt(start, ev.allDay, ev.reminderMinutes)!;
     if (at > after) return at;

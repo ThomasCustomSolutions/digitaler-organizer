@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { can, requireUser } from "@/lib/session";
+import { EyeOff, Eye, Video } from "lucide-react";
+import { buttonClass } from "@/components/ui";
 import { canSeeEvent, canShare, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { linkOptions, visibleLinks } from "@/server/event-links";
@@ -14,7 +16,7 @@ import { webCalendarLinks } from "@/server/ical";
 import { fmt } from "@/lib/format";
 import { EventForm } from "../event-form";
 import { DetailShell } from "@/components/detail-shell";
-import { deleteEvent, updateEvent } from "../actions";
+import { deleteEvent, setEventHidden, updateEvent } from "../actions";
 
 export const metadata = { title: "Termin" };
 
@@ -36,10 +38,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
   const h = await headers();
   const proto = h.get("x-forwarded-proto") ?? "http";
   const web = webCalendarLinks(e, `${proto}://${h.get("x-forwarded-host") ?? h.get("host")}`);
-  const [linked, options] = await Promise.all([
+  const [linked, options, rooms, me] = await Promise.all([
     visibleLinks(user, e.id),
     readOnly ? { contacts: [], documents: [] } : linkOptions(user),
+    db.room.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, capacity: true } }),
+    db.user.findUnique({ where: { id: user.id }, select: { hiddenEvents: true } }),
   ]);
+  const hidden = me?.hiddenEvents.includes(e.id) ?? false;
   // Nur lesen: Bereiche ohne Verknüpfung ausblenden
   const section = (opts: typeof linked.contacts | null, sel: typeof linked.contacts) =>
     opts === null || (readOnly && sel.length === 0) ? null : { options: opts, selected: sel };
@@ -57,6 +62,21 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
                 von {e.owner.name} · {permission === "read" ? "nur lesen" : "kann bearbeiten"}
               </Badge>
             )}
+            {e.meetingUrl && (
+              <a href={e.meetingUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "sm")}>
+                <Video className="size-4" /> Beitreten
+              </a>
+            )}
+            <form action={setEventHidden.bind(null, e.id, !hidden, hidden ? `/kalender/${e.id}` : backHref)}>
+              <button
+                type="submit"
+                className={buttonClass("ghost", "sm")}
+                title={hidden ? "Wieder im Kalender anzeigen" : "Für mich im Kalender ausblenden"}
+                aria-label={hidden ? "Einblenden" : "Ausblenden"}
+              >
+                {hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+              </button>
+            </form>
             <EventExport id={e.id} google={web.google} outlook={web.outlook} />
             {share && (
               <ShareDialog type="event" id={e.id} path={`/kalender/${e.id}`} users={otherUsers} shares={e.shares} />
@@ -84,7 +104,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
         links={{
           contacts: section(options.contacts, linked.contacts),
           documents: section(options.documents, linked.documents),
+          canCreateContact: can(user, "kontakte.anlegen"),
         }}
+        rooms={rooms}
+        eventId={e.id}
         cancelHref={backHref}
         backTo={fromDashboard ? "/" : undefined}
         values={{
@@ -100,6 +123,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
           isPublic: e.isPublic,
           recurrence: e.recurrence ?? "",
           recurrenceUntil: e.recurrenceUntil ? fmt(e.recurrenceUntil, "yyyy-MM-dd") : "",
+          category: e.category ?? "",
+          meetingUrl: e.meetingUrl ?? "",
+          needsMinutes: e.needsMinutes,
+          roomId: e.roomId ?? "",
         }}
       />
     </DetailShell>

@@ -163,7 +163,20 @@ async function fillBase(ownerId: string): Promise<boolean> {
     reminderMinutes?: number | null;
     share?: boolean;
     recurrence?: string;
+    category?: string;
+    room?: string;
+    needsMinutes?: boolean;
+    meetingUrl?: string;
   };
+  // Räume für die Raumverwaltung (bleiben bestehen, falls schon angelegt)
+  const roomIds: Record<string, string> = {};
+  for (const r of [
+    { name: "Besprechungsraum 1", capacity: 8, description: "1. OG, Bildschirm" },
+    { name: "Schulungsraum", capacity: 20, description: "EG, Beamer" },
+    { name: "Konferenzraum", capacity: 12, description: "2. OG, Videokonferenz" },
+  ]) {
+    roomIds[r.name] = (await db.room.upsert({ where: { name: r.name }, create: r, update: {} })).id;
+  }
   const events: E[] = [
     {
       title: `${DEMO_MARKER} Team`,
@@ -174,6 +187,31 @@ async function fillBase(ownerId: string): Promise<boolean> {
       reminderMinutes: 15,
       share: true,
       recurrence: "woechentlich",
+      category: "intern",
+      room: "Besprechungsraum 1",
+      needsMinutes: true,
+    },
+    {
+      title: "Online-Abstimmung IT",
+      start: day(2, 11),
+      end: day(2, 11, 30),
+      description: "Kurzer Austausch per Teams.",
+      reminderMinutes: 10,
+      share: true,
+      category: "online",
+      meetingUrl: "https://teams.microsoft.com/",
+      needsMinutes: true,
+    },
+    {
+      title: "Quartalsbericht",
+      start: day(4, 9),
+      end: day(4, 10),
+      description: "Zahlen des Quartals vorstellen.",
+      reminderMinutes: 4320,
+      recurrence: "quartalsweise",
+      category: "intern",
+      room: "Konferenzraum",
+      needsMinutes: true,
     },
     {
       title: "Kundentermin Stadtwerke",
@@ -183,6 +221,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
       description: "Vorstellung des Organizers, Fragen zur Rechteverwaltung klären.",
       reminderMinutes: 60,
       share: true,
+      category: "vor_ort",
     },
     { title: "Zahnarzt", start: day(2, 8, 30), end: day(2, 9, 15), location: "Praxis Dr. Weiß", reminderMinutes: 1440 },
     {
@@ -193,6 +232,8 @@ async function fillBase(ownerId: string): Promise<boolean> {
       description: "Mit allen Abteilungen. Laptop mitbringen.",
       reminderMinutes: 1440,
       share: true,
+      category: "vor_ort",
+      room: "Schulungsraum",
     },
     {
       title: "Betriebsversammlung",
@@ -229,7 +270,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
       isPublic: true,
       reminderMinutes: 2880,
     },
-    { title: "Urlaub", start: day(18), end: day(24, 23, 59), allDay: true, reminderMinutes: null },
+    { title: "Urlaub", start: day(18), end: day(24, 23, 59), allDay: true, reminderMinutes: null, category: "frei" },
     {
       title: "Messe Digital Days",
       start: day(30, 9),
@@ -253,6 +294,10 @@ async function fillBase(ownerId: string): Promise<boolean> {
         isPublic: e.isPublic ?? false,
         reminderMinutes,
         recurrence: e.recurrence ?? null,
+        category: e.category ?? null,
+        roomId: e.room ? roomIds[e.room] : null,
+        needsMinutes: e.needsMinutes ?? false,
+        meetingUrl: e.meetingUrl ?? null,
         // Nur künftige Erinnerungen planen, vergangene nicht nachträglich verschicken
         reminderAt: futureOnly(
           nextReminderAt(

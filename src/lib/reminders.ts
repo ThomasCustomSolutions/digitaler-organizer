@@ -11,9 +11,32 @@ export const reminderOptions = [
   { value: "10080", label: "1 Woche vorher" },
 ];
 
+/** Einheiten für eigene Erinnerungszeiten (Faktor in Minuten). */
+export const REMINDER_UNITS = [
+  { value: 1, label: "Minuten" },
+  { value: 60, label: "Stunden" },
+  { value: 1440, label: "Tage" },
+  { value: 10080, label: "Wochen" },
+] as const;
+
+/** Größte Einheit, in der die Minuten glatt aufgehen (für das Formular). */
+export function splitReminder(minutes: number) {
+  const unit = [...REMINDER_UNITS].reverse().find((u) => minutes % u.value === 0 && minutes >= u.value) ?? REMINDER_UNITS[0];
+  return { amount: minutes / unit.value, unit: unit.value };
+}
+
 export function reminderLabel(minutes: number | null) {
   if (minutes === null) return null;
-  return reminderOptions.find((o) => o.value === String(minutes))?.label ?? `${minutes} Minuten vorher`;
+  const preset = reminderOptions.find((o) => o.value === String(minutes));
+  if (preset) return preset.label;
+  const { amount, unit } = splitReminder(minutes);
+  const names: Record<number, [string, string]> = {
+    1: ["Minute", "Minuten"],
+    60: ["Stunde", "Stunden"],
+    1440: ["Tag", "Tage"],
+    10080: ["Woche", "Wochen"],
+  };
+  return `${amount} ${names[unit][amount === 1 ? 0 : 1]} vorher`;
 }
 
 /**

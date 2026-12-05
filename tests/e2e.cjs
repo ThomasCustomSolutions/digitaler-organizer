@@ -92,7 +92,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(B + '/kalender/neu');
     await page.fill('input[name=title]', 'Zahnarzt');
     await page.fill('input[name=location]', 'Praxis Dr. Weiß');
-    await page.selectOption('select[name=reminder]', '60');
+    await page.getByLabel('Erinnerung', { exact: true }).selectOption('60');
     await page.click('button[type=submit]');
     await page.waitForURL(/kalender\?tag=/);
     await page.getByText('Zahnarzt').first().waitFor();
