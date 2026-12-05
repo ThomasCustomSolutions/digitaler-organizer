@@ -29,6 +29,17 @@ export function PermissionsForm({
 
   function toggle(key: Perm, on: boolean) {
     const next = new Set(perms);
+    if (key.startsWith("api.")) {
+      // API: "schreiben" braucht "lesen"
+      const base = key.replace(/\.(lesen|schreiben)$/, "");
+      if (on) next.add(key);
+      else next.delete(key);
+      if (on && key.endsWith(".schreiben")) next.add(`${base}.lesen` as Perm);
+      if (!on && key.endsWith(".lesen")) next.delete(`${base}.schreiben` as Perm);
+      setPerms(next);
+      setDirty(true);
+      return;
+    }
     const [mod, level] = key.split(".");
     const isModule = MODULES.some((m) => m.key === mod);
     const order = ["sehen", "anlegen", "alle"];

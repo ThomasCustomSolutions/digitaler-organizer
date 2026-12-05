@@ -5,39 +5,22 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { parseTags } from "@/server/validation";
 import { db } from "@/lib/db";
-import { can, requirePermission, type Actor } from "@/lib/session";
-import { canDelete, canEdit, canSeeDocument } from "@/server/access";
+import { can, requirePermission } from "@/lib/session";
+import { canEdit, canSeeDocument } from "@/server/access";
 import { storage } from "@/server/storage";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
-import { normalizeFolder, saveUpload } from "@/server/documents";
+import { deleteWhere, editWhere, normalizeFolder, saveUpload } from "@/server/documents";
 import { checkFiles } from "@/lib/file-types";
 import { documentOption } from "@/server/event-links";
 import type { LinkOption } from "@/components/link-picker";
 
-function parseTags(v: unknown) {
-  return [
-    ...new Set(
-      String(v ?? "")
-        .split(",")
-        .map((t) => t.trim().toLowerCase())
-        .filter(Boolean)
-        .map((t) => t.slice(0, 40)),
-    ),
-  ].slice(0, 20);
-}
 
 const filesOf = (formData: FormData) =>
   formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
 
-/** Wer darf dieses Dokument bearbeiten? Vorlagen: nur mit Recht "vorlagen". */
-const editWhere = (user: Actor) => ({
-  OR: [{ AND: [{ isTemplate: false }, canEdit(user, "dokumente")] }, ...(can(user, "vorlagen") ? [{ isTemplate: true }] : [])],
-});
-const deleteWhere = (user: Actor) => ({
-  OR: [{ AND: [{ isTemplate: false }, canDelete(user, "dokumente")] }, ...(can(user, "vorlagen") ? [{ isTemplate: true }] : [])],
-});
 
 export async function uploadDocuments(_: FormState, formData: FormData): Promise<FormState> {
   const tr = await getT();

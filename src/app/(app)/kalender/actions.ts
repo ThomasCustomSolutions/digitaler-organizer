@@ -3,105 +3,17 @@
 import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { eventSchema } from "@/server/validation";
 import { db } from "@/lib/db";
 import { requirePermission, requireUser } from "@/lib/session";
 import { canDelete, canEdit } from "@/server/access";
 import { linksFromForm } from "@/server/event-links";
-import { defaultSeriesEnd, isRecurrence, nextReminderAt } from "@/lib/recurrence";
 import type { FormState } from "@/app/(auth)/actions";
 import { eventParticipants, grantAttachmentAccess } from "@/server/documents";
 import { logActivity } from "@/server/activity";
-import { isCategory } from "@/lib/categories";
-import { roomBookings, roomConflict } from "@/server/rooms";
+import { checkRoom, roomBookings } from "@/server/rooms";
 
-/** Raum prüfen: muss existieren und zur Zeit frei sein. Liefert eine Fehlermeldung oder null. */
-async function checkRoom(
-  d: { roomId: string | null; start: Date; end: Date; recurrence: string | null; recurrenceUntil: Date | null },
-  eventId?: string,
-) {
-  const tr = await getT();
-  if (!d.roomId) return null;
-  const room = await db.room.findUnique({ where: { id: d.roomId }, select: { name: true } });
-  if (!room) return tr("Der gewählte Raum existiert nicht mehr.");
-  const clash = await roomConflict(d.roomId, d, eventId);
-  return clash
-    ? tr("{name} ist am {v1} schon belegt. Bitte einen freien Raum wählen.", { name: room.name, v1: tr.fmt(clash, "d. MMMM yyyy 'um' HH:mm") })
-    : null;
-}
 
-const eventSchema = z
-  .object({
-    title: z.string().trim().min(1, "Bitte einen Titel eingeben.").max(200),
-    description: z.string().trim().max(5000).optional(),
-    location: z.string().trim().max(200).optional(),
-    allDay: z
-      .string()
-      .optional()
-      .transform((v) => v === "on"),
-    startDate: z.string().min(1, "Bitte ein Startdatum angeben."),
-    startTime: z.string().optional(),
-    endDate: z.string().min(1, "Bitte ein Enddatum angeben."),
-    endTime: z.string().optional(),
-    reminder: z.string().optional(),
-    category: z.string().optional(),
-    meetingUrl: z
-      .string()
-      .trim()
-      .max(1000)
-      .optional()
-      .refine((v) => !v || /^https:\/\//i.test(v), "Der Meeting-Link muss mit https:// beginnen."),
-    needsMinutes: z
-      .string()
-      .optional()
-      .transform((v) => v === "on"),
-    roomId: z.string().optional(),
-    visibility: z.enum(["privat", "oeffentlich"]).default("privat"),
-    recurrence: z.string().optional(),
-    recurrenceUntil: z.string().optional(),
-  })
-  .transform((d) => {
-    // Datum und Uhrzeit werden in der Server-Zeitzone (TZ, Standard Europe/Berlin) interpretiert
-    const start = new Date(`${d.startDate}T${d.allDay ? "00:00" : d.startTime || "00:00"}`);
-    const end = new Date(`${d.endDate}T${d.allDay ? "23:59" : d.endTime || "00:00"}`);
-    const reminderMinutes = d.reminder ? Math.round(Number(d.reminder)) : null;
-    const recurrence = isRecurrence(d.recurrence) ? d.recurrence : null;
-    // Serie endet am Ende des gewählten Tages; ohne Angabe nach einem Jahr (außer jährlich)
-    const recurrenceUntil = !recurrence
-      ? null
-      : d.recurrenceUntil
-        ? new Date(`${d.recurrenceUntil}T23:59:59`)
-        : defaultSeriesEnd(start, recurrence);
-    const series = { start, end, recurrence, recurrenceUntil, allDay: d.allDay, reminderMinutes };
-    return {
-      title: d.title,
-      description: d.description || null,
-      location: d.location || null,
-      allDay: d.allDay,
-      category: isCategory(d.category) ? d.category : null,
-      meetingUrl: d.meetingUrl || null,
-      needsMinutes: d.needsMinutes,
-      roomId: d.roomId || null,
-      isPublic: d.visibility === "oeffentlich",
-      start,
-      end,
-      reminderMinutes,
-      recurrence,
-      recurrenceUntil,
-      // Bei Serien die nächste anstehende Erinnerung, sonst die des Termins
-      reminderAt: recurrence ? nextReminderAt(series, new Date()) : nextReminderAt(series, new Date(0)),
-    };
-  })
-  .refine(
-    (d) => d.reminderMinutes === null || (Number.isFinite(d.reminderMinutes) && d.reminderMinutes >= 0 && d.reminderMinutes <= 60 * 24 * 60),
-    "Die Erinnerung muss zwischen 0 Minuten und 60 Tagen vor dem Termin liegen.",
-  )
-  .refine((d) => !isNaN(d.start.getTime()) && !isNaN(d.end.getTime()), "Ungültiges Datum.")
-  .refine((d) => d.end >= d.start, "Das Ende darf nicht vor dem Beginn liegen.")
-  .refine(
-    (d) => !d.recurrenceUntil || d.recurrenceUntil >= d.start,
-    "Die Serie darf nicht vor dem ersten Termin enden.",
-  );
 
 /** Rücksprung nach dem Speichern: nur interne Pfade (z. B. "/" für die Übersicht). */
 function backTarget(formData: FormData | string | undefined, fallback: string) {

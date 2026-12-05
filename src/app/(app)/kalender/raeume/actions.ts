@@ -2,25 +2,12 @@
 
 import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { roomSchema } from "@/server/validation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
 
-const roomSchema = z.object({
-  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100),
-  capacity: z
-    .string()
-    .optional()
-    .transform((v) => (v ? Math.max(1, Math.min(10000, Math.round(Number(v)) || 1)) : null)),
-  description: z
-    .string()
-    .trim()
-    .max(500)
-    .optional()
-    .transform((v) => v || null),
-});
 
 /** Raum anlegen (nur Admins). */
 export async function createRoom(_: FormState, formData: FormData): Promise<FormState> {

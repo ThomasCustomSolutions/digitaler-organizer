@@ -150,7 +150,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
                           e.actorName
                         )}
                       </span>
-                      <Badge tone={tone(e.action)}>{ACTIONS[e.action as Action] ?? e.action}</Badge>
+                      <Badge tone={tone(e.action)}>{tr(ACTIONS[e.action as Action] ?? e.action)}</Badge>
                       <span className="min-w-0 flex-1 basis-48 break-words">
                         {href ? (
                           <Link href={href} className="hover:text-accent hover:underline">
@@ -160,7 +160,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
                           e.title
                         )}
                       </span>
-                      <span className="text-xs text-muted">{AREAS[e.area as Area] ?? e.area}</span>
+                      <span className="text-xs text-muted">{tr(AREAS[e.area as Area] ?? e.area)}</span>
                     </li>
                   );
                 })}

@@ -60,7 +60,8 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
         saved={saved}
       />
       <p className="mt-4 text-xs text-muted">
-        {tr("Öffentliche Termine sieht jeder, auch ohne Anmeldung. „Alle verwalten“ erlaubt, Einträge anderer Nutzer zu sehen, zu ändern und zu löschen. Konten und Rechte verwalten können nur Administratoren.")}</p>
+        {tr("Öffentliche Termine sieht jeder, auch ohne Anmeldung. „Alle verwalten“ erlaubt, Einträge anderer Nutzer zu sehen, zu ändern und zu löschen. Konten und Rechte verwalten können nur Administratoren.")}{" "}
+        {tr("API-Zugriff haben standardmäßig nur Administratoren. Er gilt je Bereich und nur zusammen mit den Datenrechten oben: Wer Kontakte nicht sehen darf, bekommt sie auch über die API nicht.")}</p>
     </div>
   );
 }

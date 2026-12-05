@@ -16,6 +16,7 @@ Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installie
 | **To-do-Listen** | Mehrere Listen, Aufgaben mit **Status** (Offen, In Arbeit, Erledigt), Priorität, Fälligkeit und zuständiger Person. Abhaken mit einem Klick. Überfällige Aufgaben werden rot markiert. **Board-Ansicht** (Kanban): Karten per Maus oder Finger zwischen Offen, In Arbeit und Erledigt ziehen, alternativ mit den Pfeiltasten. |
 | **Dashboard** | **„Dein Tag“** ganz oben: kurzer Satz zu heute (Termine, heute fällige und überfällige Aufgaben, nächster Termin) plus Wetter mit 3-Tage-Ausblick von Open-Meteo (Ort in den Einstellungen). Kennzahlen (Termine heute, offene und überfällige Aufgaben, Dokumente), nächste Termine, eigene Aufgaben, zuletzt abgelegte Dokumente, Favoriten-Kontakte, Schnellaktionen. **Nachrichten** aus offenen Feeds von tagesschau.de und Deutschlandfunk, Themen wählt jeder selbst in den Einstellungen. **Anpassbar:** Über „Anpassen“ blendet jeder Nutzer einzelne Bereiche ein und aus, gespeichert im Konto. |
 | **Auswertungen** | Eigene Seite mit Zeitraumwahl (7 Tage, 30 Tage, 90 Tage, 1 Jahr): neue und erledigte Aufgaben im Verlauf, Überfällig-Trend, Aufgaben nach Status und Priorität, Termine pro Wochentag. Admins sehen zusätzlich Aktivität und Anmeldungen aus dem Protokoll sowie den Speicher nach Ordnern. Diagramme mit Tooltip und Tabellenansicht, Farben farbenblind-tauglich. Die Demodaten bringen zwölf Wochen Verlauf mit. |
+| **REST-API** | Schnittstelle unter `/api/v1` mit persönlichen API-Schlüsseln, Import und Export (CSV/JSON) je Bereich, API-Rechte je Bereich und Nutzer (Standard nur Admins), Swagger-Doku unter `/api/docs`. Siehe Abschnitt *REST-API*. |
 | **Globale Suche** | Suchfeld oben in jeder Seite (am Handy die Lupe) durchsucht Termine, Aufgaben, Team, Kontakte und Dokumente auf einmal, natürlich nur, was man sehen darf. |
 | **Darstellung** | Umschalter im Profilmenü und in den Einstellungen: System, Hell, Dunkel und *Absolut geisteskranker lustiger Augenkrebs*. Die Wahl wird im Browser gespeichert. Im Augenkrebs-Theme gibt es passende, absichtlich schräge Musik: komplett im Browser erzeugt (Web Audio API, keine Audiodateien), startet nur per Klick auf „Musik an“ und ist jederzeit abschaltbar. |
 | **Dokumente** | Hochladen (mehrere Dateien, bis 20 MB), Ordner (z. B. `Finanzen/2026`) und Schlagwörter, **Suche** nach Name, Beschreibung, Ordner und Schlagwort, Vorschau für Bilder, PDFs, Textdateien und CSV-Tabellen, Download. |
@@ -74,6 +75,17 @@ und die Rechte erneut kontrollieren.
 **So funktionieren Erinnerungen:** Beim Speichern eines Termins wird der Erinnerungszeitpunkt berechnet
 (`reminderAt`). Jede Minute sucht `processDueReminders()` fällige Erinnerungen, markiert sie als versendet und
 schickt eine Push-Nachricht an alle Geräte des Eigentümers und der Personen, mit denen der Termin geteilt ist.
+
+## REST-API (Import und Export)
+
+Andere Programme (Excel, Power Automate, Skripte) greifen über `/api/v1` auf die Daten zu. Doku zum Ausprobieren: `/api/docs` (Swagger UI, automatisch aus `src/server/api/resources.ts` erzeugt), Beschreibung als `/api/v1/openapi.json`.
+
+- **Schlüssel:** Einstellungen → API-Schlüssel. Nur lesen oder auch schreiben, mit Ablaufdatum, jederzeit widerrufbar. Gespeichert wird nur der SHA-256-Hash. Header: `Authorization: Bearer org_…`.
+- **Rechte:** API-Recht je Bereich (Termine, Aufgaben und Listen, Kontakte, Dokumente, Räume; lesen/exportieren bzw. schreiben/importieren). Standard: nur Admins. Nutzer und Gäste bekommen es per Einzelrecht unter Nutzerverwaltung → Rechte. Die normalen Datenrechte gelten zusätzlich.
+- **Bereiche:** `kontakte`, `termine`, `listen`, `aufgaben`, `dokumente` (Upload per multipart, Datei unter `/dokumente/{id}/datei`), `raeume`. Je Bereich: auflisten (Suche, Filter, Seiten), lesen, anlegen, ändern (PATCH), löschen.
+- **Export/Import:** `GET /{bereich}/export?format=csv|json`, `POST /{bereich}/import` (JSON-Array, CSV oder Datei). Bekannte `id` = aktualisieren, sonst neu anlegen; Fehler je Zeile. Dasselbe per Knopf unter Einstellungen → Export und Import.
+- **Schutz:** 120 Anfragen pro Minute und Schlüssel (`API_RATE_LIMIT`), jede Aktion im Aktivitätsprotokoll mit „(API: Schlüsselname)“.
+- **Vorführung:** `scripts/api-demo.ps1 -Key org_…` (PowerShell).
 
 ## Lokal starten
 

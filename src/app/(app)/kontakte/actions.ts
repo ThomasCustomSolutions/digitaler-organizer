@@ -4,44 +4,14 @@ import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { contactSchema } from "@/server/validation";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { canDelete, canEdit } from "@/server/access";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
 
-const opt = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => v || null);
 
-const contactSchema = z.object({
-  firstName: z.string().trim().min(1, "Bitte einen Vornamen oder Namen eingeben.").max(100),
-  lastName: z.string().trim().max(100).default(""),
-  company: opt(150),
-  email: z
-    .string()
-    .trim()
-    .max(200)
-    .refine((v) => !v || z.email().safeParse(v).success, "Die E-Mail-Adresse ist ungültig.")
-    .transform((v) => v || null),
-  phone: opt(50),
-  mobile: opt(50),
-  street: opt(150),
-  postalCode: opt(20),
-  city: opt(100),
-  birthday: z
-    .string()
-    .optional()
-    .transform((v) => (v ? new Date(v) : null)),
-  notes: opt(5000),
-  favorite: z
-    .string()
-    .optional()
-    .transform((v) => v === "on"),
-});
 
 export async function createContact(_: FormState, formData: FormData): Promise<FormState> {
   const user = await requirePermission("kontakte.anlegen");

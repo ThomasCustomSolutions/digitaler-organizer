@@ -4,6 +4,7 @@ import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { priorityEnum, statusEnum, todoSchema } from "@/server/validation";
 import { db } from "@/lib/db";
 import { requirePermission, type Actor } from "@/lib/session";
 import { canDelete, canEdit, listVisibleTo } from "@/server/access";
@@ -11,9 +12,7 @@ import type { FormState } from "@/app/(auth)/actions";
 import { documentIdsFromForm } from "@/server/event-links";
 import { grantAttachmentAccess, listMembers } from "@/server/documents";
 import { logActivity } from "@/server/activity";
-
-const statusEnum = z.enum(["OFFEN", "IN_ARBEIT", "ERLEDIGT"]);
-const priorityEnum = z.enum(["NIEDRIG", "MITTEL", "HOCH"]);
+import { moveListToTrash, type TrashData } from "@/server/todo-trash";
 
 async function editableList(listId: string, user: Actor) {
   return db.todoList.findFirst({ where: { id: listId, ...canEdit(user, "aufgaben") }, select: { id: true } });
@@ -45,23 +44,6 @@ export async function renameList(listId: string, formData: FormData) {
 /** Wie lange gelöschte Listen wiederhergestellt werden können */
 const TRASH_DAYS = 30;
 
-type TrashData = {
-  list: { id: string; name: string; color: string; createdAt: string };
-  shares: { userId: string; canEdit: boolean }[];
-  todos: {
-    id: string;
-    title: string;
-    notes: string | null;
-    status: "OFFEN" | "IN_ARBEIT" | "ERLEDIGT";
-    priority: "NIEDRIG" | "MITTEL" | "HOCH";
-    dueDate: string | null;
-    completedAt: string | null;
-    position: number;
-    assigneeId: string | null;
-    createdById: string;
-    createdAt: string;
-  }[];
-};
 
 /**
  * Löscht eine Liste. Vorher wird ein Schnappschuss im Papierkorb abgelegt,
@@ -74,31 +56,7 @@ export async function deleteList(listId: string) {
     include: { shares: true, todos: true },
   });
   if (!list) redirect("/aufgaben");
-  const data: TrashData = {
-    list: { id: list.id, name: list.name, color: list.color, createdAt: list.createdAt.toISOString() },
-    shares: list.shares.map((s) => ({ userId: s.userId, canEdit: s.canEdit })),
-    todos: list.todos.map((t) => ({
-      id: t.id,
-      title: t.title,
-      notes: t.notes,
-      status: t.status,
-      priority: t.priority,
-      dueDate: t.dueDate?.toISOString() ?? null,
-      completedAt: t.completedAt?.toISOString() ?? null,
-      position: t.position,
-      assigneeId: t.assigneeId,
-      createdById: t.createdById,
-      createdAt: t.createdAt.toISOString(),
-    })),
-  };
-  await db.$transaction([
-    db.todoListTrash.upsert({
-      where: { id: list.id },
-      create: { id: list.id, ownerId: list.ownerId, name: list.name, data },
-      update: { name: list.name, data, deletedAt: new Date() },
-    }),
-    db.todoList.delete({ where: { id: listId } }),
-  ]);
+  await moveListToTrash(list);
   await logActivity({
     actor: user,
     action: "geloescht",
@@ -283,15 +241,6 @@ export async function setTodoStatus(todoId: string, status: z.infer<typeof statu
   revalidatePath("/");
 }
 
-const todoSchema = z.object({
-  title: z.string().trim().min(1, "Bitte einen Titel eingeben.").max(200),
-  notes: z.string().trim().max(5000).optional(),
-  status: statusEnum,
-  priority: priorityEnum,
-  dueDate: z.string().optional(),
-  assigneeId: z.string().optional(),
-  listId: z.string().min(1),
-});
 
 export async function updateTodo(todoId: string, _: FormState, formData: FormData): Promise<FormState> {
   const tr = await getT();

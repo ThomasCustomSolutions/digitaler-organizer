@@ -14,6 +14,7 @@ import { findPlace } from "@/server/weather";
 import { logActivity } from "@/server/activity";
 import { WIDGETS, normalizeLayout } from "@/lib/dashboard";
 import type { FormState } from "@/app/(auth)/actions";
+import { generateKey } from "@/server/api/core";
 
 const opt = (max: number) =>
   z
@@ -173,4 +174,51 @@ export async function saveDashboardLayout(layout: unknown) {
   await db.user.update({ where: { id: user.id }, data: { dashboardLayout: normalizeLayout(layout) } });
   revalidatePath("/");
   revalidatePath("/big-screen");
+}
+
+/** Hat der Nutzer überhaupt ein API-Recht? Nur dann darf er Schlüssel anlegen. */
+const hasApiAccess = (perms: Set<string>) => [...perms].some((p) => p.startsWith("api."));
+
+const apiKeySchema = z.object({
+  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(60),
+  canWrite: z
+    .string()
+    .optional()
+    .transform((v) => v === "on"),
+  days: z.enum(["30", "90", "365", "0"]).default("90"),
+});
+
+/** Neuen API-Schlüssel anlegen. Der Schlüssel wird nur in dieser Antwort einmal gezeigt. */
+export async function createApiKey(_: (FormState & { key?: string }) | undefined, formData: FormData): Promise<FormState & { key?: string }> {
+  const tr = await getT();
+  const user = await requireUser();
+  if (!hasApiAccess(user.perms)) return { error: tr("Du hast keinen API-Zugriff. Ein Admin kann ihn unter Nutzerverwaltung → Rechte freigeben.") };
+  const parsed = apiKeySchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  const active = await db.apiKey.count({ where: { userId: user.id, revokedAt: null } });
+  if (active >= 10) return { error: tr("Höchstens {n} aktive Schlüssel. Bitte erst einen widerrufen.", { n: 10 }) };
+  const { raw, hash, prefix } = generateKey();
+  const days = Number(parsed.data.days);
+  await db.apiKey.create({
+    data: {
+      name: parsed.data.name,
+      canWrite: parsed.data.canWrite,
+      expiresAt: days ? new Date(Date.now() + days * 86_400_000) : null,
+      hash,
+      prefix,
+      userId: user.id,
+    },
+  });
+  await logActivity({ actor: user, action: "api_schluessel", area: "konto", title: parsed.data.name });
+  revalidatePath("/einstellungen");
+  return { key: raw, message: tr("Schlüssel angelegt.") };
+}
+
+export async function revokeApiKey(id: string) {
+  const user = await requireUser();
+  const key = await db.apiKey.findFirst({ where: { id, userId: user.id, revokedAt: null } });
+  if (!key) return;
+  await db.apiKey.update({ where: { id }, data: { revokedAt: new Date() } });
+  await logActivity({ actor: user, action: "api_widerrufen", area: "konto", title: key.name });
+  revalidatePath("/einstellungen");
 }

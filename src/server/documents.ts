@@ -1,8 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
-import type { Actor } from "@/lib/session";
-import { canShare } from "@/server/access";
+import { can, type Actor } from "@/lib/session";
+import { canDelete, canEdit, canShare } from "@/server/access";
 import { storage } from "@/server/storage";
 import { allowedMimeType } from "@/lib/file-types";
 import { logActivity } from "@/server/activity";
@@ -77,3 +77,11 @@ export async function listMembers(listId: string) {
   const l = await db.todoList.findUnique({ where: { id: listId }, select: { ownerId: true, shares: { select: { userId: true } } } });
   return l ? [l.ownerId, ...l.shares.map((s) => s.userId)] : [];
 }
+
+/** Wer darf dieses Dokument bearbeiten? Vorlagen: nur mit Recht "vorlagen". */
+export const editWhere = (user: Actor) => ({
+  OR: [{ AND: [{ isTemplate: false }, canEdit(user, "dokumente")] }, ...(can(user, "vorlagen") ? [{ isTemplate: true }] : [])],
+});
+export const deleteWhere = (user: Actor) => ({
+  OR: [{ AND: [{ isTemplate: false }, canDelete(user, "dokumente")] }, ...(can(user, "vorlagen") ? [{ isTemplate: true }] : [])],
+});

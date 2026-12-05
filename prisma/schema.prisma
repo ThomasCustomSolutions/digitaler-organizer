@@ -72,6 +72,7 @@ model User {
   documents         Document[]
   documentShares    DocumentShare[]
   pushSubscriptions PushSubscription[]
+  apiKeys           ApiKey[]
 
   @@map("user")
 }
@@ -405,4 +406,28 @@ model ActivityLog {
 
   @@index([createdAt])
   @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// REST-API (/api/v1)
+// ---------------------------------------------------------------------------
+
+/// Persönlicher API-Schlüssel. Gespeichert wird nur der SHA-256-Hash, der Schlüssel
+/// selbst wird beim Anlegen genau einmal angezeigt.
+model ApiKey {
+  id         String    @id @default(cuid())
+  name       String
+  /// Erste Zeichen des Schlüssels zum Wiedererkennen, z. B. "org_k3Jx…"
+  prefix     String
+  hash       String    @unique
+  /// false = nur lesen/exportieren
+  canWrite   Boolean   @default(false)
+  expiresAt  DateTime?
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
 }

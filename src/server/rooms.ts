@@ -63,3 +63,18 @@ export async function roomConflict(
   }
   return null;
 }
+
+/** Raum prüfen: muss existieren und zur Zeit frei sein. Liefert eine Fehlermeldung oder null. */
+export async function checkRoom(
+  d: { roomId: string | null; start: Date; end: Date; recurrence: string | null; recurrenceUntil: Date | null },
+  eventId?: string,
+) {
+  const tr = await getT();
+  if (!d.roomId) return null;
+  const room = await db.room.findUnique({ where: { id: d.roomId }, select: { name: true } });
+  if (!room) return tr("Der gewählte Raum existiert nicht mehr.");
+  const clash = await roomConflict(d.roomId, d, eventId);
+  return clash
+    ? tr("{name} ist am {v1} schon belegt. Bitte einen freien Raum wählen.", { name: room.name, v1: tr.fmt(clash, "d. MMMM yyyy 'um' HH:mm") })
+    : null;
+}

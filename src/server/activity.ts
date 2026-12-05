@@ -28,6 +28,10 @@ export const ACTIONS = {
   gesperrt: "gesperrt",
   entsperrt: "entsperrt",
   demo: "Demodaten eingefügt",
+  importiert: "importiert",
+  exportiert: "exportiert",
+  api_schluessel: "API-Schlüssel angelegt",
+  api_widerrufen: "API-Schlüssel widerrufen",
 } as const;
 export type Action = keyof typeof ACTIONS;
 
