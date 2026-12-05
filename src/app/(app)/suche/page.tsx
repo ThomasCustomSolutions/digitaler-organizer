@@ -79,7 +79,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
           <Section title="Dokumente" icon={<FileText className="size-4 text-accent" />} count={r.documents.length}>
             {r.documents.map((d) => (
               <Row key={d.id} href={`/dokumente/${d.id}`} title={d.name}>
-                {d.folder || "Oberste Ebene"}
+                {d.isTemplate ? "Vorlage" : d.folder || "Ohne Ordner"}
                 {d.tags.length > 0 && ` · ${d.tags.map((t) => `#${t}`).join(" ")}`}
               </Row>
             ))}

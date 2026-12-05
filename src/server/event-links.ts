@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
-import { canSee } from "@/server/access";
+import { canSee, canSeeDocument } from "@/server/access";
 import type { LinkOption } from "@/components/link-picker";
 
 type ContactLike = {
@@ -15,7 +15,7 @@ type ContactLike = {
   phone?: string | null;
   mobile?: string | null;
 };
-type DocLike = { id: string; name: string; folder: string };
+type DocLike = { id: string; name: string; folder: string; isTemplate?: boolean };
 
 export const contactOption = (c: ContactLike): LinkOption => ({
   id: c.id,
@@ -24,7 +24,11 @@ export const contactOption = (c: ContactLike): LinkOption => ({
   // Zusätzlich durchsuchbar (PLZ, Ort, E-Mail, Telefon), wird nicht angezeigt
   search: [c.email, c.phone, c.mobile].filter(Boolean).join(" "),
 });
-export const documentOption = (d: DocLike): LinkOption => ({ id: d.id, label: d.name, sub: d.folder || null });
+export const documentOption = (d: DocLike): LinkOption => ({
+  id: d.id,
+  label: d.name,
+  sub: d.isTemplate ? "Vorlage" : d.folder || null,
+});
 
 const contactSelect = {
   id: true,
@@ -37,7 +41,7 @@ const contactSelect = {
   phone: true,
   mobile: true,
 } as const;
-const docSelect = { id: true, name: true, folder: true } as const;
+const docSelect = { id: true, name: true, folder: true, isTemplate: true } as const;
 
 /** Auswahl für den Termin-Dialog: alle Kontakte und Dokumente, die der Nutzer sehen darf. */
 export async function linkOptions(user: Actor) {
@@ -50,7 +54,7 @@ export async function linkOptions(user: Actor) {
         })
       : null,
     can(user, "dokumente.sehen")
-      ? db.document.findMany({ where: canSee(user, "dokumente"), select: docSelect, orderBy: { name: "asc" } })
+      ? db.document.findMany({ where: canSeeDocument(user), select: docSelect, orderBy: { name: "asc" } })
       : null,
   ]);
   return { contacts: contacts?.map(contactOption) ?? null, documents: documents?.map(documentOption) ?? null };
@@ -68,13 +72,67 @@ export async function visibleLinks(user: Actor, eventId: string) {
       : [],
     can(user, "dokumente.sehen")
       ? db.document.findMany({
-          where: { AND: [canSee(user, "dokumente"), { events: { some: { id: eventId } } }] },
+          where: { AND: [canSeeDocument(user), { events: { some: { id: eventId } } }] },
           select: docSelect,
           orderBy: { name: "asc" },
         })
       : [],
   ]);
-  return { contacts: contacts.map(contactOption), documents: documents.map(documentOption) };
+  return {
+    contacts: contacts.map(contactOption),
+    documents: documents.map(documentOption),
+    lockedDocuments: await lockedDocuments(user, { events: { some: { id: eventId } } }, documents.length),
+  };
+}
+
+/**
+ * Anhänge, die der Nutzer nicht sehen darf: nur Anzahl und Besitzer, kein Dateiname.
+ * So weiß man, dass es Unterlagen gibt, und wen man fragen kann.
+ */
+export async function lockedDocuments(user: Actor, link: object, visibleCount: number) {
+  if (!can(user, "dokumente.sehen")) return [];
+  const all = await db.document.findMany({ where: link, select: { id: true, owner: { select: { name: true } } } });
+  if (all.length <= visibleCount) return [];
+  const visible = new Set(
+    (await db.document.findMany({ where: { AND: [canSeeDocument(user), link] }, select: { id: true } })).map((d) => d.id),
+  );
+  const byOwner = new Map<string, number>();
+  for (const d of all) if (!visible.has(d.id)) byOwner.set(d.owner.name, (byOwner.get(d.owner.name) ?? 0) + 1);
+  return [...byOwner].map(([owner, count]) => ({ owner, count }));
+}
+
+/** Auswahl und sichtbare Anhänge einer Aufgabe. */
+export async function todoDocumentLinks(user: Actor, todoId: string) {
+  if (!can(user, "dokumente.sehen")) return null;
+  const link = { todos: { some: { id: todoId } } };
+  const [options, selected] = await Promise.all([
+    db.document.findMany({ where: canSeeDocument(user), select: docSelect, orderBy: { name: "asc" } }),
+    db.document.findMany({ where: { AND: [canSeeDocument(user), link] }, select: docSelect, orderBy: { name: "asc" } }),
+  ]);
+  return {
+    options: options.map(documentOption),
+    selected: selected.map(documentOption),
+    locked: await lockedDocuments(user, link, selected.length),
+  };
+}
+
+/** Dokument-ids aus dem Formular, die der Nutzer sehen darf, plus bestehende, die er nicht sieht. */
+export async function documentIdsFromForm(user: Actor, formData: FormData, link?: object) {
+  if (!can(user, "dokumente.sehen")) return null;
+  const chosen = await db.document.findMany({
+    where: { AND: [canSeeDocument(user), { id: { in: ids(formData, "documentIds") } }] },
+    select: { id: true },
+  });
+  let hidden: { id: string }[] = [];
+  if (link) {
+    const [all, seen] = await Promise.all([
+      db.document.findMany({ where: link, select: { id: true } }),
+      db.document.findMany({ where: { AND: [canSeeDocument(user), link] }, select: { id: true } }),
+    ]);
+    const v = new Set(seen.map((x) => x.id));
+    hidden = all.filter((x) => !v.has(x.id));
+  }
+  return [...chosen, ...hidden];
 }
 
 const ids = (formData: FormData, key: string) =>
@@ -95,7 +153,7 @@ export async function linksFromForm(user: Actor, formData: FormData, eventId?: s
       : [],
     can(user, "dokumente.sehen")
       ? db.document.findMany({
-          where: { AND: [canSee(user, "dokumente"), { id: { in: ids(formData, "documentIds") } }] },
+          where: { AND: [canSeeDocument(user), { id: { in: ids(formData, "documentIds") } }] },
           select: { id: true },
         })
       : [],
@@ -113,7 +171,7 @@ export async function linksFromForm(user: Actor, formData: FormData, eventId?: s
         select: { id: true },
       }),
       db.document.findMany({
-        where: { AND: [canSee(user, "dokumente"), { events: { some: { id: eventId } } }] },
+        where: { AND: [canSeeDocument(user), { events: { some: { id: eventId } } }] },
         select: { id: true },
       }),
     ]);

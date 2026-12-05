@@ -5,21 +5,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/session";
-import { canDelete, canEdit } from "@/server/access";
-import { MAX_FILE_BYTES, storage } from "@/server/storage";
+import { can, requirePermission, type Actor } from "@/lib/session";
+import { canDelete, canEdit, canSeeDocument } from "@/server/access";
+import { storage } from "@/server/storage";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
-
-/** "Steuern / 2026/" -> "Steuern/2026" */
-function normalizeFolder(v: unknown) {
-  return String(v ?? "")
-    .split("/")
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .join("/")
-    .slice(0, 200);
-}
+import { normalizeFolder, saveUpload } from "@/server/documents";
+import { checkFiles } from "@/lib/file-types";
+import { documentOption } from "@/server/event-links";
+import type { LinkOption } from "@/components/link-picker";
 
 function parseTags(v: unknown) {
   return [
@@ -33,32 +27,46 @@ function parseTags(v: unknown) {
   ].slice(0, 20);
 }
 
+const filesOf = (formData: FormData) =>
+  formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+
+/** Wer darf dieses Dokument bearbeiten? Vorlagen: nur mit Recht "vorlagen". */
+const editWhere = (user: Actor) => ({
+  OR: [{ AND: [{ isTemplate: false }, canEdit(user, "dokumente")] }, ...(can(user, "vorlagen") ? [{ isTemplate: true }] : [])],
+});
+const deleteWhere = (user: Actor) => ({
+  OR: [{ AND: [{ isTemplate: false }, canDelete(user, "dokumente")] }, ...(can(user, "vorlagen") ? [{ isTemplate: true }] : [])],
+});
+
 export async function uploadDocuments(_: FormState, formData: FormData): Promise<FormState> {
   const user = await requirePermission("dokumente.anlegen");
-  const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  const files = filesOf(formData);
   if (files.length === 0) return { error: "Bitte mindestens eine Datei auswählen." };
-  const tooBig = files.find((f) => f.size > MAX_FILE_BYTES);
-  if (tooBig) return { error: `„${tooBig.name}“ ist größer als 20 MB.` };
+  const err = checkFiles(files);
+  if (err) return { error: err };
 
-  const folder = normalizeFolder(formData.get("folder"));
+  const isTemplate = formData.get("vorlage") === "1";
+  if (isTemplate && !can(user, "vorlagen")) return { error: "Keine Berechtigung für Vorlagen." };
+  const folder = isTemplate ? "" : normalizeFolder(formData.get("folder"));
   const tags = parseTags(formData.get("tags"));
 
-  for (const file of files) {
-    const storageKey = `${user.id}/${randomUUID()}`;
-    const mimeType = file.type || "application/octet-stream";
-    const doc = await db.document.create({
-      data: { name: file.name.slice(0, 255), folder, tags, mimeType, size: file.size, storageKey, ownerId: user.id },
-    });
-    try {
-      await storage.put(storageKey, doc.id, Buffer.from(await file.arrayBuffer()), mimeType);
-    } catch (e) {
-      await db.document.delete({ where: { id: doc.id } });
-      throw e;
-    }
-    await logActivity({ actor: user, action: "hochgeladen", area: "dokumente", title: doc.name, targetId: doc.id });
-  }
+  for (const file of files) await saveUpload(user, file, { folder, tags, isTemplate });
   revalidatePath("/dokumente");
-  redirect(`/dokumente${folder ? `?ordner=${encodeURIComponent(folder)}` : ""}`);
+  redirect(isTemplate ? "/dokumente?vorlagen" : `/dokumente${folder ? `?ordner=${encodeURIComponent(folder)}` : ""}`);
+}
+
+/** Hochladen direkt aus einem Termin oder einer Aufgabe. Gibt die neue Auswahl-Option zurück. */
+export async function uploadAttachment(formData: FormData): Promise<{ error: string } | { options: LinkOption[] }> {
+  const user = await requirePermission("dokumente.anlegen");
+  const files = filesOf(formData);
+  if (files.length === 0) return { error: "Bitte eine Datei auswählen." };
+  const err = checkFiles(files);
+  if (err) return { error: err };
+  const folder = normalizeFolder(formData.get("folder"));
+  const options: LinkOption[] = [];
+  for (const file of files) options.push(documentOption(await saveUpload(user, file, { folder })));
+  revalidatePath("/dokumente");
+  return { options };
 }
 
 const metaSchema = z.object({
@@ -67,15 +75,15 @@ const metaSchema = z.object({
 });
 
 export async function updateDocument(id: string, _: FormState, formData: FormData): Promise<FormState> {
-  const user = await requirePermission("dokumente.anlegen");
+  const user = await requirePermission("dokumente.sehen");
   const parsed = metaSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const res = await db.document.updateMany({
-    where: { id, ...canEdit(user, "dokumente") },
+    where: { AND: [{ id }, editWhere(user)] },
     data: {
       name: parsed.data.name,
       description: parsed.data.description || null,
-      folder: normalizeFolder(formData.get("folder")),
+      ...(formData.has("folder") && { folder: normalizeFolder(formData.get("folder")) }),
       tags: parseTags(formData.get("tags")),
     },
   });
@@ -85,14 +93,51 @@ export async function updateDocument(id: string, _: FormState, formData: FormDat
   return { message: "Gespeichert." };
 }
 
-export async function deleteDocument(id: string) {
+/** Dokument per Ziehen in einen anderen Ordner legen. */
+export async function moveDocument(id: string, folder: string): Promise<{ error?: string }> {
   const user = await requirePermission("dokumente.anlegen");
-  const doc = await db.document.findFirst({ where: { id, ...canDelete(user, "dokumente") } });
+  const res = await db.document.updateMany({
+    where: { AND: [{ id, isTemplate: false }, canEdit(user, "dokumente")] },
+    data: { folder: normalizeFolder(folder) },
+  });
+  if (res.count === 0) return { error: "Keine Berechtigung, dieses Dokument zu verschieben." };
+  revalidatePath("/dokumente");
+  return {};
+}
+
+/** Vorlage als eigene Kopie in „Meine Dokumente“ ablegen. */
+export async function copyTemplate(id: string) {
+  const user = await requirePermission("dokumente.anlegen");
+  const t = await db.document.findFirst({ where: { AND: [{ id }, canSeeDocument(user)] } });
+  if (!t) redirect("/dokumente");
+  const data = await storage.get(t.storageKey, t.id);
+  if (!data) redirect(`/dokumente/${id}`);
+  const storageKey = `${user.id}/${randomUUID()}`;
+  const copy = await db.document.create({
+    data: {
+      name: t.name,
+      description: t.description,
+      tags: t.tags,
+      mimeType: t.mimeType,
+      size: t.size,
+      storageKey,
+      ownerId: user.id,
+    },
+  });
+  await storage.put(storageKey, copy.id, Buffer.from(data), t.mimeType);
+  await logActivity({ actor: user, action: "angelegt", area: "dokumente", title: `${t.name} (Kopie)`, targetId: copy.id });
+  revalidatePath("/dokumente");
+  redirect(`/dokumente/${copy.id}`);
+}
+
+export async function deleteDocument(id: string) {
+  const user = await requirePermission("dokumente.sehen");
+  const doc = await db.document.findFirst({ where: { AND: [{ id }, deleteWhere(user)] } });
   if (doc) {
     await storage.remove(doc.storageKey);
     await db.document.delete({ where: { id } });
     await logActivity({ actor: user, action: "geloescht", area: "dokumente", title: doc.name, targetId: id });
   }
   revalidatePath("/dokumente");
-  redirect("/dokumente");
+  redirect(doc?.isTemplate ? "/dokumente?vorlagen" : "/dokumente");
 }

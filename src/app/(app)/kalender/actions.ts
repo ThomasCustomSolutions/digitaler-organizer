@@ -10,6 +10,7 @@ import { linksFromForm } from "@/server/event-links";
 import { defaultSeriesEnd, isRecurrence, nextReminderAt } from "@/lib/recurrence";
 import { fmt } from "@/lib/format";
 import type { FormState } from "@/app/(auth)/actions";
+import { eventParticipants, grantAttachmentAccess } from "@/server/documents";
 import { logActivity } from "@/server/activity";
 import { isCategory } from "@/lib/categories";
 import { roomBookings, roomConflict } from "@/server/rooms";
@@ -122,6 +123,7 @@ export async function createEvent(_: FormState, formData: FormData): Promise<For
       documents: { connect: links.documents },
     },
   });
+  await grantAttachmentAccess(user, links.documents.map((d) => d.id), await eventParticipants(ev.id));
   await logActivity({ actor: user, action: "angelegt", area: "kalender", title: ev.title, targetId: ev.id });
   revalidatePath("/kalender");
   redirect(`/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`);
@@ -149,6 +151,7 @@ export async function updateEvent(id: string, _: FormState, formData: FormData):
       documents: { set: links.documents },
     },
   });
+  await grantAttachmentAccess(user, links.documents.map((d) => d.id), await eventParticipants(id));
   await logActivity({ actor: user, action: "geaendert", area: "kalender", title: parsed.data.title, targetId: id });
   revalidatePath("/kalender");
   redirect(backTarget(formData, `/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`));

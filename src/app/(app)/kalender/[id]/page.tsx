@@ -103,8 +103,14 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
         readOnly={readOnly}
         links={{
           contacts: section(options.contacts, linked.contacts),
-          documents: section(options.documents, linked.documents),
+          documents: (() => {
+            const sec = section(options.documents, linked.documents);
+            return sec || linked.lockedDocuments.length
+              ? { options: sec?.options ?? [], selected: sec?.selected ?? [], locked: linked.lockedDocuments }
+              : null;
+          })(),
           canCreateContact: can(user, "kontakte.anlegen"),
+          canUploadDocument: can(user, "dokumente.anlegen"),
         }}
         rooms={rooms}
         eventId={e.id}

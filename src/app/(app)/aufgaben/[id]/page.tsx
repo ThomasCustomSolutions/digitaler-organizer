@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
+import { todoDocumentLinks } from "@/server/event-links";
 import { canEdit, canSee, permissionOf } from "@/server/access";
 import { PageHeader } from "@/components/ui";
 import { toDateInput } from "@/lib/format";
@@ -37,6 +38,8 @@ export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) 
     orderBy: { name: "asc" },
   });
 
+  const documents = await todoDocumentLinks(user, todo.id);
+
   return (
     <DetailShell backHref={`/aufgaben?liste=${todo.listId}`} className="max-w-2xl">
       <PageHeader
@@ -56,6 +59,8 @@ export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) 
         readOnly={readOnly}
         lists={lists}
         people={people}
+        documents={documents && (!readOnly || documents.selected.length || documents.locked.length) ? documents : null}
+        canUploadDocument={can(user, "dokumente.anlegen")}
         todo={{
           id: todo.id,
           title: todo.title,

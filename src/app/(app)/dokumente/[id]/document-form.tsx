@@ -5,12 +5,15 @@ import { useActionState } from "react";
 import { updateDocument } from "../actions";
 import { ErrorText, Field, Input, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { FolderSelect } from "@/components/folder-select";
 
 export function DocumentForm({
   id,
   values,
   folders,
+  template = false,
 }: {
+  template?: boolean;
   id: string;
   values: { name: string; description: string; folder: string; tags: string };
   folders: string[];
@@ -21,15 +24,12 @@ export function DocumentForm({
       <Field label="Name" className="sm:col-span-2">
         <Input name="name" defaultValue={values.name} required maxLength={255} />
       </Field>
-      <Field label="Ordner">
-        <Input name="folder" list="folders" defaultValue={values.folder} />
-        <datalist id="folders">
-          {folders.map((f) => (
-            <option key={f} value={f} />
-          ))}
-        </datalist>
-      </Field>
-      <Field label="Schlagwörter" hint="Mit Komma trennen">
+      {!template && (
+        <Field label="Ordner">
+          <FolderSelect folders={folders} defaultValue={values.folder} />
+        </Field>
+      )}
+      <Field label="Schlagwörter" hint="Mit Komma trennen" className={template ? "sm:col-span-2" : undefined}>
         <Input name="tags" defaultValue={values.tags} />
       </Field>
       <Field label="Beschreibung" className="sm:col-span-2">

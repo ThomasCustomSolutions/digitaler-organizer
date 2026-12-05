@@ -465,10 +465,11 @@ async function fillBase(ownerId: string): Promise<boolean> {
     data: Buffer;
     description?: string;
     share?: boolean;
+    template?: boolean;
   }[] = [
     {
       name: "Projektplan Organizer.pdf",
-      folder: "Projekte/Organizer",
+      folder: "Organizer",
       tags: ["projekt", "plan"],
       mimeType: "application/pdf",
       description: "Meilensteine bis zur Abgabe",
@@ -493,7 +494,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
     },
     {
       name: "Rechnung 2026-117.pdf",
-      folder: "Finanzen/2026",
+      folder: "Finanzen 2026",
       tags: ["rechnung"],
       mimeType: "application/pdf",
       data: makePdf("Rechnung 2026-117", [
@@ -505,7 +506,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
     },
     {
       name: "Reisekosten November.csv",
-      folder: "Finanzen/2026",
+      folder: "Finanzen 2026",
       tags: ["reisekosten", "tabelle"],
       mimeType: "text/csv",
       data: Buffer.from(
@@ -526,15 +527,16 @@ async function fillBase(ownerId: string): Promise<boolean> {
     },
     {
       name: "Vorlage Besprechung.txt",
-      folder: "Vorlagen",
-      tags: ["vorlage"],
+      folder: "",
+      tags: ["vorlage", "besprechung"],
       mimeType: "text/plain",
-      share: true,
+      template: true,
+      description: "Zentrale Vorlage für Besprechungsnotizen",
       data: Buffer.from("Besprechung am:\nTeilnehmende:\n\n1. Stand\n2. Offene Punkte\n3. Nächste Schritte\n"),
     },
     {
       name: "Packliste Messe.txt",
-      folder: "Projekte/Messe",
+      folder: "Messe",
       tags: ["messe", "liste"],
       mimeType: "text/plain",
       data: Buffer.from("Roll-up, Flyer (200 Stück), Laptop, Ladekabel, Visitenkarten, Namensschilder\n"),
@@ -552,6 +554,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
         size: d.data.byteLength,
         storageKey,
         ownerId,
+        isTemplate: d.template ?? false,
         shares: d.share ? { create: shareAll(false) } : undefined,
       },
     });

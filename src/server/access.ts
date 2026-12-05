@@ -23,6 +23,16 @@ export function canSee(a: Actor, m: Module) {
   return { OR: [{ ownerId: a.id }, { shares: { some: { userId: a.id } } }] };
 }
 
+/**
+ * Dokumente lesen: eigene/freigegebene (siehe canSee) und zentrale Vorlagen.
+ * Vorlagen sieht jeder, der Dokumente sehen darf.
+ */
+export function canSeeDocument(a: Actor) {
+  if (!has(a, "dokumente", "sehen")) return NONE;
+  if (has(a, "dokumente", "alle")) return {};
+  return { OR: [{ ownerId: a.id }, { shares: { some: { userId: a.id } } }, { isTemplate: true }] };
+}
+
 /** Termine: öffentliche Termine sind immer sichtbar. */
 export function canSeeEvent(a: Actor) {
   if (has(a, "kalender", "alle")) return {};

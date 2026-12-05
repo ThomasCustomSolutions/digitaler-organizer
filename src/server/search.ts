@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
-import { canSee, canSeeEvent } from "@/server/access";
+import { canSee, canSeeEvent, canSeeDocument } from "@/server/access";
 import { searchTeam } from "@/server/team";
 
 const ci = (t: string) => ({ contains: t, mode: "insensitive" as const });
@@ -46,7 +46,7 @@ export async function searchAll(user: Actor, q: string, take = 20) {
       ? db.document.findMany({
           where: {
             AND: [
-              canSee(user, "dokumente"),
+              canSeeDocument(user),
               ...terms.map((t) => ({
                 OR: [{ name: ci(t) }, { description: ci(t) }, { folder: ci(t) }, { tags: { has: t.toLowerCase() } }],
               })),

@@ -37,6 +37,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
           contacts: options.contacts && { options: options.contacts, selected: pre(options.contacts, kontakt) },
           documents: options.documents && { options: options.documents, selected: pre(options.documents, dokument) },
           canCreateContact: can(user, "kontakte.anlegen"),
+          canUploadDocument: can(user, "dokumente.anlegen"),
         }}
         rooms={rooms}
         values={{

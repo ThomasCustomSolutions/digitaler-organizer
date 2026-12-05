@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { requirePermission, type Actor } from "@/lib/session";
 import { canDelete, canEdit, listVisibleTo } from "@/server/access";
 import type { FormState } from "@/app/(auth)/actions";
+import { documentIdsFromForm } from "@/server/event-links";
+import { grantAttachmentAccess, listMembers } from "@/server/documents";
 import { logActivity } from "@/server/activity";
 
 const statusEnum = z.enum(["OFFEN", "IN_ARBEIT", "ERLEDIGT"]);
@@ -305,9 +307,14 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
     if (!ok) assigneeId = null;
   }
 
+  const documents = formData.has("hasDocuments")
+    ? await documentIdsFromForm(user, formData, { todos: { some: { id: todoId } } })
+    : null;
+
   await db.todo.update({
     where: { id: todoId },
     data: {
+      ...(documents && { documents: { set: documents } }),
       title: d.title,
       notes: d.notes || null,
       status: d.status,
@@ -318,6 +325,7 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
       completedAt: d.status === "ERLEDIGT" ? (todo.completedAt ?? new Date()) : null,
     },
   });
+  if (documents) await grantAttachmentAccess(user, documents.map((x) => x.id), await listMembers(d.listId));
   await logActivity({ actor: user, action: "geaendert", area: "aufgaben", title: d.title, targetId: todoId });
   revalidatePath("/aufgaben");
   redirect(`/aufgaben?liste=${d.listId}`);

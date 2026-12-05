@@ -106,9 +106,9 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   await step('documents', async () => {
     fs.writeFileSync(`${S}/Rechnung-Dezember.txt`, 'Rechnung 123');
     await page.goto(B + '/dokumente');
-    await page.getByRole('button', { name: 'Hochladen' }).click();
     await page.setInputFiles('input[name=files]', [`${S}/Rechnung-Dezember.txt`, path.join(__dirname, '../public/icons/icon-512.png')]);
-    await page.fill('input[name=folder]', 'Finanzen / 2026');
+    await page.selectOption('select[name=folder]', '__neu__');
+    await page.fill('input[name=folder]', 'Finanzen 2026');
     await page.fill('input[name=tags]', 'Rechnung, wichtig');
     await page.locator('form button[type=submit]').click();
     await page.waitForURL('**/dokumente?ordner=*');

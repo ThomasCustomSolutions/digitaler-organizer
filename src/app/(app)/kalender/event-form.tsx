@@ -9,6 +9,8 @@ import { REMINDER_UNITS, reminderOptions, splitReminder } from "@/lib/reminders"
 import { RECURRENCES, recurrenceLabel } from "@/lib/recurrence";
 import { CATEGORIES } from "@/lib/categories";
 import { QuickContactDialog } from "@/components/quick-contact";
+import { AttachmentUploadDialog } from "@/components/attachment-upload";
+import { LockedAttachments } from "@/components/locked-attachments";
 import { RoomPicker, type RoomOption } from "@/components/room-picker";
 import type { FormState } from "@/app/(auth)/actions";
 import { LinkPicker, type LinkOption } from "@/components/link-picker";
@@ -20,9 +22,11 @@ const valid = (d: Date) => !isNaN(d.getTime());
 
 export type EventLinks = {
   contacts: { options: LinkOption[]; selected: LinkOption[] } | null;
-  documents: { options: LinkOption[]; selected: LinkOption[] } | null;
+  documents: { options: LinkOption[]; selected: LinkOption[]; locked?: { owner: string; count: number }[] } | null;
   /** Darf Kontakte anlegen (Knopf „Neu anlegen“ im Popup) */
   canCreateContact?: boolean;
+  /** Darf Dateien hochladen (Knopf „Datei hochladen“) */
+  canUploadDocument?: boolean;
 };
 
 export type EventValues = {
@@ -246,7 +250,11 @@ export function EventForm({
           {links?.documents && (
             <LinkField
               label="Dokumente"
-              hint={readOnly ? undefined : "Unterlagen zum Termin, z. B. Einladung oder Rechnung."}
+              hint={
+                readOnly
+                  ? undefined
+                  : "Unterlagen zum Termin. Alle, mit denen der Termin geteilt ist, dürfen deine angehängten Dateien lesen."
+              }
             >
               <LinkPicker
                 name="documentIds"
@@ -256,7 +264,11 @@ export function EventForm({
                 selected={links.documents.selected}
                 readOnly={readOnly}
                 empty="Keine Dokumente verknüpft"
+                CreateDialog={links.canUploadDocument ? AttachmentUploadDialog : undefined}
+                createLabel="Neue Datei hochladen"
+                createHint="Datei hochladen und anhängen"
               />
+              <LockedAttachments locked={links.documents.locked} />
             </LinkField>
           )}
           <Field label="Beschreibung" className="sm:col-span-2">

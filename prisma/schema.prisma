@@ -307,6 +307,8 @@ model Todo {
   assignee    User?        @relation("TodoAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   createdById String
   createdBy   User         @relation("TodoCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  /// Angehängte Dateien
+  documents   Document[]   @relation("TodoDocuments")
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -322,8 +324,10 @@ model Document {
   id          String          @id @default(cuid())
   name        String
   description String?
-  /// Ordnerpfad, z. B. "Steuern/2026". Leer = oberste Ebene
+  /// Ordnername (eine Ebene), z. B. "Steuern 2026". Leer = ohne Ordner
   folder      String          @default("")
+  /// Zentrale Vorlage: für alle mit Dokumente-Leserecht sichtbar, pflegbar mit Recht "vorlagen"
+  isTemplate  Boolean         @default(false)
   tags        String[]
   mimeType    String
   size        Int
@@ -333,10 +337,12 @@ model Document {
   shares      DocumentShare[]
   file        DocumentFile?
   events      Event[]         @relation("EventDocuments")
+  todos       Todo[]          @relation("TodoDocuments")
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
   @@index([ownerId, folder])
+  @@index([isTemplate])
 }
 
 /// Dateiinhalt, getrennt gespeichert, damit Listen die Bytes nicht laden.

@@ -8,6 +8,9 @@ import { buttonClass, Card, ErrorText, Field, Input, Select, Textarea } from "@/
 import { DateInput } from "@/components/date-time";
 import { SubmitButton } from "@/components/submit-button";
 import { priorityLabel, statusLabel } from "@/lib/todo-labels";
+import { LinkPicker, type LinkOption } from "@/components/link-picker";
+import { AttachmentUploadDialog } from "@/components/attachment-upload";
+import { LockedAttachments } from "@/components/locked-attachments";
 
 type Props = {
   todo: {
@@ -23,9 +26,11 @@ type Props = {
   lists: { id: string; name: string }[];
   people: { id: string; name: string }[];
   readOnly: boolean;
+  documents: { options: LinkOption[]; selected: LinkOption[]; locked: { owner: string; count: number }[] } | null;
+  canUploadDocument: boolean;
 };
 
-export function TodoForm({ todo, lists, people, readOnly }: Props) {
+export function TodoForm({ todo, lists, people, readOnly, documents, canUploadDocument }: Props) {
   const [state, action] = useActionState(updateTodo.bind(null, todo.id), undefined);
   return (
     <Card className="p-5">
@@ -69,6 +74,29 @@ export function TodoForm({ todo, lists, people, readOnly }: Props) {
           <Field label="Notizen" className="sm:col-span-2">
             <Textarea name="notes" defaultValue={todo.notes} maxLength={5000} />
           </Field>
+          {documents && (
+            <div role="group" aria-label="Dateien" className="flex flex-col gap-1.5 sm:col-span-2">
+              <span className="text-sm font-medium">Dateien</span>
+              {/* Merker: Anhänge wurden mitgeschickt (sonst bleiben sie unverändert) */}
+              <input type="hidden" name="hasDocuments" value="1" />
+              <LinkPicker
+                name="documentIds"
+                hrefBase="/dokumente"
+                placeholder="Dokument suchen und anhängen …"
+                options={documents.options}
+                selected={documents.selected}
+                readOnly={readOnly}
+                empty="Keine Dateien angehängt"
+                CreateDialog={canUploadDocument ? AttachmentUploadDialog : undefined}
+                createLabel="Neue Datei hochladen"
+                createHint="Datei hochladen und anhängen"
+              />
+              <LockedAttachments locked={documents.locked} />
+              {!readOnly && (
+                <span className="text-xs text-muted">Alle, mit denen die Liste geteilt ist, dürfen deine angehängten Dateien lesen.</span>
+              )}
+            </div>
+          )}
         </fieldset>
         <div className="sm:col-span-2">
           <ErrorText>{state?.error}</ErrorText>

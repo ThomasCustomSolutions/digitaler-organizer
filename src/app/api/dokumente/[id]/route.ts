@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getActor } from "@/lib/session";
-import { canSee } from "@/server/access";
+import { canSeeDocument } from "@/server/access";
 import { storage } from "@/server/storage";
 import { isTextFile } from "@/components/text-preview";
 
@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/dokum
   if (!actor) return new Response("Nicht angemeldet", { status: 401 });
   const { id } = await params;
 
-  const doc = await db.document.findFirst({ where: { id, ...canSee(actor, "dokumente") } });
+  const doc = await db.document.findFirst({ where: { AND: [{ id }, canSeeDocument(actor)] } });
   if (!doc) return new Response("Nicht gefunden", { status: 404 });
 
   const data = await storage.get(doc.storageKey, doc.id);

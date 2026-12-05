@@ -18,6 +18,7 @@ export const PERMISSIONS = [
     { key: `${m.key}.alle`, group: m.label, label: "Alle verwalten", hint: `${m.noun} aller Nutzer sehen, bearbeiten und löschen` },
   ]),
   { key: "teilen", group: "Allgemein", label: "Freigeben", hint: "Eigene Einträge für andere Nutzer freigeben" },
+  { key: "vorlagen", group: "Allgemein", label: "Vorlagen pflegen", hint: "Zentrale Vorlagen (z. B. von HR) hochladen, ändern und löschen" },
 ] as const;
 
 export type Perm = (typeof PERMISSIONS)[number]["key"];

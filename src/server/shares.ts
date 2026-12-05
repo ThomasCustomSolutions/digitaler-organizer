@@ -7,6 +7,7 @@ import { requirePermission } from "@/lib/session";
 import { canShare } from "@/server/access";
 import type { Module } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
+import { grantAttachmentAccess } from "@/server/documents";
 
 const shareSchema = z.object({
   type: z.enum(["event", "contact", "todoList", "document"]),
@@ -50,6 +51,15 @@ export async function saveShares(input: ShareInput): Promise<{ error?: string }>
         break;
     }
   });
+
+  // Anhänge: neue Teilnehmer bekommen Leserecht auf die Dateien, die der Teilende freigeben darf
+  if (type === "event" || type === "todoList") {
+    const docs = await db.document.findMany({
+      where: type === "event" ? { events: { some: { id } } } : { todos: { some: { listId: id } } },
+      select: { id: true },
+    });
+    await grantAttachmentAccess(user, docs.map((d) => d.id), [ownerId, ...rows.map((r) => r.userId)]);
+  }
 
   const names = rows.length
     ? (await db.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { name: true } })).map(

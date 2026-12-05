@@ -150,11 +150,11 @@ export async function adminStats(period: PeriodKey) {
     if (l.userId) active.add(l.userId);
   }
 
-  // Speicher nach oberster Ordner-Ebene
-  const docs = await db.document.groupBy({ by: ["folder"], _sum: { size: true }, _count: true });
+  // Speicher nach Ordner (Vorlagen gesammelt)
+  const docs = await db.document.groupBy({ by: ["folder", "isTemplate"], _sum: { size: true }, _count: true });
   const byTop = new Map<string, { size: number; count: number }>();
   for (const d of docs) {
-    const top = d.folder.split("/")[0] || "Oberste Ebene";
+    const top = d.isTemplate ? "Vorlagen" : d.folder || "Ohne Ordner";
     const cur = byTop.get(top) ?? { size: 0, count: 0 };
     cur.size += d._sum.size ?? 0;
     cur.count += d._count;

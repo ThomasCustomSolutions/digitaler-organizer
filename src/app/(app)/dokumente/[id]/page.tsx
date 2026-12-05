@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Download, ExternalLink, Folder, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, ExternalLink, Folder, LayoutTemplate, ListTodo, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/session";
-import { canSee, canShare, permissionOf } from "@/server/access";
+import { can, requirePermission } from "@/lib/session";
+import { canSee, canSeeDocument, canShare, permissionOf, type Permission } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
@@ -12,7 +12,7 @@ import { FileIcon } from "@/components/file-icon";
 import { fmt, formatBytes } from "@/lib/format";
 import { storage } from "@/server/storage";
 import { decodeText, isCsvFile, isTextFile, TextPreview } from "@/components/text-preview";
-import { deleteDocument } from "../actions";
+import { copyTemplate, deleteDocument } from "../actions";
 import { DocumentForm } from "./document-form";
 import { LinkedEvents } from "@/components/linked-events";
 
@@ -22,17 +22,22 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
   const user = await requirePermission("dokumente.sehen");
   const { id } = await params;
   const d = await db.document.findFirst({
-    where: { id, ...canSee(user, "dokumente") },
-    include: { shares: true, owner: { select: { name: true } } },
+    where: { AND: [{ id }, canSeeDocument(user)] },
+    include: {
+      shares: true,
+      owner: { select: { name: true } },
+      todos: { where: { list: canSee(user, "aufgaben") }, select: { id: true, title: true, list: { select: { name: true } } } },
+    },
   });
   if (!d) notFound();
 
-  const permission = permissionOf(d, user, "dokumente");
-  const share = canShare(d, user, "dokumente");
+  // Vorlagen: nur mit Recht "vorlagen" änderbar, nie einzeln freigegeben (sind für alle sichtbar)
+  const permission: Permission = d.isTemplate ? (can(user, "vorlagen") ? "owner" : "read") : permissionOf(d, user, "dokumente");
+  const share = !d.isTemplate && canShare(d, user, "dokumente");
   const otherUsers = share ? await listOtherUsers(d.ownerId) : [];
   const folders = [
     ...new Set(
-      (await db.document.findMany({ where: canSee(user, "dokumente"), select: { folder: true }, distinct: ["folder"] }))
+      (await db.document.findMany({ where: { AND: [canSee(user, "dokumente"), { isTemplate: false }] }, select: { folder: true }, distinct: ["folder"] }))
         .map((x) => x.folder)
         .filter(Boolean),
     ),
@@ -46,12 +51,12 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
 
   return (
     <div className="max-w-3xl">
-      <Link href={`/dokumente${d.folder ? `?ordner=${encodeURIComponent(d.folder)}` : ""}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
+      <Link href={d.isTemplate ? "/dokumente?vorlagen" : `/dokumente${d.folder ? `?ordner=${encodeURIComponent(d.folder)}` : ""}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
         <ArrowLeft className="size-4" /> Zurück
       </Link>
       <PageHeader
         title={d.name}
-        description={`${formatBytes(d.size)} · hochgeladen am ${fmt(d.createdAt, "d. MMMM yyyy")}${d.ownerId !== user.id ? ` von ${d.owner.name}` : ""}`}
+        description={`${d.isTemplate ? "Vorlage · " : ""}${formatBytes(d.size)} · hochgeladen am ${fmt(d.createdAt, "d. MMMM yyyy")}${d.ownerId !== user.id ? ` von ${d.owner.name}` : ""}`}
         action={
           <div className="flex flex-wrap gap-2">
             {(isImage || isPdf || isText) && (
@@ -62,6 +67,13 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
             <a href={`${fileUrl}?download`} className={buttonClass("secondary", "sm")}>
               <Download className="size-4" /> Herunterladen
             </a>
+            {d.isTemplate && can(user, "dokumente.anlegen") && (
+              <form action={copyTemplate.bind(null, d.id)}>
+                <button className={buttonClass("primary", "sm")}>
+                  <Copy className="size-4" /> In meine Dokumente kopieren
+                </button>
+              </form>
+            )}
             {share && <ShareDialog type="document" id={d.id} path={`/dokumente/${d.id}`} users={otherUsers} shares={d.shares} />}
             {permission === "owner" && (
               <>
@@ -100,7 +112,15 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
           {permission === "read" ? (
             <dl className="grid gap-3 text-sm">
               <div className="flex items-center gap-2">
-                <Folder className="size-4 text-muted" /> {d.folder || "Oberste Ebene"}
+                {d.isTemplate ? (
+                  <>
+                    <LayoutTemplate className="size-4 text-muted" /> Zentrale Vorlage
+                  </>
+                ) : (
+                  <>
+                    <Folder className="size-4 text-muted" /> {d.folder || "Ohne Ordner"}
+                  </>
+                )}
               </div>
               {d.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -116,10 +136,26 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
             <DocumentForm
               id={d.id}
               folders={folders}
+              template={d.isTemplate}
               values={{ name: d.name, description: d.description ?? "", folder: d.folder, tags: d.tags.join(", ") }}
             />
           )}
         </Card>
+
+        {d.todos.length > 0 && (
+          <Card className="p-5">
+            <h2 className="mb-2 font-semibold">Angehängt an Aufgaben</h2>
+            <ul className="flex flex-col gap-1 text-sm">
+              {d.todos.map((t) => (
+                <li key={t.id}>
+                  <Link href={`/aufgaben/${t.id}`} className="inline-flex items-center gap-2 hover:underline">
+                    <ListTodo className="size-4 text-muted" /> {t.title} <span className="text-muted">· {t.list.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
         <LinkedEvents user={user} link={{ documents: { some: { id: d.id } } }} newHref={`/kalender/neu?dokument=${d.id}`} />
       </div>
