@@ -2,6 +2,7 @@ export const themes = [
   { value: "system", label: "System" },
   { value: "hell", label: "Hell" },
   { value: "dunkel", label: "Dunkel" },
+  { value: "cockpit", label: "Cockpit" },
   { value: "augenkrebs", label: "Absolut geisteskranker lustiger Augenkrebs" },
 ] as const;
 
