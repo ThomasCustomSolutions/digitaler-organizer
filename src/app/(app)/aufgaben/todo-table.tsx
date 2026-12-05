@@ -2,11 +2,11 @@
 
 import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Badge, cn } from "@/components/ui";
 import { priorityLabel, priorityTone, statusLabel } from "@/lib/todo-labels";
-import { setTodoStatus } from "./actions";
+import { saveTodoColumns, setTodoStatus } from "./actions";
 import {
   Assignee,
   DoneToggle,
@@ -40,32 +40,90 @@ function compare(a: TodoView, b: TodoView, key: Key): number {
   }
 }
 
+// Standardbreiten (feste Tabellenaufteilung): Die Titelspalte bekommt den ganzen Rest
 const COLUMNS: { key: Key; label: string; className?: string }[] = [
   { key: "title", label: "Aufgabe" },
-  { key: "status", label: "Status", className: "w-34" },
-  { key: "priority", label: "Priorität", className: "w-26" },
-  { key: "due", label: "Fällig", className: "w-44" },
+  { key: "status", label: "Status", className: "w-32" },
+  { key: "priority", label: "Priorität", className: "w-24" },
+  { key: "due", label: "Fällig", className: "w-36" },
   {
     key: "assignee",
     label: "Zuständig",
-    className: "hidden w-40 xl:table-cell",
+    className: "hidden w-32 xl:table-cell",
   },
   {
     key: "createdAt",
     label: "Angelegt",
-    className: "hidden w-26 2xl:table-cell",
+    className: "hidden w-24 2xl:table-cell",
   },
 ];
+/** Ersatzbreiten (px) für Spalten, die beim Ziehen gerade ausgeblendet waren */
+const FALLBACK_PX: Record<Key, number> = {
+  title: 360,
+  status: 128,
+  priority: 96,
+  due: 160,
+  assignee: 144,
+  createdAt: 96,
+};
+const MIN_PX = 60;
 
 /** Listenansicht als Tabelle: Klick auf eine Spaltenüberschrift sortiert, nochmal Klick dreht um. */
 export function TodoTable({
   todos,
   readOnly,
+  savedWidths,
 }: {
   todos: TodoView[];
   readOnly: boolean;
+  /** Gespeicherte Spaltenbreiten des Nutzers (null = Standard) */
+  savedWidths: Record<string, number> | null;
 }) {
   const tr = useT();
+  const [widths, setWidths] = useState<Partial<Record<Key, number>> | null>(
+    savedWidths && Object.keys(savedWidths).length ? savedWidths : null,
+  );
+  const headRefs = useRef<Partial<Record<Key, HTMLTableCellElement | null>>>({});
+  const custom = widths !== null;
+  const widthOf = (k: Key) => widths?.[k] ?? FALLBACK_PX[k];
+
+  /** Spaltenrand ziehen: Breite ändern, beim Loslassen für den Nutzer speichern */
+  function startResize(e: ReactPointerEvent<HTMLSpanElement>, key: Key) {
+    e.preventDefault();
+    e.stopPropagation();
+    // Beim ersten Ziehen die aktuellen Breiten übernehmen, damit nichts springt
+    const base: Partial<Record<Key, number>> = { ...(widths ?? {}) };
+    if (!widths) {
+      for (const c of COLUMNS) {
+        const w = headRefs.current[c.key]?.offsetWidth;
+        if (w) base[c.key] = w;
+      }
+    }
+    const startX = e.clientX;
+    const startW = headRefs.current[key]?.offsetWidth ?? widthOf(key);
+    let latest = base;
+    const move = (ev: PointerEvent) => {
+      latest = { ...base, [key]: Math.max(MIN_PX, Math.round(startW + ev.clientX - startX)) };
+      setWidths(latest);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+      void saveTodoColumns(latest as Record<string, number>);
+    };
+    document.body.style.setProperty("cursor", "col-resize");
+    document.body.style.setProperty("user-select", "none");
+    setWidths(base);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  function resetWidths() {
+    setWidths(null);
+    void saveTodoColumns(null);
+  }
   const [sort, setSort] = useState<{ key: Key; dir: 1 | -1 }>({
     key: "due",
     dir: 1,
@@ -98,7 +156,13 @@ export function TodoTable({
 
   return (
     <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-      <table className="w-full min-w-[620px] border-separate border-spacing-0 overflow-hidden rounded-xl border border-border bg-surface text-sm">
+      <table
+        style={custom ? { width: 1 } : undefined}
+        className={cn(
+          custom ? "" : "w-full min-w-[720px] table-fixed",
+          "border-separate border-spacing-0 overflow-hidden rounded-xl border border-border bg-surface text-sm",
+        )}
+      >
         <thead>
           <tr className="bg-surface-2 text-left">
             <th className="w-10 border-b border-border px-3 py-2">
@@ -114,6 +178,14 @@ export function TodoTable({
               return (
                 <th
                   key={c.key}
+                  ref={(el) => {
+                    headRefs.current[c.key] = el;
+                  }}
+                  style={
+                    custom
+                      ? { width: widthOf(c.key), minWidth: widthOf(c.key), maxWidth: widthOf(c.key) }
+                      : undefined
+                  }
                   aria-sort={
                     active
                       ? sort.dir === 1
@@ -122,8 +194,8 @@ export function TodoTable({
                       : "none"
                   }
                   className={cn(
-                    "border-b border-border px-2 py-1.5 font-semibold",
-                    c.className,
+                    "relative border-b border-border px-2 py-1.5 font-semibold",
+                    custom ? c.className?.replace(/\b(min-)?w-\S+/g, "") : c.className,
                   )}
                 >
                   <button
@@ -142,6 +214,16 @@ export function TodoTable({
                     {tr(c.label)}
                     <Icon className={cn("size-3.5", !active && "opacity-50")} />
                   </button>
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    title={tr("Ziehen ändert die Breite, Doppelklick setzt alle Spalten zurück")}
+                    onPointerDown={(e) => startResize(e, c.key)}
+                    onDoubleClick={resetWidths}
+                    className="group absolute inset-y-0 -right-1 z-10 flex w-2.5 cursor-col-resize touch-none justify-center"
+                  >
+                    <span className="my-1.5 w-0.5 rounded bg-border group-hover:bg-accent" />
+                  </span>
                 </th>
               );
             })}
@@ -170,7 +252,7 @@ export function TodoTable({
                   <Link
                     href={`/aufgaben/${t.id}`}
                     className={cn(
-                      "block font-medium break-words hyphens-auto hover:text-accent",
+                      "block font-medium break-words hyphens-auto [overflow-wrap:anywhere] hover:text-accent",
                       done && "text-muted line-through",
                     )}
                   >
@@ -193,7 +275,7 @@ export function TodoTable({
                     disabled={readOnly}
                     onChange={(e) => change(t.id, e.target.value as Status)}
                     aria-label={tr("Status von „{title}“", { title: t.title })}
-                    className="select-field h-8 w-full min-w-28 appearance-none rounded-md border border-border bg-surface pr-7 pl-2 text-xs!"
+                    className="select-field h-8 w-full min-w-24 appearance-none rounded-md border border-border bg-surface pr-7 pl-2 text-xs!"
                   >
                     {Object.entries(statusLabel).map(([k, v]) => (
                       <option key={k} value={k}>

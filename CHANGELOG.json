@@ -2,6 +2,17 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.14.0",
+      "date": "2026-12-05",
+      "title": { "de": "Aufgaben, Kontakte und Nutzerverwaltung", "en": "Tasks, contacts and user management" },
+      "items": [
+        { "de": "Spalten der Aufgabentabelle lassen sich breiter und schmaler ziehen und bleiben für dich gespeichert; Doppelklick setzt zurück. Die Spalte „Aufgabe“ ist standardmäßig breiter.", "en": "Task table columns can be dragged wider or narrower and are saved for you; double-click resets. The “Task” column is wider by default." },
+        { "de": "Aufgaben öffnen sich in der zuletzt gewählten Ansicht (Tabelle oder Board).", "en": "Tasks open in the view you used last (table or board)." },
+        { "de": "Kontakte und Team sind alphabetisch nach Nachname und Vorname sortiert, Favoriten bleiben oben.", "en": "Contacts and team are sorted alphabetically by last and first name, favourites stay on top." },
+        { "de": "Nutzerverwaltung: Der Knopf „Neuer Nutzer“ oben öffnet das Formular, der doppelte Knopf darunter ist entfernt.", "en": "User management: the “New user” button at the top opens the form, the duplicate button below is gone." }
+      ]
+    },
+    {
       "version": "1.13.0",
       "date": "2026-12-05",
       "title": { "de": "Changelog", "en": "Changelog" },

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { priorityEnum, statusEnum, todoSchema } from "@/server/validation";
 import { db } from "@/lib/db";
+import { Prisma } from "@/generated/prisma/client";
 import { requirePermission, type Actor } from "@/lib/session";
 import { canDelete, canEdit, listVisibleTo } from "@/server/access";
 import type { FormState } from "@/app/(auth)/actions";
@@ -293,4 +294,20 @@ export async function deleteTodo(todoId: string) {
     await logActivity({ actor: user, action: "geloescht", area: "aufgaben", title: todo.title, targetId: todoId });
   }
   redirect(`/aufgaben${todo ? `?liste=${todo.listId}` : ""}`);
+}
+
+const columnKeys = ["title", "status", "priority", "due", "assignee", "createdAt"] as const;
+
+/** Spaltenbreiten der Aufgabentabelle für den angemeldeten Nutzer speichern (null = Standard). */
+export async function saveTodoColumns(widths: Record<string, number> | null) {
+  const user = await requirePermission("aufgaben.sehen");
+  const clean: Record<string, number> = {};
+  for (const k of columnKeys) {
+    const w = widths?.[k];
+    if (typeof w === "number" && Number.isFinite(w)) clean[k] = Math.round(Math.min(1200, Math.max(60, w)));
+  }
+  await db.user.update({
+    where: { id: user.id },
+    data: { todoColumns: Object.keys(clean).length ? clean : Prisma.DbNull },
+  });
 }

@@ -29,7 +29,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   });
   await step('create user', async () => {
     await page.goto(B + '/admin/nutzer');
-    await page.getByRole('button', { name: 'Nutzer anlegen' }).click();
+    await page.getByRole('button', { name: 'Neuer Nutzer' }).click();
     await page.fill('input[name=firstName]', 'Anna');
     await page.fill('input[name=lastName]', 'Beispiel');
     await page.fill('input[name=email]', 'anna@example.com');
@@ -47,7 +47,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.getByRole('button', { name: 'Speichern', exact: true }).last().click();
     await page.getByText('Gespeichert.').first().waitFor();
     await page.goto(B + '/kontakte?ansicht=team');
-    await page.getByText('Thomas Mustermann-Neu').first().waitFor();
+    await page.locator('main').getByText('Thomas Mustermann-Neu').first().waitFor();
     await page.getByText(/Leitung.*Muster AG/).first().waitFor();
   });
   await step('todos', async () => {

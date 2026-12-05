@@ -1,6 +1,7 @@
 import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { Ban, KeyRound, Plus, Sparkles, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
+import { TriggerButton } from "@/components/trigger-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -28,8 +29,9 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
         title={tr("Nutzerverwaltung")}
         description={tr("Konten anlegen, Rollen und Rechte vergeben, Zugänge sperren. Nur für Administratoren.")}
         primary={
-          <a href="#neuer-nutzer" className={buttonClass()}>
-            <Plus className="size-4" /> {tr("Neuer Nutzer")}</a>
+          <TriggerButton event="neuer-nutzer">
+            <Plus className="size-4" /> {tr("Neuer Nutzer")}
+          </TriggerButton>
         }
       />
       {requests.length > 0 && (
@@ -58,7 +60,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
           </ul>
         </Card>
       )}
-      <div className="mb-5 scroll-mt-20" id="neuer-nutzer">
+      <div className="scroll-mt-20" id="neuer-nutzer">
         <CreateUserForm />
       </div>
 

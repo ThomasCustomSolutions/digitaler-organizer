@@ -2,9 +2,9 @@
 
 import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, RefreshCw, UserPlus, X } from "lucide-react";
+import { KeyRound, RefreshCw, X } from "lucide-react";
 import { createUser, resetPassword, setRole } from "./actions";
 import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -19,13 +19,22 @@ export function CreateUserForm() {
     if (result?.message) setCreated((n) => n + 1);
     return result;
   }, undefined);
-  if (!open)
-    return (
-      <Button onClick={() => setOpen(true)}>
-        <UserPlus className="size-4" /> {tr("Nutzer anlegen")}</Button>
-    );
+  // Der Knopf „Neuer Nutzer“ im Seitenkopf öffnet das Formular
+  useEffect(() => {
+    const show = () => {
+      setOpen(true);
+      requestAnimationFrame(() => {
+        const el = document.getElementById("neuer-nutzer");
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+        el?.querySelector<HTMLInputElement>("input[name=firstName]")?.focus({ preventScroll: true });
+      });
+    };
+    window.addEventListener("neuer-nutzer", show);
+    return () => window.removeEventListener("neuer-nutzer", show);
+  }, []);
+  if (!open) return null;
   return (
-    <Card className="w-full p-5">
+    <Card className="mb-5 w-full p-5">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-semibold">{tr("Neuen Nutzer anlegen")}</h2>
         <button onClick={() => setOpen(false)} aria-label={tr("Schließen")} className="text-muted">

@@ -7,7 +7,7 @@ import { canSee } from "@/server/access";
 import { Badge, buttonClass, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { searchTeam } from "@/server/team";
-import { personSummary } from "@/lib/person";
+import { comparePersons, personSummary } from "@/lib/person";
 import { cn } from "@/components/ui";
 
 export async function generateMetadata() {
@@ -28,9 +28,9 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
   const fields = ["firstName", "lastName", "company", "position", "email", "phone", "mobile", "street", "postalCode", "city", "notes"] as const;
   const me = await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true } });
   const favTeam = new Set(me?.favoriteTeam ?? []);
-  // Favoriten zuerst, sonst alphabetisch (searchTeam sortiert schon nach Name)
+  // Favoriten zuerst, sonst alphabetisch nach Nachname, dann Vorname
   const team = (view === "kontakte" ? [] : await searchTeam(user, terms)).sort(
-    (a, b) => Number(favTeam.has(b.id)) - Number(favTeam.has(a.id)),
+    (a, b) => Number(favTeam.has(b.id)) - Number(favTeam.has(a.id)) || comparePersons(a, b),
   );
   const contacts = view === "team" ? [] : await db.contact.findMany({
     where: {
@@ -42,8 +42,9 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
       ],
     },
     include: { owner: { select: { name: true } } },
-    orderBy: [{ favorite: "desc" }, { lastName: "asc" }, { firstName: "asc" }],
   });
+  // Sortierung in JS statt in der Datenbank, damit Umlaute und Groß-/Kleinschreibung stimmen
+  contacts.sort((a, b) => Number(b.favorite) - Number(a.favorite) || comparePersons(a, b));
 
   return (
     <>

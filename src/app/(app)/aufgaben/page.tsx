@@ -43,7 +43,19 @@ export default async function TodosPage({
   const tr = await getT();
   const user = await requirePermission("aufgaben.sehen");
   const { liste, ansicht, filter: rawFilter, geloescht } = await searchParams;
-  const board = ansicht === "board";
+  // Ohne Angabe in der Adresse gilt die zuletzt gewählte Ansicht des Nutzers
+  const prefs = await db.user.findUnique({
+    where: { id: user.id },
+    select: { todoView: true, todoColumns: true },
+  });
+  const board =
+    ansicht === "board" || ansicht === "liste"
+      ? ansicht === "board"
+      : prefs?.todoView === "board";
+  const wantedView = board ? "board" : "liste";
+  if ((ansicht === "board" || ansicht === "liste") && prefs?.todoView !== wantedView) {
+    await db.user.update({ where: { id: user.id }, data: { todoView: wantedView } });
+  }
   const filter: FilterKey =
     typeof rawFilter === "string" && rawFilter in FILTERS
       ? (rawFilter as FilterKey)
@@ -153,7 +165,7 @@ export default async function TodosPage({
   const filterHref = (f: FilterKey) =>
     `/aufgaben?liste=${current.id}${board ? "&ansicht=board" : ""}${f === "alle" ? "" : `&filter=${f}`}`;
   const viewHref = (b: boolean) =>
-    `/aufgaben?liste=${current.id}${b ? "&ansicht=board" : ""}${filter === "alle" ? "" : `&filter=${filter}`}`;
+    `/aufgaben?liste=${current.id}&ansicht=${b ? "board" : "liste"}${filter === "alle" ? "" : `&filter=${filter}`}`;
 
   // Papierkorb: eigene gelöschte Listen (Admins sehen alle)
   const trash = await db.todoListTrash.findMany({
@@ -445,9 +457,13 @@ export default async function TodosPage({
             <KanbanBoard todos={shown} readOnly={readOnly} />
           ) : (
             <>
-              <TodoTable todos={shown} readOnly={readOnly} />
+              <TodoTable
+                todos={shown}
+                readOnly={readOnly}
+                savedWidths={(prefs?.todoColumns as Record<string, number> | null) ?? null}
+              />
               <p className="mt-2 text-xs text-muted">
-                {tr("{shown} von {total} Aufgaben · {done} erledigt · Spaltenkopf anklicken zum Sortieren", { shown: shown.length, total: views.length, done: doneCount })}
+                {tr("{shown} von {total} Aufgaben · {done} erledigt · Spaltenkopf anklicken zum Sortieren, Rand ziehen für die Breite (Doppelklick setzt zurück)", { shown: shown.length, total: views.length, done: doneCount })}
               </p>
             </>
           )}
