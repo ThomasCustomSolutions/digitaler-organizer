@@ -34,14 +34,14 @@ export async function searchAll(user: Actor, q: string, take = 20) {
           where: {
             AND: [
               canSee(user, "kontakte"),
-              ...allTerms(terms, ["firstName", "lastName", "company", "email", "phone", "mobile", "city", "notes"]),
+              ...allTerms(terms, ["firstName", "lastName", "company", "position", "email", "phone", "mobile", "street", "postalCode", "city", "notes"]),
             ],
           },
           orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
           take,
         })
       : [],
-    can(user, "kontakte.sehen") ? searchTeam(terms).then((r) => r.slice(0, take)) : [],
+    can(user, "kontakte.sehen") ? searchTeam(user, terms).then((r) => r.slice(0, take)) : [],
     can(user, "dokumente.sehen")
       ? db.document.findMany({
           where: {

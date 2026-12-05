@@ -5,13 +5,15 @@ import { ArrowLeft, RotateCcw } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { effectivePermissions, ROLE_LABELS } from "@/lib/permissions";
-import { Badge, Button, PageHeader } from "@/components/ui";
-import { resetPermissions } from "../actions";
+import { Badge, Button, Card, CardHeader, PageHeader } from "@/components/ui";
+import { ProfileForm } from "@/app/(app)/einstellungen/forms";
+import { privateOf, profileValues } from "@/server/profile";
+import { resetPermissions, updateUserProfile } from "../actions";
 import { PermissionsForm } from "./permissions-form";
 
 export async function generateMetadata() {
   const tr = await getT();
-  return { title: tr("Rechte") };
+  return { title: tr("Profil und Rechte") };
 }
 
 export default async function UserPermissionsPage({ params, searchParams }: PageProps<"/admin/nutzer/[id]">) {
@@ -30,7 +32,7 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
       <Link href="/admin/nutzer" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
         <ArrowLeft className="size-4" /> {tr("Nutzerverwaltung")}</Link>
       <PageHeader
-        title={tr("Rechte von {name}", { name: u.name })}
+        title={u.name}
         description={
           isAdmin
             ? tr("Administratoren haben immer alle Rechte. Für weniger Rechte zuerst die Rolle ändern.")
@@ -52,6 +54,18 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
           </div>
         }
       />
+      <Card className="mb-5">
+        <CardHeader title={tr("Profil")} />
+        <div className="p-4">
+          <ProfileForm
+            values={profileValues(u)}
+            privateFields={privateOf(u)}
+            needsReview={u.nameNeedsReview}
+            action={updateUserProfile.bind(null, u.id)}
+          />
+        </div>
+      </Card>
+      <h2 className="mb-3 font-semibold">{tr("Rechte")}</h2>
       <PermissionsForm
         key={`${u.role}-${u.customPermissions}-${u.permissions.join()}`}
         userId={u.id}

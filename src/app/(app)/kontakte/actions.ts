@@ -90,7 +90,7 @@ export async function createContactQuick(
     .extend({ lastName: z.string().trim().min(1, tr("Bitte einen Nachnamen eingeben.")).max(100) })
     // Nicht ausgefüllte Felder fehlen im Popup ganz; wie leere Formularfelder behandeln
     .safeParse({
-      ...Object.fromEntries(["company", "email", "phone", "mobile", "street", "postalCode", "city", "notes"].map((k) => [k, ""])),
+      ...Object.fromEntries(["company", "position", "email", "phone", "mobile", "street", "postalCode", "city", "notes"].map((k) => [k, ""])),
       ...input,
     });
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };

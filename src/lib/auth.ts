@@ -36,8 +36,8 @@ export const auth = betterAuth({
       // Fehler selbst protokollieren: Better Auth verschluckt sie, damit niemand
       // über die Antwort herausfinden kann, ob eine Adresse registriert ist.
       try {
-        const row = await db.user.findUnique({ where: { id: user.id }, select: { locale: true } });
-        await sendMail({ to: user.email, ...resetPasswordMail(user.name, url, parseLocale(row?.locale)) });
+        const row = await db.user.findUnique({ where: { id: user.id }, select: { locale: true, firstName: true } });
+        await sendMail({ to: user.email, ...resetPasswordMail(row?.firstName || user.name, url, parseLocale(row?.locale)) });
       } catch (e) {
         console.error("[mail] Versand der Reset-Mail fehlgeschlagen:", e);
       }

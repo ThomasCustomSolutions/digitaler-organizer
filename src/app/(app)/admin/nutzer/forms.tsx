@@ -33,8 +33,11 @@ export function CreateUserForm() {
         </button>
       </div>
       <ActionForm action={action} className="grid gap-4 sm:grid-cols-2" key={created}>
-        <Field label={tr("Name")}>
-          <Input name="name" required autoComplete="off" />
+        <Field label={tr("Vorname")}>
+          <Input name="firstName" required autoComplete="off" maxLength={100} />
+        </Field>
+        <Field label={tr("Nachname")}>
+          <Input name="lastName" autoComplete="off" maxLength={100} />
         </Field>
         <Field
           label={tr("Benutzername")}

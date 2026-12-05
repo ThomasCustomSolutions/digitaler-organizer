@@ -27,7 +27,7 @@ export default async function Dashboard() {
           <div>
             <p className="text-sm text-muted">{tr.fmt(now, "EEEE, d. MMMM yyyy")}</p>
             <h1 className="text-2xl font-semibold tracking-tight">
-              {greeting(now, tr)}, {user.name.split(" ")[0]}
+              {greeting(now, tr)}, {user.firstName}
             </h1>
             {simple && (
               <p className="mt-1 text-sm text-muted">

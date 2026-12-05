@@ -83,6 +83,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                     {u.banned && <Badge tone="danger">{tr("Gesperrt")}</Badge>}
                     {u.passwordRequestedAt && <Badge tone="warning">{tr("Passwort angefragt")}</Badge>}
                     {u.mustChangePassword && <Badge>{tr("Einmal-Passwort aktiv")}</Badge>}
+                    {u.nameNeedsReview && <Badge tone="warning">{tr("Name prüfen")}</Badge>}
                     {self && <Badge tone="success">{tr("Du")}</Badge>}
                   </p>
                   <p className="truncate text-sm text-muted">
@@ -94,7 +95,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                   <div className="flex flex-wrap items-center gap-1">
                     <ResetPasswordForm userId={u.id} />
                     <RoleSelect userId={u.id} role={u.role} />
-                    <Link href={`/admin/nutzer/${u.id}`} className={buttonClass("ghost", "sm")} title={tr("Rechte")}>
+                    <Link href={`/admin/nutzer/${u.id}`} className={buttonClass("ghost", "sm")} title={tr("Profil und Rechte")}>
                       <SlidersHorizontal className="size-4" />
                     </Link>
                     <form action={toggleBan.bind(null, u.id, u.banned)}>

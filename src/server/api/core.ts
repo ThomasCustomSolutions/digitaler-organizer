@@ -1,4 +1,5 @@
 import "server-only";
+import { firstNameOf } from "@/lib/person";
 import { createHash, randomBytes } from "node:crypto";
 import { ZodError } from "zod";
 import { auth } from "@/lib/auth";
@@ -69,6 +70,7 @@ function bearer(req: Request) {
 const userSelect = {
   id: true,
   name: true,
+  firstName: true,
   email: true,
   username: true,
   role: true,
@@ -128,6 +130,7 @@ async function authenticate(req: Request): Promise<{ ctx: ApiCtx; limit: ReturnT
   const actor: Actor = {
     id: user.id,
     name: keyName ? `${user.name} (API: ${keyName})` : `${user.name} (${tr("Datenaustausch")})`,
+    firstName: firstNameOf(user),
     email: user.email,
     username: user.username,
     loginName: loginLabel(user),

@@ -13,17 +13,24 @@ import { computeReminderAt } from "@/lib/reminders";
 
 const at = (dayOffset: number, h: number, m = 0) => setMinutes(setHours(addDays(startOfDay(new Date()), dayOffset), h), m);
 
-async function ensureUser(name: string, email: string, role: "admin" | "user" | "guest") {
+type Profile = { company?: string; position?: string; phone?: string; mobile?: string; city?: string; postalCode?: string; street?: string; birthday?: Date };
+
+async function ensureUser(firstName: string, lastName: string, email: string, role: "admin" | "user" | "guest", profile: Profile = {}) {
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) return existing;
-  await auth.api.createUser({ body: { name, email, password: "demo1234", role } });
-  return db.user.findUniqueOrThrow({ where: { email } });
+  await auth.api.createUser({ body: { name: `${firstName} ${lastName}`, email, password: "demo1234", role } });
+  return db.user.update({ where: { email }, data: { firstName, lastName, ...profile } });
 }
 
 async function main() {
-  const admin = await ensureUser("Thomas Demo", "admin@demo.de", "admin");
-  const anna = await ensureUser("Anna Beispiel", "anna@demo.de", "user");
-  await ensureUser("Gerd Gast", "gast@demo.de", "guest");
+  const admin = await ensureUser("Thomas", "Demo", "admin@demo.de", "admin", {
+    company: "Demo GmbH", position: "Projektleitung", phone: "030 1234560", mobile: "0171 1234567",
+    street: "Hauptstraße 1", postalCode: "10115", city: "Berlin", birthday: new Date("1990-03-14"),
+  });
+  const anna = await ensureUser("Anna", "Beispiel", "anna@demo.de", "user", {
+    company: "Demo GmbH", position: "Vertrieb", phone: "030 1234561", city: "Potsdam", birthday: new Date("1993-07-02"),
+  });
+  await ensureUser("Gerd", "Gast", "gast@demo.de", "guest");
 
   if (await db.event.count({ where: { ownerId: admin.id } })) {
     console.log("Demodaten sind schon vorhanden.");

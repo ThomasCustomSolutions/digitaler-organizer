@@ -18,7 +18,8 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   await step('setup', async () => {
     await page.goto(B + '/');
     await page.waitForURL('**/setup');
-    await page.fill('input[name=name]', 'Thomas Muster');
+    await page.fill('input[name=firstName]', 'Thomas');
+    await page.fill('input[name=lastName]', 'Muster');
     await page.fill('input[name=email]', 'admin@example.com');
     await page.fill('input[name=password]', 'geheim123');
     await page.fill('input[name=password2]', 'geheim123');
@@ -29,11 +30,25 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   await step('create user', async () => {
     await page.goto(B + '/admin/nutzer');
     await page.getByRole('button', { name: 'Nutzer anlegen' }).click();
-    await page.fill('input[name=name]', 'Anna Beispiel');
+    await page.fill('input[name=firstName]', 'Anna');
+    await page.fill('input[name=lastName]', 'Beispiel');
     await page.fill('input[name=email]', 'anna@example.com');
     await page.fill('input[name=password]', 'anna1234');
     await page.click('form button[type=submit]');
     await page.getByText('Anna Beispiel wurde angelegt.').waitFor();
+  });
+  await step('profile', async () => {
+    await page.goto(B + '/einstellungen');
+    await page.fill('input[name=company]', 'Muster AG');
+    await page.fill('input[name=position]', 'Leitung');
+    await page.fill('input[name=street]', 'Geheimweg 7');
+    await page.fill('input[name=city]', 'Berlin');
+    await page.fill('input[name=lastName]', 'Mustermann-Neu');
+    await page.getByRole('button', { name: 'Speichern', exact: true }).last().click();
+    await page.getByText('Gespeichert.').first().waitFor();
+    await page.goto(B + '/kontakte?ansicht=team');
+    await page.getByText('Thomas Mustermann-Neu').first().waitFor();
+    await page.getByText(/Leitung.*Muster AG/).first().waitFor();
   });
   await step('todos', async () => {
     await page.goto(B + '/aufgaben');
@@ -159,6 +174,14 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await p2.screenshot({ path: `${S}/mobil-kalender.png` });
     await p2.goto(B + '/aufgaben');
     await p2.screenshot({ path: `${S}/mobil-aufgaben.png` });
+  });
+  await step('team privacy', async () => {
+    await p2.goto(B + '/kontakte?q=Muster%20AG');
+    await p2.getByText('Thomas Mustermann-Neu').first().click();
+    await p2.getByText('Muster AG').first().waitFor();
+    if (await p2.getByText('Geheimweg').count()) throw new Error('private street visible to anna');
+    await p2.goto(B + '/kontakte?q=Geheimweg');
+    if (await p2.getByText('Thomas Mustermann-Neu').count()) throw new Error('search matched private field');
   });
   console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
   await browser.close();

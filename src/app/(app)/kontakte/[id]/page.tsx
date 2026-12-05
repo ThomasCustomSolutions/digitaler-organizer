@@ -2,7 +2,8 @@ import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
-import { Cake, Mail, MapPin, Pencil, Phone, Smartphone, Star, Trash2 } from "lucide-react";
+import { Pencil, Star, Trash2 } from "lucide-react";
+import { PersonDetails } from "@/components/person-details";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { canSee, canShare, permissionOf } from "@/server/access";
@@ -47,6 +48,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
             firstName: c.firstName,
             lastName: c.lastName,
             company: c.company ?? "",
+            position: c.position ?? "",
             email: c.email ?? "",
             phone: c.phone ?? "",
             mobile: c.mobile ?? "",
@@ -61,20 +63,6 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
       </div>
     );
   }
-
-  const address = [c.street, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-  const rows = [
-    c.email && { icon: Mail, label: tr("E-Mail"), value: c.email, href: `mailto:${c.email}` },
-    c.mobile && { icon: Smartphone, label: tr("Mobil"), value: c.mobile, href: `tel:${c.mobile}` },
-    c.phone && { icon: Phone, label: tr("Telefon"), value: c.phone, href: `tel:${c.phone}` },
-    address && {
-      icon: MapPin,
-      label: tr("Adresse"),
-      value: address,
-      href: `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`,
-    },
-    c.birthday && { icon: Cake, label: tr("Geburtstag"), value: tr.fmt(c.birthday, "d. MMMM yyyy"), href: undefined },
-  ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string }[];
 
   const otherUsers = share ? await listOtherUsers(c.ownerId) : [];
 
@@ -109,7 +97,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
               {name}
               {c.favorite && <Star className="size-4 fill-warning text-warning" />}
             </h2>
-            {c.company && <p className="text-muted">{c.company}</p>}
+            {(c.company || c.position) && <p className="text-muted">{[c.position, c.company].filter(Boolean).join(" · ")}</p>}
             {c.ownerId !== user.id && (
               <Badge className="mt-1">
                 {tr("von {name}", { name: c.owner.name })} · {permission === "read" ? tr("nur lesen") : tr("kann bearbeiten")}
@@ -117,26 +105,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
             )}
           </div>
         </div>
-        <dl className="flex flex-col gap-3">
-          {rows.map(({ icon: Icon, label, value, href }) => (
-            <div key={label} className="flex items-start gap-3">
-              <Icon className="mt-0.5 size-4 shrink-0 text-muted" />
-              <div className="min-w-0">
-                <dt className="text-xs text-muted">{label}</dt>
-                <dd className="break-words">
-                  {href ? (
-                    <a href={href} className="text-accent hover:underline" target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
-                      {value}
-                    </a>
-                  ) : (
-                    value
-                  )}
-                </dd>
-              </div>
-            </div>
-          ))}
-          {rows.length === 0 && <p className="text-sm text-muted">{tr("Keine weiteren Angaben.")}</p>}
-        </dl>
+        <PersonDetails p={{ ...c, company: null, position: null }} tr={tr} empty={tr("Keine weiteren Angaben.")} />
         {c.notes && (
           <div className="mt-5 border-t border-border pt-4">
             <p className="mb-1 text-xs text-muted">{tr("Notizen")}</p>

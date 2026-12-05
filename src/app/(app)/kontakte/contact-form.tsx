@@ -4,22 +4,12 @@ import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { useActionState } from "react";
-import { buttonClass, Card, ErrorText, Field, Input, Textarea } from "@/components/ui";
-import { DateInput } from "@/components/date-time";
+import { buttonClass, Card, ErrorText, Field, Textarea } from "@/components/ui";
+import { PersonFields, type PersonValues } from "@/components/person-fields";
 import { SubmitButton } from "@/components/submit-button";
 import type { FormState } from "@/app/(auth)/actions";
 
-export type ContactValues = {
-  firstName: string;
-  lastName: string;
-  company: string;
-  email: string;
-  phone: string;
-  mobile: string;
-  street: string;
-  postalCode: string;
-  city: string;
-  birthday: string;
+export type ContactValues = PersonValues & {
   notes: string;
   favorite: boolean;
 };
@@ -39,36 +29,7 @@ export function ContactForm({
   return (
     <Card className="p-5">
       <ActionForm action={formAction} className="grid gap-4 sm:grid-cols-2">
-        <Field label={tr("Vorname")}>
-          <Input name="firstName" defaultValue={v?.firstName} required autoFocus={!v} autoComplete="off" />
-        </Field>
-        <Field label={tr("Nachname")}>
-          <Input name="lastName" defaultValue={v?.lastName} autoComplete="off" />
-        </Field>
-        <Field label={tr("Firma")} className="sm:col-span-2">
-          <Input name="company" defaultValue={v?.company} />
-        </Field>
-        <Field label={tr("E-Mail")}>
-          <Input name="email" type="email" defaultValue={v?.email} />
-        </Field>
-        <Field label={tr("Telefon")}>
-          <Input name="phone" type="tel" defaultValue={v?.phone} />
-        </Field>
-        <Field label={tr("Mobil")}>
-          <Input name="mobile" type="tel" defaultValue={v?.mobile} />
-        </Field>
-        <Field label={tr("Geburtstag")}>
-          <DateInput name="birthday" defaultValue={v?.birthday} />
-        </Field>
-        <Field label={tr("Straße")} className="sm:col-span-2">
-          <Input name="street" defaultValue={v?.street} />
-        </Field>
-        <Field label="PLZ">
-          <Input name="postalCode" defaultValue={v?.postalCode} inputMode="numeric" />
-        </Field>
-        <Field label={tr("Ort")}>
-          <Input name="city" defaultValue={v?.city} />
-        </Field>
+        <PersonFields v={v} autoFocus={!v} />
         <Field label={tr("Notizen")} className="sm:col-span-2">
           <Textarea name="notes" defaultValue={v?.notes} />
         </Field>

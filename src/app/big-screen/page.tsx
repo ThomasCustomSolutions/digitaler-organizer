@@ -18,5 +18,5 @@ export default async function BigScreenPage() {
   const { widgets } = await loadDashboard(user, now, true);
   const top = widgets.filter((w) => w.key === "tag" || w.key === "zahlen");
   const rest = widgets.filter((w) => w.key !== "tag" && w.key !== "zahlen");
-  return <BigScreen name={user.name.split(" ")[0]} serverNow={now.getTime()} top={top} rest={rest} />;
+  return <BigScreen name={user.firstName} serverNow={now.getTime()} top={top} rest={rest} />;
 }

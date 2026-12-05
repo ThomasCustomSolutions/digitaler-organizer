@@ -16,9 +16,14 @@ export function SetupForm() {
       <p className="mb-5 text-sm text-muted">
         {tr("Lege das erste Konto an. Es bekommt Administrator-Rechte und kann weitere Nutzer anlegen.")}</p>
       <ActionForm action={action} className="flex flex-col gap-4">
-        <Field label={tr("Name")}>
-          <Input name="name" autoComplete="name" required autoFocus />
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Vorname")}>
+            <Input name="firstName" autoComplete="given-name" required autoFocus maxLength={100} />
+          </Field>
+          <Field label={tr("Nachname")}>
+            <Input name="lastName" autoComplete="family-name" maxLength={100} />
+          </Field>
+        </div>
         <Field label={tr("E-Mail")}>
           <Input name="email" type="email" autoComplete="email" required />
         </Field>

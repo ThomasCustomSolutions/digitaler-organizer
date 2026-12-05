@@ -15,16 +15,19 @@ const opt = (max: number) =>
     .max(max)
     .transform((v) => v || null);
 
-export const contactSchema = z.object({
+const email = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((v) => !v || z.email().safeParse(v).success, "Die E-Mail-Adresse ist ungültig.")
+  .transform((v) => v || null);
+
+/** Gemeinsame Personenfelder von Kontakten und Nutzerprofilen (siehe src/lib/person.ts) */
+export const personSchema = z.object({
   firstName: z.string().trim().min(1, "Bitte einen Vornamen oder Namen eingeben.").max(100),
   lastName: z.string().trim().max(100).default(""),
   company: opt(150),
-  email: z
-    .string()
-    .trim()
-    .max(200)
-    .refine((v) => !v || z.email().safeParse(v).success, "Die E-Mail-Adresse ist ungültig.")
-    .transform((v) => v || null),
+  position: opt(100),
   phone: opt(50),
   mobile: opt(50),
   street: opt(150),
@@ -33,7 +36,12 @@ export const contactSchema = z.object({
   birthday: z
     .string()
     .optional()
-    .transform((v) => (v ? new Date(v) : null)),
+    .transform((v) => (v ? new Date(v) : null))
+    .refine((d) => !d || !isNaN(d.getTime()), "Ungültiges Datum."),
+});
+
+export const contactSchema = personSchema.extend({
+  email,
   notes: opt(5000),
   favorite: z
     .string()

@@ -19,7 +19,7 @@ export default async function ForcedPasswordPage() {
     <Card className="p-6">
       <h1 className="mb-1 text-xl font-semibold">{tr("Eigenes Passwort wählen")}</h1>
       <p className="mb-5 text-sm text-muted">
-        {tr("Hallo")}{" "}{actor.name.split(" ")[0]}{tr(", du hast dich mit einem Einmal-Passwort angemeldet. Lege jetzt ein eigenes Passwort fest. Das Einmal-Passwort gilt danach nicht mehr.")}</p>
+        {tr("Hallo")}{" "}{actor.firstName}{tr(", du hast dich mit einem Einmal-Passwort angemeldet. Lege jetzt ein eigenes Passwort fest. Das Einmal-Passwort gilt danach nicht mehr.")}</p>
       <ForcedPasswordForm />
     </Card>
   );

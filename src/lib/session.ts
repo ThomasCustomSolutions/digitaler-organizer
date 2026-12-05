@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { effectivePermissions, type Perm } from "@/lib/permissions";
 import { loginLabel } from "@/lib/login-name";
+import { firstNameOf } from "@/lib/person";
 
 export const getSession = cache(async () => {
   return auth.api.getSession({ headers: await headers() });
@@ -14,6 +15,8 @@ export const getSession = cache(async () => {
 export type Actor = {
   id: string;
   name: string;
+  /** Vorname für Begrüßungen (fällt auf das erste Wort des Namens zurück) */
+  firstName: string;
   email: string;
   username: string | null;
   /** E-Mail oder, bei Konten ohne E-Mail, der Benutzername */
@@ -33,6 +36,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
     select: {
       id: true,
       name: true,
+      firstName: true,
       email: true,
       username: true,
       role: true,
@@ -45,6 +49,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   return {
     id: u.id,
     name: u.name,
+    firstName: firstNameOf(u),
     email: u.email,
     username: u.username,
     loginName: loginLabel(u),

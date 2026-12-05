@@ -17,10 +17,22 @@ model User {
   email         String    @unique
   /// Optionaler Benutzername zum Anmelden (für Konten ohne E-Mail)
   username      String?   @unique
-  /// Kontaktdaten für die Team-Ansicht unter Kontakte (pflegt jeder selbst)
+  /// Profil: dieselben Felder wie ein Kontakt (siehe src/lib/person.ts). "name" wird daraus gebildet.
+  firstName     String    @default("")
+  lastName      String    @default("")
+  company       String?
+  /// Funktion oder Abteilung
   position      String?
   phone         String?
   mobile        String?
+  street        String?
+  postalCode    String?
+  city          String?
+  birthday      DateTime? @db.Date
+  /// Profilfelder, die nur der Nutzer selbst und Admins sehen (Rest sieht das Team)
+  privateFields String[]  @default(["street", "postalCode", "city", "birthday"])
+  /// Name bei der Umstellung nicht eindeutig in Vor- und Nachname teilbar: bitte prüfen
+  nameNeedsReview Boolean @default(false)
   /// Gewählte Nachrichtenthemen fürs Dashboard (siehe src/lib/news.ts). Leer = aus
   newsTopics    String[]  @default(["top"])
   /// Ort für den Wetter-Ausblick. Leer = aus. Standard Berlin (Annahme)
@@ -213,6 +225,8 @@ model Contact {
   firstName  String
   lastName   String         @default("")
   company    String?
+  /// Funktion oder Abteilung
+  position   String?
   email      String?
   phone      String?
   mobile     String?

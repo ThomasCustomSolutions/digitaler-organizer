@@ -71,7 +71,7 @@ export async function DayCard({ user, now, size = "l" }: { user: Actor; now: Dat
             {birthdays.map((b) => (
               <p key={b.contactId}>
                 🎂{" "}
-                <Link href={`/kontakte/${b.contactId}`} className="text-text hover:underline">
+                <Link href={b.href} className="text-text hover:underline">
                   {b.name}
                 </Link>{" "}
                 {tr("hat heute Geburtstag")}{b.age !== null && tr(" und wird {age}", { age: b.age })}.

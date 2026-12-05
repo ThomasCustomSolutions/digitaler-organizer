@@ -13,6 +13,8 @@ import { placeholderEmail, USERNAME_RE } from "@/lib/login-name";
 import { fillDemoData } from "@/server/demo-data";
 import { requireAdmin } from "@/lib/session";
 import { logActivity } from "@/server/activity";
+import { fullName } from "@/lib/person";
+import { saveProfile } from "@/server/profile";
 import type { FormState } from "@/app/(auth)/actions";
 
 // Alle Aktionen laufen über die Admin-API von Better Auth. Sie prüft die
@@ -31,7 +33,8 @@ function errorText(e: unknown) {
 
 const createSchema = z
   .object({
-    name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100),
+    firstName: z.string().trim().min(1, "Bitte einen Vornamen eingeben.").max(100),
+    lastName: z.string().trim().max(100).default(""),
     username: z
       .string()
       .trim()
@@ -52,7 +55,8 @@ export async function createUser(_: FormState, formData: FormData): Promise<Form
   const admin = await requireAdmin();
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
-  const { username, email, ...rest } = parsed.data;
+  const { username, email, firstName, lastName, ...base } = parsed.data;
+  const rest = { ...base, name: fullName({ firstName, lastName }) };
   if (username && (await db.user.findUnique({ where: { username } })))
     return { error: tr("Dieser Benutzername ist bereits vergeben.") };
   try {
@@ -60,7 +64,7 @@ export async function createUser(_: FormState, formData: FormData): Promise<Form
       body: { ...rest, email: email || placeholderEmail(username) },
       headers: await headers(),
     });
-    if (username) await db.user.update({ where: { id: user.id }, data: { username } });
+    await db.user.update({ where: { id: user.id }, data: { firstName, lastName, ...(username ? { username } : {}) } });
     await logActivity({
       actor: admin,
       action: "angelegt",
@@ -72,7 +76,7 @@ export async function createUser(_: FormState, formData: FormData): Promise<Form
     return { error: tr(errorText(e)) };
   }
   revalidatePath("/admin/nutzer");
-  return { message: tr("{name} wurde angelegt.", { name: parsed.data.name }) };
+  return { message: tr("{name} wurde angelegt.", { name: rest.name }) };
 }
 
 async function guardSelf(userId: string) {
@@ -169,6 +173,18 @@ export async function resetPassword(userId: string, _: FormState, formData: Form
   // Kein revalidatePath: sonst verschwindet das Formular samt Bestätigung sofort.
   // „Schließen“ lädt die Liste neu.
   return { message: once ? tr("Einmal-Passwort gesetzt. Bitte persönlich weitergeben.") : tr("Passwort gesetzt.") };
+}
+
+/** Profil eines Nutzers durch einen Admin bearbeiten (gleiche Felder wie in den Einstellungen). */
+export async function updateUserProfile(userId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
+  const admin = await requireAdmin();
+  const res = await saveProfile(userId, formData);
+  if ("error" in res) return { error: tr(res.error) };
+  if (userId !== admin.id)
+    await logActivity({ actor: admin, action: "geaendert", area: "nutzer", title: `${res.name}: Profil`, targetId: userId });
+  revalidatePath("/", "layout");
+  return { message: tr("Gespeichert.") };
 }
 
 /** Offene Passwort-Anfrage verwerfen (z. B. wenn sie nicht vom Nutzer selbst kam). */

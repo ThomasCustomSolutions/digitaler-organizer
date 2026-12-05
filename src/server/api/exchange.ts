@@ -60,6 +60,7 @@ function safeJson(ctx: ApiCtx, text: string) {
  * Fehlerhafte Zeilen werden übersprungen und einzeln gemeldet, der Rest wird übernommen.
  */
 export async function importRows(ctx: ApiCtx, r: Resource, req: Request) {
+  if (r.readOnly) throw new ApiError(405, "read_only", ctx.tr("Dieser Bereich ist nur lesbar."));
   const rows = await readRows(ctx, req);
   if (rows instanceof FormData) {
     if (!r.upload) throw new ApiError(400, "invalid_body", ctx.tr("Bitte eine CSV- oder JSON-Datei im Feld „file“ schicken."));

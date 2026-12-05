@@ -53,18 +53,28 @@ export function Field({
   hint,
   children,
   className,
+  extra,
 }: {
   label: string;
   hint?: string;
   children: ReactNode;
   className?: string;
+  /** Zusatz rechts neben der Beschriftung (eigenes Bedienelement, liegt außerhalb des <label>) */
+  extra?: ReactNode;
 }) {
-  return (
-    <label className={cn("flex flex-col gap-1.5", className)}>
+  const field = (
+    <label className={cn("flex flex-col gap-1.5", !extra && className)}>
       <span className="text-sm font-medium">{label}</span>
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </label>
+  );
+  if (!extra) return field;
+  return (
+    <div className={cn("relative", className)}>
+      {field}
+      <div className="absolute top-0 right-0">{extra}</div>
+    </div>
   );
 }
 

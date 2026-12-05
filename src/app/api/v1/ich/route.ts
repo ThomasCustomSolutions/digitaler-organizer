@@ -8,6 +8,7 @@ export const GET = handler<object>(async (ctx) => {
     data: {
       id: a.id,
       name: ctx.userName,
+      firstName: a.firstName,
       login: a.loginName,
       role: a.role,
       key: ctx.keyName ? { name: ctx.keyName, canWrite: ctx.keyCanWrite } : null,

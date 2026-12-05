@@ -6,6 +6,7 @@ import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { PasswordForm, ProfileForm } from "./forms";
+import { privateOf, profileSelect, profileValues } from "@/server/profile";
 import { PushSettings } from "./push-settings";
 import { NewsForm } from "./news-form";
 import { WeatherForm } from "./weather-form";
@@ -29,7 +30,7 @@ export default async function SettingsPage() {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const profile = await db.user.findUniqueOrThrow({
     where: { id: user.id },
-    select: { position: true, phone: true, mobile: true, newsTopics: true, weatherCity: true, calendarToken: true },
+    select: { ...profileSelect, newsTopics: true, weatherCity: true, calendarToken: true },
   });
   // API: nur sichtbar mit mindestens einem API-Recht (Standard: nur Admins)
   const apiPerm = (area: string, level: "lesen" | "schreiben") =>
@@ -40,7 +41,7 @@ export default async function SettingsPage() {
     key: r.key,
     title: r.title,
     read: true,
-    write: apiPerm(r.area, "schreiben"),
+    write: !r.readOnly && apiPerm(r.area, "schreiben"),
     upload: r.upload,
   }));
   const apiKeys = exchange.length
@@ -134,14 +135,7 @@ export default async function SettingsPage() {
         <Card>
           <CardHeader title={tr("Profil")} />
           <div className="p-4">
-            <ProfileForm
-              values={{
-                name: user.name,
-                position: profile.position ?? "",
-                phone: profile.phone ?? "",
-                mobile: profile.mobile ?? "",
-              }}
-            />
+            <ProfileForm values={profileValues(profile)} privateFields={privateOf(profile)} needsReview={profile.nameNeedsReview} />
           </div>
         </Card>
         <Card>

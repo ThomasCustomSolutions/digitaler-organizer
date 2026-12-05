@@ -162,6 +162,14 @@ export function openApiSpec(tr: Tr, serverUrl: string) {
         },
       },
     };
+    if (r.readOnly) {
+      // Nur lesen: keine Schreib- und Import-Pfade dokumentieren
+      const ops = (k: string) => paths[k] as Record<string, unknown>;
+      delete ops(base).post;
+      delete ops(`${base}/{id}`).patch;
+      delete ops(`${base}/{id}`).delete;
+      delete paths[`${base}/import`];
+    }
     if (r.upload)
       paths[`${base}/{id}/datei`] = {
         parameters: [idParam],

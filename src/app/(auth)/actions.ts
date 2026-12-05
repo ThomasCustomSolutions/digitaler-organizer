@@ -12,6 +12,7 @@ import { logActivity } from "@/server/activity";
 import { sendPush } from "@/server/push";
 import { getActor } from "@/lib/session";
 import { hasRealEmail, PLACEHOLDER_DOMAIN } from "@/lib/login-name";
+import { fullName } from "@/lib/person";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -72,7 +73,8 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
 
 const setupSchema = z
   .object({
-    name: z.string().trim().min(1, "Bitte einen Namen eingeben."),
+    firstName: z.string().trim().min(1, "Bitte einen Vornamen eingeben.").max(100),
+    lastName: z.string().trim().max(100).default(""),
     email: z.email("Bitte eine gültige E-Mail-Adresse eingeben."),
     password: z.string().min(8, "Das Passwort braucht mindestens 8 Zeichen."),
     password2: z.string(),
@@ -85,10 +87,12 @@ export async function setupFirstAdmin(_: FormState, formData: FormData): Promise
 
   const parsed = setupSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
-  const { name, email, password } = parsed.data;
+  const { firstName, lastName, email, password } = parsed.data;
+  const name = fullName({ firstName, lastName });
 
   // Aufruf ohne Header = serverseitig vertrauenswürdig, nur für die Ersteinrichtung.
   const { user } = await auth.api.createUser({ body: { name, email, password, role: "admin" } });
+  await db.user.update({ where: { id: user.id }, data: { firstName, lastName } });
   await logActivity({
     actor: user,
     action: "angelegt",

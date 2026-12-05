@@ -2,7 +2,9 @@ import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isBefore, startOfToday } from "date-fns";
-import { Briefcase, Star, CalendarDays, CheckSquare, Mail, Pencil, Phone, Smartphone } from "lucide-react";
+import { Star, CalendarDays, CheckSquare, Mail, Pencil } from "lucide-react";
+import { PersonDetails } from "@/components/person-details";
+import { firstNameOf } from "@/lib/person";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canSeeEvent } from "@/server/access";
@@ -25,7 +27,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
   const tr = await getT();
   const user = await requirePermission("kontakte.sehen");
   const { id } = await params;
-  const m = await getTeamMember(id);
+  const m = await getTeamMember(user, id);
   if (!m) notFound();
   const self = m.id === user.id;
   const now = new Date();
@@ -57,13 +59,6 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
     .sort((a, b) => a.start.getTime() - b.start.getTime())
     .slice(0, 5);
 
-  const rows = [
-    m.position && { icon: Briefcase, label: tr("Funktion"), value: m.position, href: undefined },
-    m.email && { icon: Mail, label: tr("E-Mail"), value: m.email, href: `mailto:${m.email}` },
-    m.mobile && { icon: Smartphone, label: tr("Mobil"), value: m.mobile, href: `tel:${m.mobile}` },
-    m.phone && { icon: Phone, label: tr("Telefon"), value: m.phone, href: `tel:${m.phone}` },
-  ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string }[];
-
   const today = startOfToday();
   const me = await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true } });
   const favorite = me?.favoriteTeam.includes(m.id) ?? false;
@@ -84,6 +79,15 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
                 {favorite ? tr("Favorit") : tr("Als Favorit")}
               </button>
             </form>
+            {m.email && (
+              <a href={`mailto:${m.email}`} className={buttonClass("secondary", "sm")}>
+                <Mail className="size-4" /> {tr("E-Mail")}
+              </a>
+            )}
+            {!self && user.role === "admin" && (
+              <Link href={`/admin/nutzer/${m.id}`} className={buttonClass("secondary", "sm")}>
+                <Pencil className="size-4" /> {tr("Profil bearbeiten")}</Link>
+            )}
             {self && (
               <Link href="/einstellungen" className={buttonClass("secondary", "sm")}>
                 <Pencil className="size-4" /> {tr("Meine Daten bearbeiten")}</Link>
@@ -100,36 +104,19 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
                 {m.name}
                 {favorite && <Star className="size-4 fill-warning text-warning" aria-label={tr("Favorit")} />}
               </h2>
+              {(m.position || m.company) && <p className="text-muted">{[m.position, m.company].filter(Boolean).join(" · ")}</p>}
               <div className="mt-1 flex gap-2">
                 <Badge tone="accent">{tr("Team")}</Badge>
                 <Badge>{tr(ROLE_LABELS[m.role] ?? m.role)}</Badge>
               </div>
             </div>
           </div>
-          <dl className="flex flex-col gap-3">
-            {rows.map(({ icon: Icon, label, value, href }) => (
-              <div key={label} className="flex items-start gap-3">
-                <Icon className="mt-0.5 size-4 shrink-0 text-muted" />
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted">{label}</dt>
-                  <dd className="break-words">
-                    {href ? (
-                      <a href={href} className="text-accent hover:underline">
-                        {value}
-                      </a>
-                    ) : (
-                      value
-                    )}
-                  </dd>
-                </div>
-              </div>
-            ))}
-            {rows.length === 0 && (
-              <p className="text-sm text-muted">
-                {self ? tr("Trag Funktion und Telefonnummern in den Einstellungen ein.") : tr("Noch keine Kontaktdaten hinterlegt.")}
-              </p>
-            )}
-          </dl>
+          <PersonDetails
+            p={{ ...m, company: null, position: null }}
+            tr={tr}
+            privateKeys={new Set(m.privateFields)}
+            empty={self ? tr("Trag deine Kontaktdaten in den Einstellungen ein.") : tr("Noch keine Kontaktdaten hinterlegt.")}
+          />
         </Card>
 
         <Card>
@@ -155,7 +142,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
 
         {todos && (
           <Card>
-            <CardHeader title={tr("Offene Aufgaben von {v0}", { v0: m.name.split(" ")[0] })} icon={<CheckSquare className="size-4 text-accent" />} />
+            <CardHeader title={tr("Offene Aufgaben von {v0}", { v0: firstNameOf(m) })} icon={<CheckSquare className="size-4 text-accent" />} />
             {todos.length === 0 ? (
               <EmptyState title={tr("Keine offenen Aufgaben")} />
             ) : (

@@ -14,6 +14,7 @@ import { storage } from "@/server/storage";
 import { moveListToTrash } from "@/server/todo-trash";
 import { contactSchema, eventSchema, parseTags, priorityEnum, roomSchema, statusEnum, todoSchema } from "@/server/validation";
 import { ApiError, requirePerm, type ApiCtx } from "./core";
+import { getTeamMember, searchTeam, type TeamMember } from "@/server/team";
 import { z } from "zod";
 
 /**
@@ -46,6 +47,8 @@ export type Resource = {
   writable: boolean;
   /** Anlegen per Upload statt JSON (Dokumente) */
   upload?: boolean;
+  /** Nur lesen und exportieren (Team: Profile pflegt jeder in der App selbst) */
+  readOnly?: boolean;
   list(ctx: ApiCtx, q: URLSearchParams, page: { skip: number; take: number } | null): Promise<{ items: Row[]; total: number }>;
   get(ctx: ApiCtx, id: string): Promise<Row | null>;
   create(ctx: ApiCtx, input: Input): Promise<Row>;
@@ -126,6 +129,7 @@ const contactJson = (ctx: ApiCtx, c: ContactRec): Row => ({
   firstName: c.firstName,
   lastName: c.lastName,
   company: c.company,
+  position: c.position,
   email: c.email,
   phone: c.phone,
   mobile: c.mobile,
@@ -152,6 +156,7 @@ const contacts: Resource = {
     { name: "firstName", type: "string", required: true, description: "Vorname oder Name" },
     { name: "lastName", type: "string", description: "Nachname" },
     { name: "company", type: "string", description: "Firma" },
+    { name: "position", type: "string", description: "Funktion oder Abteilung" },
     { name: "email", type: "string", format: "email", description: "E-Mail" },
     { name: "phone", type: "string", description: "Telefon" },
     { name: "mobile", type: "string", description: "Mobil" },
@@ -171,7 +176,7 @@ const contacts: Resource = {
     const where = {
       AND: [
         canSee(ctx.actor, "kontakte"),
-        s ? { OR: ["firstName", "lastName", "company", "email", "city"].map((f) => ({ [f]: contains(s) })) } : {},
+        s ? { OR: ["firstName", "lastName", "company", "position", "email", "city", "postalCode"].map((f) => ({ [f]: contains(s) })) } : {},
         q.get("favorite") === "true" ? { favorite: true } : {},
       ],
     };
@@ -802,7 +807,73 @@ const rooms: Resource = {
   },
 };
 
-export const RESOURCES: Resource[] = [contacts, events, lists, todos, documents, rooms];
+// --- Team (Nutzerprofile) ---------------------------------------------------------------------
+
+const teamJson = (m: TeamMember): Row => ({
+  id: m.id,
+  firstName: m.firstName,
+  lastName: m.lastName,
+  name: m.name,
+  username: m.username,
+  company: m.company,
+  position: m.position,
+  email: m.email,
+  phone: m.phone,
+  mobile: m.mobile,
+  street: m.street,
+  postalCode: m.postalCode,
+  city: m.city,
+  birthday: day(m.birthday),
+  role: m.role,
+});
+
+const readOnlyTeam = (ctx: ApiCtx): never => {
+  throw new ApiError(405, "read_only", ctx.tr("Team-Profile sind nur lesbar. Jeder pflegt sein Profil in der App unter Einstellungen."));
+};
+
+const team: Resource = {
+  key: "team",
+  area: "kontakte",
+  title: "Team",
+  description: "Alle Nutzer der App mit denselben Feldern wie Kontakte. Als privat markierte Felder sind leer (außer für Admins und das eigene Profil). Nur lesen.",
+  writable: false,
+  readOnly: true,
+  fields: [
+    ID,
+    { name: "firstName", type: "string", readOnly: true, description: "Vorname" },
+    { name: "lastName", type: "string", readOnly: true, description: "Nachname" },
+    { name: "name", type: "string", readOnly: true, description: "Anzeigename" },
+    { name: "username", type: "string", readOnly: true, description: "Benutzername" },
+    { name: "company", type: "string", readOnly: true, description: "Firma" },
+    { name: "position", type: "string", readOnly: true, description: "Funktion oder Abteilung" },
+    { name: "email", type: "string", format: "email", readOnly: true, description: "E-Mail" },
+    { name: "phone", type: "string", readOnly: true, description: "Telefon" },
+    { name: "mobile", type: "string", readOnly: true, description: "Mobil" },
+    { name: "street", type: "string", readOnly: true, description: "Straße" },
+    { name: "postalCode", type: "string", readOnly: true, description: "PLZ" },
+    { name: "city", type: "string", readOnly: true, description: "Ort" },
+    { name: "birthday", type: "string", format: "date", readOnly: true, description: "Geburtstag (JJJJ-MM-TT)" },
+    { name: "role", type: "string", enum: ["admin", "user", "guest"], readOnly: true, description: "Rolle" },
+  ],
+  filters: [Q],
+  async list(ctx, q, page) {
+    requirePerm(ctx, "kontakte.sehen");
+    const terms = (search(q) ?? "").split(/\s+/).filter(Boolean).slice(0, 5);
+    const all = await searchTeam(ctx.actor, terms);
+    const items = page ? all.slice(page.skip, page.skip + page.take) : all;
+    return { items: items.map(teamJson), total: all.length };
+  },
+  async get(ctx, id) {
+    requirePerm(ctx, "kontakte.sehen");
+    const m = await getTeamMember(ctx.actor, id);
+    return m && teamJson(m);
+  },
+  create: async (ctx) => readOnlyTeam(ctx),
+  update: async (ctx) => readOnlyTeam(ctx),
+  remove: async (ctx) => readOnlyTeam(ctx),
+};
+
+export const RESOURCES: Resource[] = [contacts, team, events, lists, todos, documents, rooms];
 
 export function resourceOf(ctx: ApiCtx | null, key: string) {
   const r = RESOURCES.find((x) => x.key === key);

@@ -4,7 +4,8 @@ import { can, type Actor } from "@/lib/session";
 import { canSee } from "@/server/access";
 import type { CalendarEvent } from "@/components/month-calendar";
 
-export type Birthday = { contactId: string; name: string; date: Date; age: number | null };
+/** contactId: Kontakt oder (bei Team-Mitgliedern) Nutzer-ID; href führt zur passenden Seite */
+export type Birthday = { contactId: string; name: string; date: Date; age: number | null; href: string };
 
 /** Geburtstag im Jahr `year` (lokales Datum). Am 29. Februar wird in Nicht-Schaltjahren der 28. gefeiert. */
 function inYear(birthday: Date, year: number) {
@@ -14,15 +15,32 @@ function inYear(birthday: Date, year: number) {
   return new Date(year, m, d);
 }
 
-/** Geburtstage der sichtbaren Kontakte im Zeitraum [from, to]. */
+/**
+ * Geburtstage der sichtbaren Kontakte und der Kollegen im Zeitraum [from, to].
+ * Kollegen nur, wenn sie den Geburtstag nicht als privat markiert haben (der eigene immer).
+ */
 export async function birthdaysBetween(user: Actor, from: Date, to: Date): Promise<Birthday[]> {
   if (!can(user, "kontakte.sehen")) return [];
-  const contacts = await db.contact.findMany({
-    where: { AND: [canSee(user, "kontakte"), { birthday: { not: null } }] },
-    select: { id: true, firstName: true, lastName: true, birthday: true },
-  });
+  const [contacts, team] = await Promise.all([
+    db.contact.findMany({
+      where: { AND: [canSee(user, "kontakte"), { birthday: { not: null } }] },
+      select: { id: true, firstName: true, lastName: true, birthday: true },
+    }),
+    db.user.findMany({
+      where: {
+        banned: false,
+        birthday: { not: null },
+        OR: [{ id: user.id }, { NOT: { privateFields: { has: "birthday" } } }],
+      },
+      select: { id: true, firstName: true, lastName: true, name: true, birthday: true },
+    }),
+  ]);
+  const people = [
+    ...contacts.map((c) => ({ ...c, href: `/kontakte/${c.id}` })),
+    ...team.map((u) => ({ ...u, firstName: u.firstName || u.name, href: `/kontakte/team/${u.id}` })),
+  ];
   const out: Birthday[] = [];
-  for (const c of contacts) {
+  for (const c of people) {
     for (let y = from.getFullYear(); y <= to.getFullYear(); y++) {
       const date = inYear(c.birthday!, y);
       if (date < new Date(from.getFullYear(), from.getMonth(), from.getDate()) || date > to) continue;
@@ -31,6 +49,7 @@ export async function birthdaysBetween(user: Actor, from: Date, to: Date): Promi
       out.push({
         contactId: c.id,
         name: `${c.firstName} ${c.lastName}`.trim(),
+        href: c.href,
         date,
         age: birthYear > 1900 && birthYear <= y ? y - birthYear : null,
       });
@@ -55,7 +74,7 @@ export function birthdayEvents(list: Birthday[]): CalendarEvent[] {
     reminderMinutes: null,
     ownerId: "",
     owner: { name: "" },
-    href: `/kontakte/${b.contactId}`,
+    href: b.href,
     birthday: true,
   }));
 }

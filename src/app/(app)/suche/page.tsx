@@ -1,3 +1,4 @@
+import { personSummary } from "@/lib/person";
 import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { CalendarDays, CheckSquare, FileText, Repeat, UserRound, Users } from "lucide-react";
@@ -71,7 +72,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
           <Section key="m" title={tr("Team")} icon={<Users className="size-4 text-accent" />} count={r.team.length}>
             {r.team.map((m) => (
               <Row key={m.id} href={`/kontakte/team/${m.id}`} title={m.name}>
-                {[m.position, m.email, m.mobile ?? m.phone].filter(Boolean).join(" · ") || tr("Teammitglied")}
+                {personSummary(m) || tr("Teammitglied")}
               </Row>
             ))}
           </Section>,

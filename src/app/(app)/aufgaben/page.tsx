@@ -1,3 +1,4 @@
+import { firstNameOf } from "@/lib/person";
 import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -53,7 +54,7 @@ export default async function TodosPage({
     where: canSee(user, "aufgaben"),
     include: {
       shares: { include: { user: { select: { name: true } } } },
-      owner: { select: { name: true } },
+      owner: { select: { name: true, firstName: true } },
       _count: { select: { todos: { where: { status: { not: "ERLEDIGT" } } } } },
     },
     orderBy: { createdAt: "asc" },
@@ -69,7 +70,7 @@ export default async function TodosPage({
       where: canSee(user, "aufgaben"),
       include: {
         shares: { include: { user: { select: { name: true } } } },
-        owner: { select: { name: true } },
+        owner: { select: { name: true, firstName: true } },
         _count: {
           select: { todos: { where: { status: { not: "ERLEDIGT" } } } },
         },
@@ -238,7 +239,7 @@ export default async function TodosPage({
                   {l.name}
                   {l.ownerId !== user.id && (
                     <span className="font-normal text-muted">
-                      · {l.owner.name.split(" ")[0]}
+                      · {firstNameOf(l.owner)}
                     </span>
                   )}
                 </span>

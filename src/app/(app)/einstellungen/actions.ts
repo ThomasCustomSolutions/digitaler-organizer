@@ -15,29 +15,13 @@ import { logActivity } from "@/server/activity";
 import { WIDGETS, normalizeLayout } from "@/lib/dashboard";
 import type { FormState } from "@/app/(auth)/actions";
 import { generateKey } from "@/server/api/core";
-
-const opt = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => v || null);
-
-const profileSchema = z.object({
-  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(100),
-  position: opt(100),
-  phone: opt(50),
-  mobile: opt(50),
-});
+import { saveProfile } from "@/server/profile";
 
 export async function updateProfile(_: FormState, formData: FormData): Promise<FormState> {
   const tr = await getT();
   const user = await requireUser();
-  const parsed = profileSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
-  const { name, ...contact } = parsed.data;
-  await auth.api.updateUser({ body: { name }, headers: await headers() });
-  await db.user.update({ where: { id: user.id }, data: contact });
+  const res = await saveProfile(user.id, formData);
+  if ("error" in res) return { error: tr(res.error) };
   revalidatePath("/", "layout");
   return { message: tr("Gespeichert.") };
 }

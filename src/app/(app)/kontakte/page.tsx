@@ -7,6 +7,7 @@ import { canSee } from "@/server/access";
 import { Badge, buttonClass, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { searchTeam } from "@/server/team";
+import { personSummary } from "@/lib/person";
 import { cn } from "@/components/ui";
 
 export async function generateMetadata() {
@@ -24,11 +25,11 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
 
   // Suche: jedes Wort muss in mindestens einem Feld vorkommen (Groß-/Kleinschreibung egal)
   const terms = query.split(/\s+/).filter(Boolean).slice(0, 5);
-  const fields = ["firstName", "lastName", "company", "email", "phone", "mobile", "city", "notes"] as const;
+  const fields = ["firstName", "lastName", "company", "position", "email", "phone", "mobile", "street", "postalCode", "city", "notes"] as const;
   const me = await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true } });
   const favTeam = new Set(me?.favoriteTeam ?? []);
   // Favoriten zuerst, sonst alphabetisch (searchTeam sortiert schon nach Name)
-  const team = (view === "kontakte" ? [] : await searchTeam(terms)).sort(
+  const team = (view === "kontakte" ? [] : await searchTeam(user, terms)).sort(
     (a, b) => Number(favTeam.has(b.id)) - Number(favTeam.has(a.id)),
   );
   const contacts = view === "team" ? [] : await db.contact.findMany({
@@ -102,7 +103,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                       {favTeam.has(m.id) && <Star className="size-3.5 fill-warning text-warning" />}
                     </p>
                     <p className="truncate text-sm text-muted">
-                      {[m.position, m.email, m.mobile ?? m.phone].filter(Boolean).join(" · ") || "—"}
+                      {personSummary(m) || "—"}
                     </p>
                   </div>
                   <Badge tone="accent" className="hidden sm:inline-flex">{tr("Team")}</Badge>
@@ -134,7 +135,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                         {c.favorite && <Star className="size-3.5 fill-warning text-warning" />}
                       </p>
                       <p className="truncate text-sm text-muted">
-                        {[c.company, c.email, c.mobile ?? c.phone].filter(Boolean).join(" · ") || "—"}
+                        {personSummary(c) || "—"}
                       </p>
                     </div>
                     {c.ownerId !== user.id && <Badge className="hidden sm:inline-flex">{tr("von {name}", { name: c.owner.name })}</Badge>}
