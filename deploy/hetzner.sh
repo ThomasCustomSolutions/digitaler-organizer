@@ -4,7 +4,7 @@
 # Voraussetzung: hcloud CLI (https://github.com/hetznercloud/cli) und ein API-Token:
 #   export HCLOUD_TOKEN=...          (Hetzner Console → Projekt → Sicherheit → API-Tokens, Lesen & Schreiben)
 # Nur falls das Image privat ist (Standard bei privatem Repo):
-#   export GHCR_USER=BungaBungaBert GHCR_TOKEN=...   (GitHub-Token nur mit "read:packages")
+#   export GHCR_USER=ThomasCustomsSolutions GHCR_TOKEN=...   (GitHub-Token nur mit "read:packages")
 #
 #   ./deploy/hetzner.sh up [name]       Server anlegen, Organizer starten, URL ausgeben
 #   ./deploy/hetzner.sh status [name]   IP, URL und ob die App antwortet
@@ -41,7 +41,7 @@ cloud_init() {
   echo "runcmd:"
   echo "  - curl -fsSL https://get.docker.com | sh"
   if [ -n "${GHCR_TOKEN:-}" ]; then
-    echo "  - echo '$GHCR_TOKEN' | docker login ghcr.io -u '${GHCR_USER:-BungaBungaBert}' --password-stdin"
+    echo "  - echo '$GHCR_TOKEN' | docker login ghcr.io -u '${GHCR_USER:-ThomasCustomsSolutions}' --password-stdin"
   fi
   echo "  - cd /opt/organizer && DOMAIN='${DOMAIN:-}' ./setup.sh > /var/log/organizer-setup.log 2>&1"
 }

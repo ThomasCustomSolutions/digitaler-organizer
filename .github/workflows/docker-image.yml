@@ -1,5 +1,5 @@
 # Baut bei jedem Push auf main das fertige Docker-Image und legt es in die
-# GitHub Container Registry (ghcr.io/bungabungabert/digitaler-organizer).
+# GitHub Container Registry (ghcr.io/thomascustomssolutions/digitaler-organizer).
 # Tags: "latest" (immer der neueste Stand) und "sha-<commit>" (feste Version zum Zurückrollen).
 name: Docker-Image bauen
 
