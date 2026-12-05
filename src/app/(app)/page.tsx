@@ -9,7 +9,7 @@ import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { FileIcon } from "@/components/file-icon";
 import { dateOnly, fmt, fromNow, relativeDay } from "@/lib/format";
-import { TodoItem } from "./aufgaben/todo-item";
+import { TodoRow } from "./aufgaben/todo-row";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { Suspense } from "react";
 import { NewsCard, NewsCardSkeleton } from "@/components/news-card";
@@ -284,7 +284,7 @@ export default async function Dashboard() {
             ) : (
               <ul className="flex flex-col gap-2 p-3">
                 {todos.map((t) => (
-                  <TodoItem
+                  <TodoRow
                     key={t.id}
                     readOnly={permissionOf(t.list, user, "aufgaben") === "read"}
                     todo={{

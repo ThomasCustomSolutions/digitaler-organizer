@@ -2,22 +2,45 @@
 
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import { CalendarClock, GripVertical } from "lucide-react";
-import { setTodoStatus } from "./actions";
+import { GripVertical } from "lucide-react";
+import { moveTodo } from "./actions";
 import { Badge, cn } from "@/components/ui";
 import { priorityLabel, priorityTone, statusLabel } from "@/lib/todo-labels";
-import type { TodoView } from "./todo-item";
+import {
+  Assignee,
+  DoneToggle,
+  DueDate,
+  type Status,
+  type TodoView,
+} from "./todo-item";
 
-type Status = TodoView["status"];
 const COLUMNS: Status[] = ["OFFEN", "IN_ARBEIT", "ERLEDIGT"];
 
-type Drag = { id: string; x: number; y: number; dx: number; dy: number; width: number; over: Status | null };
+type Drag = {
+  id: string;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  width: number;
+  over: Status | null;
+  /** Einfügeposition in der Zielspalte (ohne die gezogene Karte) */
+  index: number;
+};
 
 /**
- * Kanban-Ansicht: Karten per Maus oder Finger am Griff zwischen den Spalten ziehen.
- * Zeigerereignisse statt HTML-Drag-and-drop, damit es auch auf dem Handy funktioniert.
+ * Kanban-Ansicht: Karten per Maus oder Finger am Griff zwischen den Spalten
+ * und innerhalb einer Spalte verschieben. Zeigerereignisse statt HTML-Drag-and-drop,
+ * damit es auch auf dem Handy funktioniert. Tastatur: Pfeile links/rechts wechseln
+ * die Spalte, hoch/runter ändern die Reihenfolge.
  */
-export function KanbanBoard({ todos, readOnly }: { todos: TodoView[]; readOnly: boolean }) {
+export function KanbanBoard({
+  todos,
+  readOnly,
+}: {
+  todos: TodoView[];
+  readOnly: boolean;
+}) {
   const [items, setItems] = useState(todos);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [, start] = useTransition();
@@ -30,17 +53,49 @@ export function KanbanBoard({ todos, readOnly }: { todos: TodoView[]; readOnly: 
     setItems(todos);
   }
 
-  function columnAt(x: number, y: number): Status | null {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-status]");
-    return (el?.dataset.status as Status | undefined) ?? null;
+  function dropTarget(
+    x: number,
+    y: number,
+    draggedId: string,
+  ): { over: Status | null; index: number } {
+    const col = document
+      .elementFromPoint(x, y)
+      ?.closest<HTMLElement>("[data-status]");
+    const over = (col?.dataset.status as Status | undefined) ?? null;
+    if (!col || !over) return { over: null, index: 0 };
+    const cards = [...col.querySelectorAll<HTMLElement>("[data-card]")].filter(
+      (c) => c.dataset.card !== draggedId,
+    );
+    const index = cards.filter((c) => {
+      const r = c.getBoundingClientRect();
+      return r.top + r.height / 2 < y;
+    }).length;
+    return { over, index };
   }
 
-  function move(id: string, status: Status) {
+  /** Karte in Spalte `status` an Position `index` setzen und speichern */
+  function place(id: string, status: Status, index: number) {
     const item = items.find((t) => t.id === id);
-    if (!item || item.status === status) return;
-    setItems((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+    if (!item) return;
+    const column = items.filter((t) => t.status === status && t.id !== id);
+    const i = Math.max(0, Math.min(index, column.length));
+    const unchanged =
+      item.status === status &&
+      items.filter((t) => t.status === status).findIndex((t) => t.id === id) ===
+        i;
+    if (unchanged) return;
+    const moved = { ...item, status };
+    const newColumn = [...column.slice(0, i), moved, ...column.slice(i)];
+    setItems((prev) => [
+      ...prev.filter((t) => t.status !== status && t.id !== id),
+      ...newColumn,
+    ]);
     start(async () => {
-      await setTodoStatus(id, status);
+      await moveTodo(
+        id,
+        status,
+        newColumn.map((t) => t.id),
+      );
     });
   }
 
@@ -49,7 +104,7 @@ export function KanbanBoard({ todos, readOnly }: { todos: TodoView[]; readOnly: 
     const card = (e.currentTarget as HTMLElement).closest("li")!;
     const r = card.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const d = {
+    const d: Drag = {
       id,
       x: e.clientX,
       y: e.clientY,
@@ -57,6 +112,7 @@ export function KanbanBoard({ todos, readOnly }: { todos: TodoView[]; readOnly: 
       dy: e.clientY - r.top,
       width: r.width,
       over: null,
+      index: 0,
     };
     dragRef.current = d;
     setDrag(d);
@@ -64,7 +120,12 @@ export function KanbanBoard({ todos, readOnly }: { todos: TodoView[]; readOnly: 
   function onPointerMove(e: React.PointerEvent) {
     const d = dragRef.current;
     if (!d) return;
-    const next = { ...d, x: e.clientX, y: e.clientY, over: columnAt(e.clientX, e.clientY) };
+    const next = {
+      ...d,
+      x: e.clientX,
+      y: e.clientY,
+      ...dropTarget(e.clientX, e.clientY, d.id),
+    };
     dragRef.current = next;
     setDrag(next);
   }
@@ -73,46 +134,89 @@ export function KanbanBoard({ todos, readOnly }: { todos: TodoView[]; readOnly: 
     dragRef.current = null;
     setDrag(null);
     if (!d) return;
-    const target = columnAt(e.clientX, e.clientY);
-    if (target) move(d.id, target);
+    const { over, index } = dropTarget(e.clientX, e.clientY, d.id);
+    if (over) place(d.id, over, index);
   }
 
   const dragged = drag ? items.find((t) => t.id === drag.id) : null;
+  const marker = (
+    <li aria-hidden className="h-1 shrink-0 rounded-full bg-accent" />
+  );
 
   return (
     <div className="-mx-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
-      <div className="grid min-w-[600px] grid-cols-3 gap-3">
+      <div className="grid min-w-[660px] grid-cols-3 gap-3">
         {COLUMNS.map((s) => {
           const col = items.filter((t) => t.status === s);
+          const showMarker = drag?.over === s;
+          const rest = col.filter((t) => t.id !== drag?.id);
           return (
             <section
               key={s}
               data-status={s}
               className={cn(
                 "flex min-h-40 flex-col rounded-xl border border-border bg-surface-2/60 p-2 transition",
-                drag?.over === s && "border-accent bg-accent-soft",
+                showMarker && "border-accent bg-accent-soft",
               )}
             >
               <h3 className="mb-2 flex items-center justify-between px-1 text-sm font-semibold">
                 {statusLabel[s]}
-                <span className="rounded-full bg-surface px-2 text-xs font-normal text-muted">{col.length}</span>
+                <span className="rounded-full bg-surface px-2 text-xs font-normal text-muted">
+                  {col.length}
+                </span>
               </h3>
               <ul className="flex flex-1 flex-col gap-2">
-                {col.map((t) => (
-                  <Card
-                    key={t.id}
-                    todo={t}
-                    readOnly={readOnly}
-                    ghost={drag?.id === t.id}
-                    onPointerDown={(e) => onPointerDown(e, t.id)}
-                    onPointerMove={onPointerMove}
-                    onPointerUp={onPointerUp}
-                    onMoveKey={(dir) => {
-                      const i = COLUMNS.indexOf(t.status) + dir;
-                      if (i >= 0 && i < COLUMNS.length) move(t.id, COLUMNS[i]);
-                    }}
-                  />
-                ))}
+                {col.map((t) => {
+                  const restIndex = rest.findIndex((r) => r.id === t.id);
+                  return (
+                    <Slot
+                      key={t.id}
+                      before={
+                        showMarker && restIndex === drag!.index ? marker : null
+                      }
+                    >
+                      <Card
+                        todo={t}
+                        readOnly={readOnly}
+                        ghost={drag?.id === t.id}
+                        onPointerDown={(e) => onPointerDown(e, t.id)}
+                        onPointerMove={onPointerMove}
+                        onPointerUp={onPointerUp}
+                        onToggle={() =>
+                          place(
+                            t.id,
+                            t.status === "ERLEDIGT" ? "OFFEN" : "ERLEDIGT",
+                            0,
+                          )
+                        }
+                        onKey={(key) => {
+                          const ci = COLUMNS.indexOf(t.status);
+                          const ri = col.findIndex((c) => c.id === t.id);
+                          if (key === "ArrowLeft" && ci > 0)
+                            place(t.id, COLUMNS[ci - 1], 0);
+                          if (key === "ArrowRight" && ci < COLUMNS.length - 1)
+                            place(t.id, COLUMNS[ci + 1], 0);
+                          if (key === "ArrowUp" && ri > 0)
+                            place(t.id, t.status, ri - 1);
+                          if (key === "ArrowDown" && ri < col.length - 1)
+                            place(t.id, t.status, ri + 1);
+                          // Fokus auf dem Griff halten
+                          requestAnimationFrame(() =>
+                            document
+                              .querySelector<HTMLElement>(
+                                `[data-card="${t.id}"] [data-grip]`,
+                              )
+                              ?.focus(),
+                          );
+                        }}
+                      />
+                    </Slot>
+                  );
+                })}
+                {showMarker &&
+                  drag!.index >= rest.length &&
+                  rest.length > 0 &&
+                  marker}
                 {col.length === 0 && (
                   <li className="grid flex-1 place-items-center rounded-lg border border-dashed border-border p-3 text-xs text-muted">
                     {readOnly ? "Leer" : "Hierher ziehen"}
@@ -126,7 +230,11 @@ export function KanbanBoard({ todos, readOnly }: { todos: TodoView[]; readOnly: 
       {drag && dragged && (
         <div
           className="pointer-events-none fixed z-50 rotate-2 opacity-90 shadow-xl"
-          style={{ left: drag.x - drag.dx, top: drag.y - drag.dy, width: drag.width }}
+          style={{
+            left: drag.x - drag.dx,
+            top: drag.y - drag.dy,
+            width: drag.width,
+          }}
         >
           <ul>
             <Card todo={dragged} readOnly />
@@ -137,6 +245,21 @@ export function KanbanBoard({ todos, readOnly }: { todos: TodoView[]; readOnly: 
   );
 }
 
+function Slot({
+  before,
+  children,
+}: {
+  before: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      {before}
+      {children}
+    </>
+  );
+}
+
 function Card({
   todo,
   readOnly,
@@ -144,7 +267,8 @@ function Card({
   onPointerDown,
   onPointerMove,
   onPointerUp,
-  onMoveKey,
+  onToggle,
+  onKey,
 }: {
   todo: TodoView;
   readOnly: boolean;
@@ -152,24 +276,37 @@ function Card({
   onPointerDown?: (e: React.PointerEvent) => void;
   onPointerMove?: (e: React.PointerEvent) => void;
   onPointerUp?: (e: React.PointerEvent) => void;
-  onMoveKey?: (dir: -1 | 1) => void;
+  onToggle?: () => void;
+  onKey?: (key: string) => void;
 }) {
   const done = todo.status === "ERLEDIGT";
   return (
     <li
-      className={cn("flex items-start gap-1.5 rounded-lg border border-border bg-surface p-2.5", ghost && "opacity-30")}
+      data-card={todo.id}
+      className={cn(
+        "flex items-start gap-2 rounded-lg border border-border bg-surface p-2.5",
+        done && "border-l-4 border-l-success",
+        ghost && "opacity-30",
+      )}
     >
       {!readOnly && (
         <button
           type="button"
-          aria-label={`„${todo.title}“ verschieben (Pfeiltasten links/rechts)`}
+          data-grip
+          aria-label={`„${todo.title}“ verschieben (Pfeiltasten: links/rechts Spalte, hoch/runter Reihenfolge)`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onKeyDown={(e) => {
-            if (e.key === "ArrowLeft") onMoveKey?.(-1);
-            if (e.key === "ArrowRight") onMoveKey?.(1);
+            if (
+              ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(
+                e.key,
+              )
+            ) {
+              e.preventDefault();
+              onKey?.(e.key);
+            }
           }}
           className="-ml-1 cursor-grab touch-none rounded p-0.5 text-muted hover:bg-surface-2 active:cursor-grabbing"
         >
@@ -177,26 +314,36 @@ function Card({
         </button>
       )}
       <div className="min-w-0 flex-1">
-        <Link
-          href={`/aufgaben/${todo.id}`}
-          className={cn("block text-sm font-medium break-words hover:text-accent", done && "text-muted line-through")}
-        >
-          {todo.title}
-        </Link>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-          {todo.priority !== "MITTEL" && (
-            <Badge tone={priorityTone[todo.priority]}>{priorityLabel[todo.priority]}</Badge>
-          )}
-          {todo.dueLabel && (
-            <span
-              className={cn("inline-flex items-center gap-1", todo.overdue && !done ? "text-danger" : "text-muted")}
-            >
-              <CalendarClock className="size-3.5" />
-              {todo.dueLabel}
-            </span>
-          )}
-          {todo.assigneeName && <span className="text-muted">· {todo.assigneeName}</span>}
+        <div className="flex items-start gap-2">
+          <Link
+            href={`/aufgaben/${todo.id}`}
+            className={cn(
+              "block flex-1 text-sm font-medium break-words hyphens-auto hover:text-accent",
+              done && "text-muted line-through",
+            )}
+          >
+            {todo.title}
+          </Link>
+          <DoneToggle
+            done={done}
+            disabled={readOnly || !onToggle}
+            onToggle={() => onToggle?.()}
+          />
         </div>
+        {todo.notes && (
+          <p className="mt-1 line-clamp-2 text-xs text-muted">{todo.notes}</p>
+        )}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {todo.dueLabel && <DueDate todo={todo} done={done} />}
+          <Badge tone={priorityTone[todo.priority]}>
+            {priorityLabel[todo.priority]}
+          </Badge>
+        </div>
+        {todo.assigneeName && (
+          <div className="mt-1.5">
+            <Assignee name={todo.assigneeName} />
+          </div>
+        )}
       </div>
     </li>
   );

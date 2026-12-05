@@ -62,6 +62,7 @@ model User {
   contactShares     ContactShare[]
   todoLists         TodoList[]
   todoListShares    TodoListShare[]
+  todoListTrash     TodoListTrash[]
   assignedTodos     Todo[]             @relation("TodoAssignee")
   createdTodos      Todo[]             @relation("TodoCreator")
   documents         Document[]
@@ -278,6 +279,18 @@ model TodoListShare {
   @@index([userId])
 }
 
+/// Gelöschte Aufgabenlisten als Schnappschuss, damit sie wiederhergestellt werden können
+model TodoListTrash {
+  id        String   @id
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  data      Json
+  deletedAt DateTime @default(now())
+
+  @@index([ownerId])
+}
+
 model Todo {
   id          String       @id @default(cuid())
   title       String
@@ -286,6 +299,8 @@ model Todo {
   priority    TodoPriority @default(MITTEL)
   dueDate     DateTime?    @db.Date
   completedAt DateTime?
+  /// Reihenfolge innerhalb einer Board-Spalte (klein = oben)
+  position    Float        @default(0)
   listId      String
   list        TodoList     @relation(fields: [listId], references: [id], onDelete: Cascade)
   assigneeId  String?

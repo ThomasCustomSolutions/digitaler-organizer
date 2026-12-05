@@ -57,9 +57,9 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   });
   await step('share list with anna (read)', async () => {
     await page.getByRole('button', { name: /Teilen/ }).click();
-    await page.selectOption('[role=dialog] select', 'read');
+    await page.getByRole('button', { name: /Anna Beispiel/ }).click();
     await page.getByRole('button', { name: 'Speichern' }).click();
-    await page.getByRole('button', { name: 'Teilen (1)' }).waitFor();
+    await page.getByRole('button', { name: /geteilt mit Anna Beispiel/ }).waitFor();
   });
   await step('contacts', async () => {
     await page.goto(B + '/kontakte/neu');

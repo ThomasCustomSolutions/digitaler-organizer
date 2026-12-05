@@ -1,83 +1,107 @@
 "use client";
 
-import Link from "next/link";
-import { useOptimistic, useTransition } from "react";
 import { CalendarClock, Check } from "lucide-react";
-import { setTodoStatus } from "./actions";
-import { Badge, cn } from "@/components/ui";
-import { priorityLabel, priorityTone, statusLabel } from "@/lib/todo-labels";
+import { cn } from "@/components/ui";
+import { Avatar } from "@/components/user-menu";
+import { priorityLabel, statusLabel } from "@/lib/todo-labels";
 
-type Status = keyof typeof statusLabel;
+export type Status = keyof typeof statusLabel;
+export type Priority = keyof typeof priorityLabel;
 
 export type TodoView = {
   id: string;
   title: string;
+  notes: string | null;
   status: Status;
-  priority: keyof typeof priorityLabel;
+  priority: Priority;
+  /** yyyy-MM-dd oder null */
+  due: string | null;
+  /** „Heute“, „Morgen“, „Fr, 12. Dez.“ */
   dueLabel: string | null;
+  /** 12.12.2026 */
+  dueDate: string | null;
   overdue: boolean;
+  dueToday: boolean;
   assigneeName: string | null;
+  createdAt: string;
 };
 
-export function TodoItem({ todo, readOnly }: { todo: TodoView; readOnly: boolean }) {
-  const [status, setOptimistic] = useOptimistic(todo.status);
-  const [, start] = useTransition();
-  const done = status === "ERLEDIGT";
-
-  function change(next: Status) {
-    start(async () => {
-      setOptimistic(next);
-      await setTodoStatus(todo.id, next);
-    });
-  }
-
+/** Gut lesbares Fälligkeitsdatum: relativ und als Datum, überfällig rot, heute hervorgehoben */
+export function DueDate({
+  todo,
+  done,
+  className,
+}: {
+  todo: TodoView;
+  done: boolean;
+  className?: string;
+}) {
+  if (!todo.dueLabel)
+    return <span className={cn("text-sm text-muted", className)}>–</span>;
+  const tone = done
+    ? "text-muted"
+    : todo.overdue
+      ? "bg-danger-soft text-danger"
+      : todo.dueToday
+        ? "bg-warning-soft text-warning"
+        : "bg-surface-2 text-text";
   return (
-    <li className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3">
-      <button
-        type="button"
-        disabled={readOnly}
-        onClick={() => change(done ? "OFFEN" : "ERLEDIGT")}
-        aria-label={done ? "Als offen markieren" : "Als erledigt markieren"}
-        className={cn(
-          "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 transition",
-          done ? "border-success bg-success text-white" : "border-border hover:border-accent",
-        )}
-      >
-        {done && <Check className="size-3.5" strokeWidth={3} />}
-      </button>
-      <div className="min-w-0 flex-1">
-        <Link
-          href={`/aufgaben/${todo.id}`}
-          className={cn("block font-medium hyphens-auto break-words hover:text-accent", done && "text-muted line-through")}
-        >
-          {todo.title}
-        </Link>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-          {todo.priority !== "MITTEL" && (
-            <Badge tone={priorityTone[todo.priority]}>{priorityLabel[todo.priority]}</Badge>
-          )}
-          {todo.dueLabel && (
-            <span className={cn("inline-flex items-center gap-1", todo.overdue && !done ? "text-danger" : "text-muted")}>
-              <CalendarClock className="size-3.5" />
-              {todo.dueLabel}
-            </span>
-          )}
-          {todo.assigneeName && <span className="text-muted">· {todo.assigneeName}</span>}
-        </div>
-      </div>
-      <select
-        value={status}
-        disabled={readOnly}
-        onChange={(e) => change(e.target.value as Status)}
-        aria-label="Status"
-        className="h-8 rounded-md border border-border bg-surface px-1.5 text-xs! text-muted"
-      >
-        {Object.entries(statusLabel).map(([k, v]) => (
-          <option key={k} value={k}>
-            {v}
-          </option>
-        ))}
-      </select>
-    </li>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm font-medium",
+        tone,
+        className,
+      )}
+      title={todo.overdue && !done ? "Überfällig" : undefined}
+    >
+      <CalendarClock className="size-4 shrink-0" />
+      <span>{todo.dueLabel}</span>
+      {todo.dueDate && !/\d/.test(todo.dueLabel) && (
+        <span className="font-normal opacity-75">{todo.dueDate}</span>
+      )}
+      {todo.overdue && !done && <span className="sr-only">(überfällig)</span>}
+    </span>
+  );
+}
+
+/** Abhaken-Kästchen: grün mit Haken, wenn erledigt */
+export function DoneToggle({
+  done,
+  disabled,
+  onToggle,
+  className,
+}: {
+  done: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onToggle}
+      aria-label={done ? "Als offen markieren" : "Als erledigt markieren"}
+      aria-pressed={done}
+      className={cn(
+        "grid size-5 shrink-0 place-items-center rounded-md border-2 transition disabled:cursor-default",
+        done
+          ? "border-success bg-success text-white"
+          : "border-border hover:border-success",
+        className,
+      )}
+    >
+      {done && <Check className="size-3.5" strokeWidth={3} />}
+    </button>
+  );
+}
+
+export function Assignee({ name }: { name: string | null }) {
+  if (!name) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm text-muted">
+      <Avatar name={name} className="size-5 text-[10px]" />
+      <span className="truncate">{name}</span>
+    </span>
   );
 }
