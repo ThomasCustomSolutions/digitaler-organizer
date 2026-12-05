@@ -14,7 +14,7 @@ Nichts wird auf dem Server gebaut: Er lädt das fertige Docker-Image von GitHub.
 ## Wie das Image entsteht
 
 Bei jedem Push auf `main` baut GitHub (`.github/workflows/docker-image.yml`) das Image und legt es ab unter
-`ghcr.io/thomascustomssolutions/digitaler-organizer` mit den Tags `latest` und `sha-<commit>`.
+`ghcr.io/thomascustomsolutions/digitaler-organizer` mit den Tags `latest` und `sha-<commit>`.
 
 **Wichtig, weil das Repo privat ist:** Das Image ist dann zunächst auch privat. Zwei Möglichkeiten:
 
@@ -23,7 +23,7 @@ Bei jedem Push auf `main` baut GitHub (`.github/workflows/docker-image.yml`) das
    im Image steckt nur die fertig gebaute App (keine Passwörter, die kommen erst über `.env`).
 2. **Privat lassen:** Auf GitHub einen Token mit nur dem Recht `read:packages` anlegen
    (*Settings → Developer settings → Personal access tokens (classic)*) und auf dem Server einmal
-   `echo <TOKEN> | docker login ghcr.io -u ThomasCustomsSolutions --password-stdin` ausführen.
+   `echo <TOKEN> | docker login ghcr.io -u ThomasCustomSolutions --password-stdin` ausführen.
    `hetzner.sh` macht das automatisch, wenn `GHCR_TOKEN` gesetzt ist.
 
 ## Variante A: Auf irgendeinem Rechner mit Docker (ohne Claude, ohne Hetzner)
@@ -40,7 +40,7 @@ DOMAIN=localhost ./setup.sh         # nur lokal testen (Browser warnt wegen eige
 docker compose pull && docker compose up -d
 ```
 
-**Zurück auf eine ältere Version:** in `.env` `ORGANIZER_IMAGE=ghcr.io/thomascustomssolutions/digitaler-organizer:sha-<commit>`
+**Zurück auf eine ältere Version:** in `.env` `ORGANIZER_IMAGE=ghcr.io/thomascustomsolutions/digitaler-organizer:sha-<commit>`
 setzen und `docker compose up -d`.
 
 Die Daten liegen im Docker-Volume `db-data` und überleben Updates und Neustarts.

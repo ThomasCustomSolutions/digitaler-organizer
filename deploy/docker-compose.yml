@@ -20,7 +20,7 @@ services:
       retries: 20
 
   app:
-    image: ${ORGANIZER_IMAGE:-ghcr.io/thomascustomssolutions/digitaler-organizer:latest}
+    image: ${ORGANIZER_IMAGE:-ghcr.io/thomascustomsolutions/digitaler-organizer:latest}
     restart: unless-stopped
     depends_on:
       db:
