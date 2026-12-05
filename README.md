@@ -92,6 +92,8 @@ Ohne Demodaten führt der erste Aufruf zur **Ersteinrichtung**, in der das erste
 
 Mit Docker geht alles in einem Schritt: `docker compose up --build`
 
+**Eigener Server / Hetzner:** fertiges Image, HTTPS und Ein-Befehl-Update, siehe [`deploy/README.md`](deploy/README.md).
+
 **Tests:** `npm run typecheck`, `npm run lint` und ein Ende-zu-Ende-Test mit Playwright gegen eine leere
 Datenbank: `npx playwright install chromium && BASE_URL=http://localhost:3000 npm run test:e2e`
 (dafür vorher `npm i -D playwright`).

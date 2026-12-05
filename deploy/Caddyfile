@@ -1,0 +1,5 @@
+# Caddy holt automatisch ein HTTPS-Zertifikat (Let's Encrypt) für die Domain aus .env
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
