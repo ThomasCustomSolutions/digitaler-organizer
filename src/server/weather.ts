@@ -35,7 +35,7 @@ export async function getWeather(lat: number, lon: number): Promise<Weather | nu
     current: "temperature_2m,weather_code",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
     timezone: process.env.TZ || "Europe/Berlin",
-    forecast_days: "3",
+    forecast_days: "5",
   }).toString();
   try {
     // Nach dem Aufwachen des Servers (Render Free) ist der erste Abruf oft langsam: einmal neu versuchen

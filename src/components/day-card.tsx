@@ -11,6 +11,7 @@ import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { describeWeather, getWeather } from "@/server/weather";
 import { Card } from "@/components/ui";
 import { dateOnly, fmt } from "@/lib/format";
+import type { Size } from "@/lib/dashboard";
 
 const ICONS = {
   sun: Sun,
@@ -25,7 +26,7 @@ const ICONS = {
 const plural = (n: number, one: string, many: string) => `${n === 0 ? "keine" : n} ${n === 1 ? one : many}`;
 
 /** „Dein Tag“: kurze Zusammenfassung von heute plus Wetter, ganz oben auf dem Dashboard. */
-export async function DayCard({ user, now }: { user: Actor; now: Date }) {
+export async function DayCard({ user, now, size = "l" }: { user: Actor; now: Date; size?: Size }) {
   const from = startOfDay(now);
   const to = endOfDay(now);
   const todos = can(user, "aufgaben.sehen");
@@ -48,8 +49,8 @@ export async function DayCard({ user, now }: { user: Actor; now: Date }) {
   const sentence = `Du ${parts.join(" und ")}.`;
 
   return (
-    <Card className="mb-6 overflow-hidden">
-      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto]">
+    <Card className="h-full overflow-hidden">
+      <div className="grid h-full grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_auto]">
         <div className="p-4">
           <p className="mb-1 flex items-center gap-1.5 text-xs font-medium tracking-wide text-accent uppercase">
             <Sunrise className="size-3.5" /> Dein Tag
@@ -84,15 +85,15 @@ export async function DayCard({ user, now }: { user: Actor; now: Date }) {
             )}
           </div>
         </div>
-        <Suspense fallback={<div className="hidden w-64 md:block" />}>
-          <WeatherPart userId={user.id} />
+        <Suspense fallback={<div className="hidden w-64 @2xl:block" />}>
+          <WeatherPart userId={user.id} days={size === "s" ? 0 : size === "m" ? 3 : 5} />
         </Suspense>
       </div>
     </Card>
   );
 }
 
-async function WeatherPart({ userId }: { userId: string }) {
+async function WeatherPart({ userId, days }: { userId: string; days: number }) {
   const u = await db.user.findUnique({
     where: { id: userId },
     select: { weatherCity: true, weatherLat: true, weatherLon: true },
@@ -101,7 +102,7 @@ async function WeatherPart({ userId }: { userId: string }) {
   const w = await getWeather(u.weatherLat, u.weatherLon);
   if (!w) {
     return (
-      <div className="border-t border-border p-4 text-sm text-muted md:border-t-0 md:border-l">
+      <div className="border-t border-border p-4 text-sm text-muted @2xl:border-t-0 @2xl:border-l">
         Wetter für {u.weatherCity} gerade nicht erreichbar.
       </div>
     );
@@ -109,7 +110,7 @@ async function WeatherPart({ userId }: { userId: string }) {
   const cur = describeWeather(w.code);
   const CurIcon = ICONS[cur.icon];
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-border bg-surface-2/50 p-4 md:border-t-0 md:border-l">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-border bg-surface-2/50 p-4 @2xl:border-t-0 @2xl:border-l">
       <Link href="/einstellungen" className="flex items-center gap-3" title="Ort in den Einstellungen ändern">
         <CurIcon className="size-9 text-accent" />
         <div>
@@ -119,8 +120,9 @@ async function WeatherPart({ userId }: { userId: string }) {
           </p>
         </div>
       </Link>
+      {days > 0 && (
       <ul className="flex gap-4 text-center text-xs">
-        {w.days.map((d, i) => {
+        {w.days.slice(0, days).map((d, i) => {
           const info = describeWeather(d.code);
           const Icon = ICONS[info.icon];
           const label = i === 0 ? "Heute" : i === 1 ? "Morgen" : fmt(addDays(new Date(), i), "EEE");
@@ -136,6 +138,7 @@ async function WeatherPart({ userId }: { userId: string }) {
           );
         })}
       </ul>
+      )}
     </div>
   );
 }

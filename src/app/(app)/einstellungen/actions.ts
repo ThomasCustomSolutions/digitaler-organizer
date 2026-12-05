@@ -11,7 +11,7 @@ import { sendPush } from "@/server/push";
 import { isNewsTopic } from "@/lib/news";
 import { findPlace } from "@/server/weather";
 import { logActivity } from "@/server/activity";
-import { WIDGETS } from "@/lib/dashboard";
+import { WIDGETS, normalizeLayout } from "@/lib/dashboard";
 import type { FormState } from "@/app/(auth)/actions";
 
 const opt = (max: number) =>
@@ -158,4 +158,12 @@ export async function saveDashboard(_: FormState, formData: FormData): Promise<F
   await db.user.update({ where: { id: user.id }, data: { dashboardHidden: hidden } });
   revalidatePath("/");
   return { message: "Gespeichert." };
+}
+
+/** Übersicht: Reihenfolge und Größe der Bereiche speichern (Ziehen, Tastatur, Größenwahl). */
+export async function saveDashboardLayout(layout: unknown) {
+  const user = await requireUser();
+  await db.user.update({ where: { id: user.id }, data: { dashboardLayout: normalizeLayout(layout) } });
+  revalidatePath("/");
+  revalidatePath("/big-screen");
 }

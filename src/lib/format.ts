@@ -1,4 +1,4 @@
-import { format, formatDistanceToNowStrict, isToday, isTomorrow, isYesterday } from "date-fns";
+import { format, formatDistanceStrict, isToday, isTomorrow, isYesterday } from "date-fns";
 import { de } from "date-fns/locale";
 
 export const fmt = (d: Date, pattern: string) => format(d, pattern, { locale: de });
@@ -10,8 +10,16 @@ export function relativeDay(d: Date) {
   return fmt(d, "EEE, d. MMM");
 }
 
-export function fromNow(d: Date) {
-  return formatDistanceToNowStrict(d, { locale: de, addSuffix: true });
+/** „in 5 Minuten“, „vor 2 Stunden“ – ohne Sekunden (unter einer Minute: „gleich“ bzw. „gerade eben“). */
+export function fromNow(d: Date, now = new Date()) {
+  const diff = d.getTime() - now.getTime();
+  if (Math.abs(diff) < 60_000) return diff > 0 ? "gleich" : "gerade eben";
+  const minutes = Math.abs(diff) < 3_600_000;
+  return formatDistanceStrict(d, now, {
+    locale: de,
+    addSuffix: true,
+    ...(minutes ? { unit: "minute" as const, roundingMethod: diff > 0 ? ("ceil" as const) : ("floor" as const) } : {}),
+  });
 }
 
 export function formatBytes(bytes: number) {

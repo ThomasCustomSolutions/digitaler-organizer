@@ -31,6 +31,8 @@ model User {
   calendarToken String?   @unique
   /// Ausgeblendete Bereiche der Übersicht (siehe src/lib/dashboard.ts)
   dashboardHidden String[] @default([])
+  /// Reihenfolge und Größe der Übersichts-Bereiche: [{ key, size: "s"|"m"|"l" }] (siehe src/lib/dashboard.ts)
+  dashboardLayout Json?
   /// Team-Kontakte (Nutzer-IDs), die dieser Nutzer als Favorit markiert hat
   favoriteTeam  String[]  @default([])
   /// Termine (IDs), die dieser Nutzer im Kalender ausgeblendet hat

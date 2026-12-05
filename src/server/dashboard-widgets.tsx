@@ -1,0 +1,311 @@
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
+import { addDays, endOfDay, isBefore, startOfDay, startOfToday } from "date-fns";
+import { AlertTriangle, CalendarDays, CheckSquare, FileText, Mail, Phone, Plus, Star, Upload, UserPlus } from "lucide-react";
+import { db } from "@/lib/db";
+import { can, type Actor } from "@/lib/session";
+import { notHidden } from "@/server/hidden-events";
+import { canSee, canSeeEvent, permissionOf } from "@/server/access";
+import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
+import { Avatar } from "@/components/user-menu";
+import { FileIcon } from "@/components/file-icon";
+import { dateOnly, fromNow, relativeDay } from "@/lib/format";
+import { TodoRow } from "@/app/(app)/aufgaben/todo-row";
+import { expandEvents, overlapsRange } from "@/lib/recurrence";
+import { NewsCard, NewsCardSkeleton } from "@/components/news-card";
+import { DayCard } from "@/components/day-card";
+import { UpcomingEvent } from "@/components/upcoming-event";
+import { PLACEHOLDER_DOMAIN } from "@/lib/login-name";
+import { AMOUNT, normalizeLayout, type LayoutItem, type Size, type Widget } from "@/lib/dashboard";
+
+export type DashboardData = {
+  /** Gespeichertes Layout (alle Bereiche, auch ausgeblendete) */
+  layout: LayoutItem[];
+  hidden: Widget[];
+  /** Bereiche, die der Nutzer mit seinen Rechten haben kann */
+  available: Widget[];
+  /** Gerenderte Bereiche in Layout-Reihenfolge (nur sichtbare), mit der gewählten Größe */
+  widgets: { key: Widget; size: Size; node: ReactNode }[];
+};
+
+/**
+ * Lädt alle Bereiche der Übersicht in der Größe, die der Nutzer gewählt hat.
+ * `big`: Big-Screen-Ansicht, jeder Bereich zeigt dann so viel wie in „Groß“.
+ */
+export async function loadDashboard(user: Actor, now: Date, big = false): Promise<DashboardData> {
+  const today = startOfToday();
+  const show = {
+    aufgaben: can(user, "aufgaben.sehen"),
+    kontakte: can(user, "kontakte.sehen"),
+    dokumente: can(user, "dokumente.sehen"),
+  };
+  const simple = !show.aufgaben && !show.kontakte && !show.dokumente;
+  const me = await db.user.findUnique({
+    where: { id: user.id },
+    select: { dashboardHidden: true, dashboardLayout: true, favoriteTeam: true, newsTopics: true },
+  });
+  const layout = normalizeLayout(me?.dashboardLayout);
+  const hidden = (me?.dashboardHidden ?? []).filter((k): k is Widget => layout.some((l) => l.key === k));
+  const sizeOf = (w: Widget): Size => (big ? "l" : layout.find((l) => l.key === w)!.size);
+  const n = (w: keyof typeof AMOUNT) => AMOUNT[w][sizeOf(w)];
+
+  const available: Widget[] = simple ? ["tag", "termine", "nachrichten"] : ["tag", "zahlen", "schnell", "termine", "nachrichten"];
+  if (show.aufgaben) available.push("aufgaben");
+  if (show.dokumente) available.push("dokumente");
+  if (show.kontakte) available.push("favoriten");
+  const on = (w: Widget) => available.includes(w) && !hidden.includes(w) && !(big && w === "schnell");
+
+  const openTodoWhere = {
+    status: { not: "ERLEDIGT" as const },
+    list: canSee(user, "aufgaben"),
+    OR: [{ assigneeId: user.id }, { assigneeId: null }],
+  };
+  const horizon = simple ? addDays(now, 90) : addDays(today, 15);
+  const notHiddenWhere = await notHidden(user.id);
+
+  const [todayRaw, upcomingRaw, openCount, overdueCount, todos, docs, docCount, favorites, favTeam] = await Promise.all([
+    on("zahlen")
+      ? db.event.findMany({ where: { AND: [canSeeEvent(user), notHiddenWhere, overlapsRange(startOfDay(now), endOfDay(now))] } })
+      : [],
+    on("termine") ? db.event.findMany({ where: { AND: [canSeeEvent(user), notHiddenWhere, overlapsRange(now, horizon)] } }) : [],
+    show.aufgaben && on("zahlen") ? db.todo.count({ where: openTodoWhere }) : 0,
+    show.aufgaben && on("zahlen") ? db.todo.count({ where: { ...openTodoWhere, dueDate: { lt: dateOnly(now) } } }) : 0,
+    on("aufgaben")
+      ? db.todo.findMany({
+          where: openTodoWhere,
+          include: { assignee: { select: { name: true } }, list: { include: { shares: true } } },
+          orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { priority: "desc" }, { createdAt: "asc" }],
+          take: n("aufgaben"),
+        })
+      : [],
+    on("dokumente")
+      ? db.document.findMany({ where: canSee(user, "dokumente"), orderBy: { createdAt: "desc" }, take: n("dokumente") })
+      : [],
+    show.dokumente && on("zahlen") ? db.document.count({ where: canSee(user, "dokumente") }) : 0,
+    on("favoriten")
+      ? db.contact.findMany({
+          where: { ...canSee(user, "kontakte"), favorite: true },
+          orderBy: { firstName: "asc" },
+          take: n("favoriten"),
+        })
+      : [],
+    on("favoriten")
+      ? db.user.findMany({
+          where: { banned: false, id: { in: me?.favoriteTeam ?? [] } },
+          select: { id: true, name: true, email: true, phone: true, mobile: true },
+          orderBy: { name: "asc" },
+          take: n("favoriten"),
+        })
+      : [],
+  ]);
+
+  const nodes: Partial<Record<Widget, ReactNode>> = {};
+
+  nodes.tag = <DayCard user={user} now={now} size={sizeOf("tag")} />;
+
+  if (on("zahlen")) {
+    const stats = [
+      { label: "Termine heute", value: expandEvents(todayRaw, startOfDay(now), endOfDay(now)).length, icon: CalendarDays, href: "/kalender", tone: "accent", on: true },
+      { label: "Offene Aufgaben", value: openCount, icon: CheckSquare, href: "/aufgaben", tone: "accent", on: show.aufgaben },
+      { label: "Überfällig", value: overdueCount, icon: AlertTriangle, href: "/aufgaben?filter=ueberfaellig", tone: overdueCount ? "danger" : "muted", on: show.aufgaben },
+      { label: "Dokumente", value: docCount, icon: FileText, href: "/dokumente", tone: "accent", on: show.dokumente },
+    ].filter((x) => x.on);
+    nodes.zahlen = (
+      <div className="grid h-full grid-cols-2 gap-3 @2xl:grid-cols-4">
+        {stats.map(({ label, value, icon: Icon, href, tone }) => (
+          <Link key={label} href={href} className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4 transition hover:border-accent/50">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm text-muted">{label}</span>
+              <Icon className={cn("size-4 shrink-0", tone === "danger" ? "text-danger" : tone === "muted" ? "text-muted" : "text-accent")} />
+            </div>
+            <p className={cn("mt-2 text-3xl font-semibold tabular-nums", tone === "danger" && "text-danger")}>{value}</p>
+          </Link>
+        ))}
+      </div>
+    );
+  }
+
+  if (on("schnell")) {
+    const quick = [
+      { href: "/kalender/neu", label: "Termin", icon: Plus, on: can(user, "kalender.anlegen") },
+      { href: "/aufgaben", label: "Aufgabe", icon: Plus, on: can(user, "aufgaben.anlegen") },
+      { href: "/kontakte/neu", label: "Kontakt", icon: UserPlus, on: can(user, "kontakte.anlegen") },
+      { href: "/dokumente", label: "Dokument", icon: Upload, on: can(user, "dokumente.anlegen") },
+    ].filter((x) => x.on);
+    if (quick.length)
+      nodes.schnell = (
+        <div className="flex flex-wrap gap-2">
+          {quick.map(({ href, label, icon: Icon }) => (
+            <Link key={label} href={href} className={cn(buttonClass("secondary", "sm"), "shrink-0")}>
+              <Icon className="size-4" /> {label}
+            </Link>
+          ))}
+        </div>
+      );
+  }
+
+  if (on("termine")) {
+    const own = can(user, "kalender.sehen");
+    const upcoming = expandEvents(upcomingRaw, now, horizon)
+      .filter((e) => e.end > now)
+      .sort((a, b) => a.start.getTime() - b.start.getTime())
+      .slice(0, n("termine"));
+    nodes.termine = (
+      <Card className="h-full overflow-hidden">
+        <CardHeader
+          title={simple ? (own ? "Kommende Termine" : "Kommende öffentliche Termine") : "Nächste Termine"}
+          icon={<CalendarDays className="size-4 text-accent" />}
+          action={<Link href="/kalender" className="text-sm text-accent hover:underline">Kalender</Link>}
+        />
+        {upcoming.length === 0 ? (
+          <EmptyState title="Keine Termine in den nächsten Tagen" />
+        ) : (
+          <ul className="divide-y divide-border">
+            {upcoming.map((e) => (
+              <UpcomingEvent
+                key={e.key}
+                serverNow={now.getTime()}
+                detailed={sizeOf("termine") === "l"}
+                e={{
+                  key: e.key,
+                  id: e.id,
+                  title: e.title,
+                  start: e.start.getTime(),
+                  end: e.end.getTime(),
+                  allDay: e.allDay,
+                  location: e.location,
+                  category: e.category,
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </Card>
+    );
+  }
+
+  if (on("aufgaben")) {
+    nodes.aufgaben = (
+      <Card className="h-full overflow-hidden">
+        <CardHeader
+          title="Meine Aufgaben"
+          icon={<CheckSquare className="size-4 text-accent" />}
+          action={<Link href="/aufgaben" className="text-sm text-accent hover:underline">Alle Aufgaben</Link>}
+        />
+        {todos.length === 0 ? (
+          <EmptyState title="Alles erledigt" text="Keine offenen Aufgaben." />
+        ) : (
+          <ul className="flex flex-col gap-2 p-3">
+            {todos.map((t) => (
+              <TodoRow
+                key={t.id}
+                readOnly={permissionOf(t.list, user, "aufgaben") === "read"}
+                todo={{
+                  id: t.id,
+                  title: t.title,
+                  status: t.status,
+                  priority: t.priority,
+                  dueLabel: t.dueDate ? relativeDay(t.dueDate) : null,
+                  overdue: !!t.dueDate && isBefore(t.dueDate, today),
+                  assigneeName: t.list.name,
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </Card>
+    );
+  }
+
+  if (on("dokumente")) {
+    nodes.dokumente = (
+      <Card className="h-full overflow-hidden">
+        <CardHeader
+          title="Zuletzt abgelegt"
+          icon={<FileText className="size-4 text-accent" />}
+          action={<Link href="/dokumente" className="text-sm text-accent hover:underline">Dokumente</Link>}
+        />
+        {docs.length === 0 ? (
+          <EmptyState title="Noch keine Dokumente" />
+        ) : (
+          <ul className="divide-y divide-border">
+            {docs.map((d) => (
+              <li key={d.id}>
+                <Link href={`/dokumente/${d.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
+                  <FileIcon mimeType={d.mimeType} className="size-4 shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1 truncate text-sm">{d.name}</span>
+                  <span className="shrink-0 text-xs text-muted">{fromNow(d.createdAt, now)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    );
+  }
+
+  if (on("favoriten")) {
+    const rows = [
+      ...favTeam.map((m) => ({
+        key: `t-${m.id}`,
+        name: m.name,
+        tel: m.mobile ?? m.phone,
+        email: m.email.endsWith(`@${PLACEHOLDER_DOMAIN}`) ? null : m.email,
+        href: `/kontakte/team/${m.id}`,
+      })),
+      ...favorites.map((c) => ({
+        key: c.id,
+        name: [c.firstName, c.lastName].filter(Boolean).join(" "),
+        tel: c.mobile ?? c.phone,
+        email: c.email,
+        href: `/kontakte/${c.id}`,
+      })),
+    ].slice(0, n("favoriten"));
+    nodes.favoriten = (
+      <Card className="h-full overflow-hidden">
+        <CardHeader
+          title="Favoriten"
+          icon={<Star className="size-4 text-accent" />}
+          action={<Link href="/kontakte" className="text-sm text-accent hover:underline">Kontakte</Link>}
+        />
+        {rows.length === 0 ? (
+          <EmptyState title="Keine Favoriten" text="Markiere Kontakte als Favorit, um sie hier zu sehen." />
+        ) : (
+          <ul className="divide-y divide-border">
+            {rows.map(({ key, name, tel, email, href }) => (
+              <li key={key} className="flex items-center gap-2 px-4 py-2">
+                <Avatar name={name} />
+                <Link href={href} className="ml-1 min-w-0 flex-1 truncate text-sm font-medium hover:text-accent">
+                  {name}
+                </Link>
+                {email && (
+                  <a href={`mailto:${email}`} className={buttonClass("ghost", "sm")} aria-label={`E-Mail an ${name}`} title={email}>
+                    <Mail className="size-4" />
+                  </a>
+                )}
+                {tel && (
+                  <a href={`tel:${tel}`} className={buttonClass("ghost", "sm")} aria-label={`${name} anrufen`} title={tel}>
+                    <Phone className="size-4" />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    );
+  }
+
+  if (on("nachrichten") && (me?.newsTopics.length ?? 0) > 0) {
+    nodes.nachrichten = (
+      <Suspense fallback={<NewsCardSkeleton />}>
+        <NewsCard userId={user.id} limit={n("nachrichten")} />
+      </Suspense>
+    );
+  }
+
+  const widgets = layout
+    .filter((l) => on(l.key) && nodes[l.key])
+    .map((l) => ({ key: l.key, size: l.size, node: nodes[l.key] }));
+  return { layout, hidden, available, widgets };
+}

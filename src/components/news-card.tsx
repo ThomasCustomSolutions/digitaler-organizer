@@ -7,13 +7,13 @@ import { Card, CardHeader, EmptyState } from "@/components/ui";
 import { fromNow } from "@/lib/format";
 
 /** Aktuelle Meldungen zu den Themen, die der Nutzer in den Einstellungen gewählt hat. */
-export async function NewsCard({ userId }: { userId: string }) {
+export async function NewsCard({ userId, limit = 8 }: { userId: string; limit?: number }) {
   const u = await db.user.findUnique({ where: { id: userId }, select: { newsTopics: true } });
   const topics = (u?.newsTopics ?? []).filter(isNewsTopic);
   if (topics.length === 0) return null;
-  const items = await latestNews(topics);
+  const items = await latestNews(topics, limit);
   return (
-    <Card className="lg:col-span-2">
+    <Card className="h-full overflow-hidden">
       <CardHeader
         title="Nachrichten"
         icon={<Newspaper className="size-4 text-accent" />}
@@ -26,9 +26,9 @@ export async function NewsCard({ userId }: { userId: string }) {
       {items.length === 0 ? (
         <EmptyState title="Gerade keine Meldungen erreichbar" text="Die Quellen antworten nicht. Später erneut versuchen." />
       ) : (
-        <ul className="grid divide-y divide-border md:grid-cols-2 md:divide-y-0">
+        <ul className="grid divide-y divide-border @2xl:grid-cols-2 @2xl:divide-y-0">
           {items.map((n) => (
-            <li key={n.link} className="md:border-b md:border-border md:odd:border-r">
+            <li key={n.link} className="@2xl:border-b @2xl:border-border @2xl:odd:border-r">
               <a href={n.link} target="_blank" rel="noopener noreferrer" className="block px-4 py-3 hover:bg-surface-2">
                 <p className="font-medium">{n.title}</p>
                 {n.summary && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{n.summary}</p>}
@@ -47,7 +47,7 @@ export async function NewsCard({ userId }: { userId: string }) {
 
 export function NewsCardSkeleton() {
   return (
-    <Card className="lg:col-span-2">
+    <Card className="h-full overflow-hidden">
       <CardHeader title="Nachrichten" icon={<Newspaper className="size-4 text-accent" />} />
       <p className="px-4 py-6 text-sm text-muted">Meldungen werden geladen …</p>
     </Card>
