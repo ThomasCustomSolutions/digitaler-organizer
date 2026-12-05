@@ -1,4 +1,5 @@
 import "server-only";
+import { defaultSeriesEnd, isRecurrence } from "@/lib/recurrence";
 import { db } from "@/lib/db";
 import { effectivePermissions } from "@/lib/permissions";
 import { canSee, canSeeEvent } from "@/server/access";
@@ -172,9 +173,11 @@ function eventLines(e: IcsEvent, host: string, origin: string, now: string) {
 }
 
 /** Wiederholungsregel im iCalendar-Format (auch für den Google-Link). */
-export function rruleOf(e: Pick<IcsEvent, "recurrence" | "recurrenceUntil" | "allDay">) {
-  if (!e.recurrence || !RRULE[e.recurrence]) return null;
-  const until = e.recurrenceUntil ? `;UNTIL=${e.allDay ? day(e.recurrenceUntil) : utc(e.recurrenceUntil)}` : "";
+export function rruleOf(e: Pick<IcsEvent, "recurrence" | "recurrenceUntil" | "allDay" | "start">) {
+  if (!e.recurrence || !RRULE[e.recurrence] || !isRecurrence(e.recurrence)) return null;
+  // Ältere Serien ohne Enddatum: wie in der App nach einem Jahr enden lassen
+  const end = e.recurrenceUntil ?? defaultSeriesEnd(e.start, e.recurrence);
+  const until = end ? `;UNTIL=${e.allDay ? day(end) : utc(end)}` : "";
   return `${RRULE[e.recurrence]}${until}`;
 }
 

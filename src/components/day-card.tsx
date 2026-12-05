@@ -58,7 +58,7 @@ export async function DayCard({ user, now }: { user: Actor; now: Date }) {
             {next && (
               <p>
                 Als Nächstes um {fmt(next.start, "HH:mm")} Uhr:{" "}
-                <Link href={`/kalender/${next.id}`} className="text-text hover:underline">
+                <Link href={`/kalender/${next.id}?zurueck=uebersicht`} className="text-text hover:underline">
                   {next.title}
                 </Link>
                 {next.location && ` (${next.location})`}

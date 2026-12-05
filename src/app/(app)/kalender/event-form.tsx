@@ -9,6 +9,11 @@ import { reminderOptions } from "@/lib/reminders";
 import { RECURRENCES } from "@/lib/recurrence";
 import type { FormState } from "@/app/(auth)/actions";
 import { LinkPicker, type LinkOption } from "@/components/link-picker";
+import { DateInput, TimeSelect } from "@/components/date-time";
+import { addDays, addMinutes, differenceInCalendarDays, differenceInMinutes, format } from "date-fns";
+
+const at = (date: string, time: string) => new Date(`${date}T${time || "00:00"}`);
+const valid = (d: Date) => !isNaN(d.getTime());
 
 export type EventLinks = {
   contacts: { options: LinkOption[]; selected: LinkOption[] } | null;
@@ -36,22 +41,54 @@ export function EventForm({
   cancelHref,
   readOnly = false,
   links,
+  backTo,
 }: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   values: EventValues;
   cancelHref: string;
   readOnly?: boolean;
   links?: EventLinks;
+  /** Rücksprung nach dem Speichern, z. B. "/" für die Übersicht */
+  backTo?: string;
 }) {
   const [state, formAction] = useActionState(action, undefined);
   const [allDay, setAllDay] = useState(values.allDay);
   const [startDate, setStartDate] = useState(values.startDate);
   const [endDate, setEndDate] = useState(values.endDate);
+  const [startTime, setStartTime] = useState(values.startTime);
+  const [endTime, setEndTime] = useState(values.endTime);
   const [recurrence, setRecurrence] = useState(values.recurrence);
+
+  /** Beginn ändern: Das Ende wandert mit, die Dauer bleibt (auch über Mitternacht). */
+  function moveStart(date: string, time: string) {
+    const oldStart = at(startDate, allDay ? "00:00" : startTime);
+    const oldEnd = at(endDate, allDay ? "00:00" : endTime);
+    const newStart = at(date, allDay ? "00:00" : time);
+    setStartDate(date);
+    setStartTime(time);
+    if (!valid(newStart) || !valid(oldStart)) return;
+    if (allDay) {
+      const days = valid(oldEnd) ? Math.max(0, differenceInCalendarDays(oldEnd, oldStart)) : 0;
+      setEndDate(format(addDays(newStart, days), "yyyy-MM-dd"));
+      return;
+    }
+    const minutes = valid(oldEnd) ? differenceInMinutes(oldEnd, oldStart) : 60;
+    const newEnd = addMinutes(newStart, minutes >= 0 ? minutes : 60);
+    setEndDate(format(newEnd, "yyyy-MM-dd"));
+    setEndTime(format(newEnd, "HH:mm"));
+  }
+
+  /** Endzeit vor dem Beginn am selben Tag: gemeint ist der nächste Tag (z. B. 23:00 bis 00:30). */
+  function changeEndTime(time: string) {
+    setEndTime(time);
+    if (endDate === startDate && time <= startTime && valid(at(startDate, startTime)))
+      setEndDate(format(addDays(at(startDate, "00:00"), 1), "yyyy-MM-dd"));
+  }
 
   return (
     <Card className="p-5">
       <ActionForm action={formAction} className="grid gap-4 sm:grid-cols-2">
+        {backTo && <input type="hidden" name="zurueck" value={backTo} />}
         <fieldset disabled={readOnly} className="contents">
           <Field label="Titel" className="sm:col-span-2">
             <Input name="title" defaultValue={values.title} required maxLength={200} autoFocus={!values.title} />
@@ -66,40 +103,28 @@ export function EventForm({
             />
             Ganztägig
           </label>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <Field label="Beginn">
-              <Input
+              <DateInput
                 name="startDate"
-                type="date"
                 value={startDate}
-                onChange={(e) => {
-                  // Ende mitziehen, wenn es sonst vor dem Beginn läge
-                  if (e.target.value > endDate) setEndDate(e.target.value);
-                  setStartDate(e.target.value);
-                }}
+                onChange={(e) => moveStart(e.target.value, startTime)}
                 required
               />
             </Field>
             {!allDay && (
               <Field label="Uhrzeit">
-                <Input name="startTime" type="time" defaultValue={values.startTime} required className="w-28" />
+                <TimeSelect name="startTime" label="Beginn" value={startTime} onChange={(t) => moveStart(startDate, t)} />
               </Field>
             )}
           </div>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <Field label="Ende">
-              <Input
-                name="endDate"
-                type="date"
-                value={endDate}
-                min={startDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                required
-              />
+              <DateInput name="endDate" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
             </Field>
             {!allDay && (
               <Field label="Uhrzeit">
-                <Input name="endTime" type="time" defaultValue={values.endTime} required className="w-28" />
+                <TimeSelect name="endTime" label="Ende" value={endTime} onChange={changeEndTime} />
               </Field>
             )}
           </div>
@@ -125,8 +150,15 @@ export function EventForm({
             </Select>
           </Field>
           {recurrence ? (
-            <Field label="Serie endet am" hint="Leer lassen für eine Serie ohne Ende.">
-              <Input name="recurrenceUntil" type="date" defaultValue={values.recurrenceUntil} min={startDate} />
+            <Field
+              label="Serie endet am"
+              hint={
+                recurrence === "jaehrlich"
+                  ? "Leer lassen für eine Serie ohne Ende."
+                  : "Leer lassen: Die Serie endet nach einem Jahr."
+              }
+            >
+              <DateInput name="recurrenceUntil" defaultValue={values.recurrenceUntil} />
             </Field>
           ) : (
             <div className="hidden sm:block" />

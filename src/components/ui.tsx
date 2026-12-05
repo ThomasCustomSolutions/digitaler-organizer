@@ -30,8 +30,10 @@ export function Button({
   return <button className={cn(buttonClass(variant, size), className)} {...props} />;
 }
 
+// Fokus als Umriss (outline) statt Schatten-Ring: Der Ring hinterließ bei krummen
+// Zoomstufen Streifen an den Feldrändern, wenn man mit Tab weitergesprungen ist.
 const fieldClass =
-  "w-full rounded-lg border border-border bg-surface px-3 text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent";
+  "w-full rounded-lg border border-border bg-surface px-3 text-text placeholder:text-muted outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent focus:border-accent";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(fieldClass, "h-10", className)} {...props} />;
@@ -41,8 +43,9 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cn(fieldClass, "py-2 min-h-24", className)} {...props} />;
 }
 
+/** Eigene Darstellung (appearance-none): Native Auswahllisten wurden beim Hover eckig und zeigten Artefakte. */
 export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(fieldClass, "h-10 pr-8", className)} {...props} />;
+  return <select className={cn(fieldClass, "select-field h-10 appearance-none pr-8", className)} {...props} />;
 }
 
 export function Field({

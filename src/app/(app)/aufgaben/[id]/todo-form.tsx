@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { updateTodo } from "../actions";
 import { buttonClass, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
+import { DateInput } from "@/components/date-time";
 import { SubmitButton } from "@/components/submit-button";
 import { priorityLabel, statusLabel } from "@/lib/todo-labels";
 
@@ -48,7 +49,7 @@ export function TodoForm({ todo, lists, people, readOnly }: Props) {
             </Select>
           </Field>
           <Field label="Fällig am">
-            <Input name="dueDate" type="date" defaultValue={todo.dueDate} />
+            <DateInput name="dueDate" defaultValue={todo.dueDate} />
           </Field>
           <Field label="Zuständig">
             <Select name="assigneeId" defaultValue={todo.assigneeId}>

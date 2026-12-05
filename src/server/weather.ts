@@ -38,7 +38,14 @@ export async function getWeather(lat: number, lon: number): Promise<Weather | nu
     forecast_days: "3",
   }).toString();
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    // Nach dem Aufwachen des Servers (Render Free) ist der erste Abruf oft langsam: einmal neu versuchen
+    let res: Response;
+    try {
+      res = await fetch(url, { signal: AbortSignal.timeout(6000), cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch {
+      res = await fetch(url, { signal: AbortSignal.timeout(8000), cache: "no-store" });
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const j = await res.json();
     const d = j.daily;

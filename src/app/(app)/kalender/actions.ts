@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { canDelete, canEdit } from "@/server/access";
 import { linksFromForm } from "@/server/event-links";
-import { isRecurrence, nextReminderAt } from "@/lib/recurrence";
+import { defaultSeriesEnd, isRecurrence, nextReminderAt } from "@/lib/recurrence";
 import { fmt } from "@/lib/format";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
@@ -36,8 +36,12 @@ const eventSchema = z
     const end = new Date(`${d.endDate}T${d.allDay ? "23:59" : d.endTime || "00:00"}`);
     const reminderMinutes = d.reminder ? Number(d.reminder) : null;
     const recurrence = isRecurrence(d.recurrence) ? d.recurrence : null;
-    // Serie endet am Ende des gewählten Tages
-    const recurrenceUntil = recurrence && d.recurrenceUntil ? new Date(`${d.recurrenceUntil}T23:59:59`) : null;
+    // Serie endet am Ende des gewählten Tages; ohne Angabe nach einem Jahr (außer jährlich)
+    const recurrenceUntil = !recurrence
+      ? null
+      : d.recurrenceUntil
+        ? new Date(`${d.recurrenceUntil}T23:59:59`)
+        : defaultSeriesEnd(start, recurrence);
     const series = { start, end, recurrence, recurrenceUntil, allDay: d.allDay, reminderMinutes };
     return {
       title: d.title,
@@ -60,6 +64,12 @@ const eventSchema = z
     (d) => !d.recurrenceUntil || d.recurrenceUntil >= d.start,
     "Die Serie darf nicht vor dem ersten Termin enden.",
   );
+
+/** Rücksprung nach dem Speichern: nur interne Pfade (z. B. "/" für die Übersicht). */
+function backTarget(formData: FormData | string | undefined, fallback: string) {
+  const b = typeof formData === "string" || formData === undefined ? formData : formData.get("zurueck");
+  return typeof b === "string" && b.startsWith("/") && !b.startsWith("//") ? b : fallback;
+}
 
 export async function createEvent(_: FormState, formData: FormData): Promise<FormState> {
   const user = await requirePermission("kalender.anlegen");
@@ -101,10 +111,10 @@ export async function updateEvent(id: string, _: FormState, formData: FormData):
   });
   await logActivity({ actor: user, action: "geaendert", area: "kalender", title: parsed.data.title, targetId: id });
   revalidatePath("/kalender");
-  redirect(`/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`);
+  redirect(backTarget(formData, `/kalender?tag=${fmt(parsed.data.start, "yyyy-MM-dd")}`));
 }
 
-export async function deleteEvent(id: string) {
+export async function deleteEvent(id: string, back?: string) {
   const user = await requirePermission("kalender.anlegen");
   const ev = await db.event.findFirst({ where: { id, ...canDelete(user, "kalender") }, select: { title: true } });
   if (ev) {
@@ -112,5 +122,5 @@ export async function deleteEvent(id: string) {
     await logActivity({ actor: user, action: "geloescht", area: "kalender", title: ev.title, targetId: id });
   }
   revalidatePath("/kalender");
-  redirect("/kalender");
+  redirect(backTarget(back, "/kalender"));
 }

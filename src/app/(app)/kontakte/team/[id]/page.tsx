@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isBefore, startOfToday } from "date-fns";
-import { ArrowLeft, Briefcase, CalendarDays, CheckSquare, Mail, Pencil, Phone, Smartphone } from "lucide-react";
+import { Briefcase, Star, CalendarDays, CheckSquare, Mail, Pencil, Phone, Smartphone } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canSeeEvent } from "@/server/access";
@@ -13,6 +13,7 @@ import { fmt, relativeDay } from "@/lib/format";
 import { statusLabel } from "@/lib/todo-labels";
 import { addDays } from "date-fns";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
+import { toggleTeamFavorite } from "../../actions";
 
 export const metadata = { title: "Team" };
 
@@ -60,20 +61,31 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string }[];
 
   const today = startOfToday();
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true } });
+  const favorite = me?.favoriteTeam.includes(m.id) ?? false;
 
   return (
     <div className="max-w-2xl">
-      <Link href="/kontakte?ansicht=team" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-        <ArrowLeft className="size-4" /> Team
-      </Link>
       <PageHeader
         title="Team"
         action={
-          self && (
-            <Link href="/einstellungen" className={buttonClass("secondary", "sm")}>
-              <Pencil className="size-4" /> Meine Daten bearbeiten
-            </Link>
-          )
+          <div className="flex items-center gap-2">
+            <form action={toggleTeamFavorite.bind(null, m.id)}>
+              <button
+                className={buttonClass("secondary", "sm")}
+                aria-pressed={favorite}
+                title={favorite ? "Nicht mehr Favorit" : "Als Favorit markieren"}
+              >
+                <Star className={cn("size-4", favorite && "fill-warning text-warning")} />
+                {favorite ? "Favorit" : "Als Favorit"}
+              </button>
+            </form>
+            {self && (
+              <Link href="/einstellungen" className={buttonClass("secondary", "sm")}>
+                <Pencil className="size-4" /> Meine Daten bearbeiten
+              </Link>
+            )}
+          </div>
         }
       />
       <div className="flex flex-col gap-5">
@@ -81,7 +93,10 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
           <div className="mb-5 flex items-center gap-4">
             <Avatar name={m.name} className="size-14 text-lg" />
             <div>
-              <h2 className="text-xl font-semibold">{m.name}</h2>
+              <h2 className="flex items-center gap-2 text-xl font-semibold">
+                {m.name}
+                {favorite && <Star className="size-4 fill-warning text-warning" aria-label="Favorit" />}
+              </h2>
               <div className="mt-1 flex gap-2">
                 <Badge tone="accent">Team</Badge>
                 <Badge>{ROLE_LABELS[m.role] ?? m.role}</Badge>

@@ -18,9 +18,11 @@ import { deleteEvent, updateEvent } from "../actions";
 
 export const metadata = { title: "Termin" };
 
-export default async function EventPage({ params }: PageProps<"/kalender/[id]">) {
+export default async function EventPage({ params, searchParams }: PageProps<"/kalender/[id]">) {
   const user = await requireUser();
   const { id } = await params;
+  // Von der Übersicht geöffnet: Schließen führt dorthin zurück
+  const fromDashboard = (await searchParams).zurueck === "uebersicht";
   const e = await db.event.findFirst({
     where: { AND: [{ id }, canSeeEvent(user)] },
     include: { shares: true, owner: { select: { name: true } } },
@@ -42,8 +44,10 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
   const section = (opts: typeof linked.contacts | null, sel: typeof linked.contacts) =>
     opts === null || (readOnly && sel.length === 0) ? null : { options: opts, selected: sel };
 
+  const backHref = fromDashboard ? "/" : `/kalender?tag=${fmt(e.start, "yyyy-MM-dd")}`;
+
   return (
-    <DetailShell backHref={`/kalender?tag=${fmt(e.start, "yyyy-MM-dd")}`} className="max-w-2xl">
+    <DetailShell backHref={backHref} className="max-w-2xl">
       <PageHeader
         title={permission === "read" ? "Termin" : "Termin bearbeiten"}
         action={
@@ -59,7 +63,7 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
             )}
             {permission === "owner" && (
               <>
-                <form action={deleteEvent.bind(null, e.id)}>
+                <form action={deleteEvent.bind(null, e.id, fromDashboard ? "/" : undefined)}>
                   <ConfirmButton
                     confirm="Diesen Termin löschen?"
                     variant="danger"
@@ -81,7 +85,8 @@ export default async function EventPage({ params }: PageProps<"/kalender/[id]">)
           contacts: section(options.contacts, linked.contacts),
           documents: section(options.documents, linked.documents),
         }}
-        cancelHref={`/kalender?tag=${fmt(e.start, "yyyy-MM-dd")}`}
+        cancelHref={backHref}
+        backTo={fromDashboard ? "/" : undefined}
         values={{
           title: e.title,
           description: e.description ?? "",

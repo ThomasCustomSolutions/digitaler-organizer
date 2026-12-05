@@ -30,14 +30,26 @@ type Series = { start: Date; end: Date; recurrence: string | null; recurrenceUnt
 
 const MAX = 1000;
 
+/**
+ * Serien ohne Enddatum enden nach einem Jahr (sonst füllt z. B. eine tägliche Serie
+ * den Kalender endlos). Jährliche Serien (Jahrestage) laufen weiter.
+ */
+export function defaultSeriesEnd(start: Date, recurrence: Recurrence) {
+  return recurrence === "jaehrlich" ? null : addYears(start, 1);
+}
+
+const seriesEnd = (ev: Series & { recurrence: Recurrence }) =>
+  ev.recurrenceUntil ?? defaultSeriesEnd(ev.start, ev.recurrence);
+
 /** Alle Vorkommen (Beginn/Ende), die den Zeitraum [from, to] berühren. */
 export function occurrencesBetween(ev: Series, from: Date, to: Date) {
   if (!isRecurrence(ev.recurrence)) return ev.start <= to && ev.end >= from ? [{ start: ev.start, end: ev.end }] : [];
   const duration = ev.end.getTime() - ev.start.getTime();
   const out: { start: Date; end: Date }[] = [];
+  const until = seriesEnd(ev as Series & { recurrence: Recurrence });
   for (let n = 0; n < MAX; n++) {
     const start = step[ev.recurrence](ev.start, n);
-    if (start > to || (ev.recurrenceUntil && start > ev.recurrenceUntil)) break;
+    if (start > to || (until && start > until)) break;
     const end = new Date(start.getTime() + duration);
     if (end >= from) out.push({ start, end });
   }
@@ -79,9 +91,10 @@ export function nextReminderAt(
 ): Date | null {
   if (ev.reminderMinutes === null) return null;
   if (!isRecurrence(ev.recurrence)) return computeReminderAt(ev.start, ev.allDay, ev.reminderMinutes);
+  const until = seriesEnd(ev as Series & { recurrence: Recurrence });
   for (let n = 0; n < MAX; n++) {
     const start = step[ev.recurrence](ev.start, n);
-    if (ev.recurrenceUntil && start > ev.recurrenceUntil) return null;
+    if (until && start > until) return null;
     const at = computeReminderAt(start, ev.allDay, ev.reminderMinutes)!;
     if (at > after) return at;
   }

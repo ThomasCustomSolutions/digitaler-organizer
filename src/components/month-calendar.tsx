@@ -190,7 +190,7 @@ export function MonthCalendar({
             {selectedEvents.map((e) => {
               const content = (
                 <>
-                  <div className="w-12 shrink-0 text-sm text-muted">
+                  <div className="w-16 shrink-0 text-sm text-muted">
                     {e.birthday ? (
                       <Cake className="size-4 text-warning" aria-label="Geburtstag" />
                     ) : e.allDay ? (

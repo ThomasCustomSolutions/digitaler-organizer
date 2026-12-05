@@ -31,6 +31,8 @@ model User {
   calendarToken String?   @unique
   /// Ausgeblendete Bereiche der Übersicht (siehe src/lib/dashboard.ts)
   dashboardHidden String[] @default([])
+  /// Team-Kontakte (Nutzer-IDs), die dieser Nutzer als Favorit markiert hat
+  favoriteTeam  String[]  @default([])
   /// Einmal-Passwort vom Admin: beim nächsten Login muss ein eigenes gewählt werden
   mustChangePassword Boolean @default(false)
   /// Offene Anfrage „Passwort vergessen“ (Konten ohne E-Mail), sichtbar für Admins

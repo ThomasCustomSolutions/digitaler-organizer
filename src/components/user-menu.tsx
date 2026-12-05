@@ -1,3 +1,4 @@
+import { Dropdown } from "@/components/dropdown";
 import Link from "next/link";
 import { ChartLine, History, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -32,7 +33,7 @@ export function UserMenu({
   theme: Theme;
 }) {
   return (
-    <details className="group relative">
+    <Dropdown className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
         <Avatar name={name} />
       </summary>
@@ -73,6 +74,6 @@ export function UserMenu({
           </button>
         </form>
       </div>
-    </details>
+    </Dropdown>
   );
 }

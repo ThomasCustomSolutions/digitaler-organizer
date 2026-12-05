@@ -1,10 +1,11 @@
+import { Dropdown } from "@/components/dropdown";
 import { CalendarPlus, Download, ExternalLink } from "lucide-react";
 
 /** Menü „In Kalender übernehmen“: Google, Outlook.com und .ics-Datei (Apple, Outlook, Thunderbird …). */
 export function EventExport({ id, google, outlook }: { id: string; google: string; outlook: string }) {
   const item = "flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2";
   return (
-    <details className="relative">
+    <Dropdown className="relative">
       <summary
         className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-2 [&::-webkit-details-marker]:hidden"
         aria-label="In Kalender übernehmen"
@@ -27,6 +28,6 @@ export function EventExport({ id, google, outlook }: { id: string; google: strin
           </span>
         </a>
       </div>
-    </details>
+    </Dropdown>
   );
 }

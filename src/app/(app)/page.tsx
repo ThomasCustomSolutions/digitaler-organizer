@@ -78,6 +78,32 @@ export default async function Dashboard() {
     }),
   ]);
 
+  // Als Favorit markierte Team-Kontakte (andere Nutzer der App)
+  const favTeam = show.kontakte
+    ? await db.user.findMany({
+        where: {
+          banned: false,
+          id: {
+            in:
+              (await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true } }))?.favoriteTeam ??
+              [],
+          },
+        },
+        select: { id: true, name: true, phone: true, mobile: true },
+        orderBy: { name: "asc" },
+        take: 6,
+      })
+    : [];
+  const favoriteRows = [
+    ...favTeam.map((m) => ({ key: `t-${m.id}`, name: m.name, tel: m.mobile ?? m.phone, href: `/kontakte/team/${m.id}` })),
+    ...favorites.map((c) => ({
+      key: c.id,
+      name: [c.firstName, c.lastName].filter(Boolean).join(" "),
+      tel: c.mobile ?? c.phone,
+      href: `/kontakte/${c.id}`,
+    })),
+  ].slice(0, 8);
+
   const todayEvents = expandEvents(todayRaw, startOfDay(now), endOfDay(now)).length;
   const upcoming = expandEvents(upcomingRaw, now, addDays(today, 8))
     .sort((a, b) => a.start.getTime() - b.start.getTime())
@@ -215,7 +241,7 @@ export default async function Dashboard() {
                   const running = e.start <= now;
                   return (
                     <li key={e.key}>
-                      <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                      <Link href={`/kalender/${e.id}?zurueck=uebersicht`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                         <div className="w-14 shrink-0 text-center">
                           <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>
                           <p className="text-lg leading-none font-semibold">{fmt(e.start, "d")}</p>
@@ -319,18 +345,16 @@ export default async function Dashboard() {
                 </Link>
               }
             />
-            {favorites.length === 0 ? (
+            {favoriteRows.length === 0 ? (
               <EmptyState title="Keine Favoriten" text="Markiere Kontakte als Favorit, um sie hier zu sehen." />
             ) : (
               <ul className="divide-y divide-border">
-                {favorites.map((c) => {
-                  const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
-                  const tel = c.mobile ?? c.phone;
+                {favoriteRows.map(({ key, name, tel, href }) => {
                   return (
-                    <li key={c.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <li key={key} className="flex items-center gap-3 px-4 py-2.5">
                       <Avatar name={name} />
                       <Link
-                        href={`/kontakte/${c.id}`}
+                        href={href}
                         className="min-w-0 flex-1 truncate text-sm font-medium hover:text-accent"
                       >
                         {name}
@@ -414,7 +438,7 @@ async function SimpleDashboard({ user, now, hidden }: { user: Actor; now: Date; 
             <ul className="divide-y divide-border">
               {events.map((e) => (
                 <li key={e.key}>
-                  <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                  <Link href={`/kalender/${e.id}?zurueck=uebersicht`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                     <div className="w-14 shrink-0 text-center">
                       <p className="text-[11px] text-muted uppercase">{fmt(e.start, "EEE")}</p>
                       <p className="text-lg leading-none font-semibold">{fmt(e.start, "d")}</p>

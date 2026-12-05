@@ -91,3 +91,15 @@ export async function deleteContact(id: string) {
   revalidatePath("/kontakte");
   redirect("/kontakte");
 }
+
+/** Team-Kontakt (anderer Nutzer der App) für mich als Favorit markieren oder die Markierung entfernen. */
+export async function toggleTeamFavorite(memberId: string) {
+  const user = await requirePermission("kontakte.sehen");
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true } });
+  const current = me?.favoriteTeam ?? [];
+  const next = current.includes(memberId) ? current.filter((x) => x !== memberId) : [...current, memberId];
+  await db.user.update({ where: { id: user.id }, data: { favoriteTeam: next } });
+  revalidatePath("/kontakte");
+  revalidatePath(`/kontakte/team/${memberId}`);
+  revalidatePath("/");
+}

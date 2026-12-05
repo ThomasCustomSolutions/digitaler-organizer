@@ -1,5 +1,6 @@
 "use client";
 
+import { Modal } from "@/components/modal";
 import { useState, useTransition } from "react";
 import { Share2, X } from "lucide-react";
 import { saveShares, type ShareInput } from "@/server/shares";
@@ -64,16 +65,7 @@ export function ShareDialog({
         Teilen{count > 0 && ` (${count})`}
       </Button>
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-t-2xl border border-border bg-surface p-5 sm:rounded-2xl"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-label="Freigeben"
-          >
+        <Modal label="Freigeben" onClose={() => setOpen(false)} className="max-w-md">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-semibold">Freigeben</h2>
               <button onClick={() => setOpen(false)} aria-label="Schließen" className="text-muted">
@@ -115,8 +107,7 @@ export function ShareDialog({
                 Speichern
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   );

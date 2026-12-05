@@ -17,7 +17,10 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
   const day = typeof datum === "string" && /^\d{4}-\d{2}-\d{2}$/.test(datum) ? datum : fmt(new Date(), "yyyy-MM-dd");
 
   // Vorschlag: nächste volle Stunde, eine Stunde lang
-  const start = addHours(startOfHour(new Date()), 1);
+  // Am gewählten Tag zur nächsten vollen Stunde (ab 23 Uhr endet er am Folgetag)
+  const next = addHours(startOfHour(new Date()), 1);
+  const start = new Date(`${day}T${fmt(next, "HH")}:00`);
+  const end = addHours(start, 1);
   return (
     <div className="max-w-2xl">
       <PageHeader title="Neuer Termin" />
@@ -35,8 +38,8 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
           allDay: false,
           startDate: day,
           startTime: fmt(start, "HH:mm"),
-          endDate: day,
-          endTime: fmt(addHours(start, 1), "HH:mm"),
+          endDate: fmt(end, "yyyy-MM-dd"),
+          endTime: fmt(end, "HH:mm"),
           reminder: "15",
           isPublic: false,
           recurrence: "",

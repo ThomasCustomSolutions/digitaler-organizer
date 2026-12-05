@@ -20,7 +20,12 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
   // Suche: jedes Wort muss in mindestens einem Feld vorkommen (Groß-/Kleinschreibung egal)
   const terms = query.split(/\s+/).filter(Boolean).slice(0, 5);
   const fields = ["firstName", "lastName", "company", "email", "phone", "mobile", "city", "notes"] as const;
-  const team = view === "kontakte" ? [] : await searchTeam(terms);
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true } });
+  const favTeam = new Set(me?.favoriteTeam ?? []);
+  // Favoriten zuerst, sonst alphabetisch (searchTeam sortiert schon nach Name)
+  const team = (view === "kontakte" ? [] : await searchTeam(terms)).sort(
+    (a, b) => Number(favTeam.has(b.id)) - Number(favTeam.has(a.id)),
+  );
   const contacts = view === "team" ? [] : await db.contact.findMany({
     where: {
       AND: [
@@ -100,9 +105,10 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                 <Link href={`/kontakte/team/${m.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                   <Avatar name={m.name} className="size-10 text-sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
+                    <p className="flex items-center gap-1.5 truncate font-medium">
                       {m.name}
                       {m.id === user.id && <span className="font-normal text-muted"> (du)</span>}
+                      {favTeam.has(m.id) && <Star className="size-3.5 fill-warning text-warning" />}
                     </p>
                     <p className="truncate text-sm text-muted">
                       {[m.position, m.email, m.mobile ?? m.phone].filter(Boolean).join(" · ") || "—"}

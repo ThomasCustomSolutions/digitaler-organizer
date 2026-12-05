@@ -2,7 +2,7 @@ import "server-only";
 import { addDays, addWeeks, endOfDay, startOfDay, startOfWeek, subDays } from "date-fns";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
-import { canSee, canSeeEvent } from "@/server/access";
+import { listVisibleTo } from "@/server/access";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { fmt } from "@/lib/format";
 
@@ -43,7 +43,7 @@ const PRIORITY = { HOCH: "Hoch", MITTEL: "Mittel", NIEDRIG: "Niedrig" } as const
 
 export type Series = { label: string; long: string; values: number[] };
 
-/** Auswertungen für einen Nutzer. Aufgaben: aus sichtbaren Listen, mir zugewiesen oder ohne Zuständige. */
+/** Auswertungen für einen Nutzer: nur seine eigenen Aufgaben und Termine. */
 export async function userStats(user: Actor, period: PeriodKey) {
   const now = new Date();
   const bs = buckets(period, now);
@@ -53,7 +53,15 @@ export async function userStats(user: Actor, period: PeriodKey) {
   let tasks = null;
   if (can(user, "aufgaben.sehen")) {
     const todos = await db.todo.findMany({
-      where: { list: canSee(user, "aufgaben"), OR: [{ assigneeId: user.id }, { assigneeId: null }] },
+      // Nur die eigenen Aufgaben: mir zugewiesen, oder ohne Zuständige und von mir angelegt
+      // bzw. in meiner eigenen Liste. Das Recht „alle sehen“ (Admin) zählt hier bewusst nicht.
+      where: {
+        list: listVisibleTo(user.id),
+        OR: [
+          { assigneeId: user.id },
+          { assigneeId: null, OR: [{ createdById: user.id }, { list: { ownerId: user.id } }] },
+        ],
+      },
       select: { status: true, priority: true, createdAt: true, completedAt: true, dueDate: true },
     });
     const created = bs.map(() => 0);
@@ -98,7 +106,14 @@ export async function userStats(user: Actor, period: PeriodKey) {
   }
 
   const events = expandEvents(
-    await db.event.findMany({ where: { AND: [canSeeEvent(user), overlapsRange(from, now)] } }),
+    await db.event.findMany({
+      where: {
+        AND: [
+          { OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id } } }] },
+          overlapsRange(from, now),
+        ],
+      },
+    }),
     from,
     now,
   );

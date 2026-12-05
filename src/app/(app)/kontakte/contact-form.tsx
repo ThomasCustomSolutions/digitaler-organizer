@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { useActionState } from "react";
 import { buttonClass, Card, ErrorText, Field, Input, Textarea } from "@/components/ui";
+import { DateInput } from "@/components/date-time";
 import { SubmitButton } from "@/components/submit-button";
 import type { FormState } from "@/app/(auth)/actions";
 
@@ -55,7 +56,7 @@ export function ContactForm({
           <Input name="mobile" type="tel" defaultValue={v?.mobile} />
         </Field>
         <Field label="Geburtstag">
-          <Input name="birthday" type="date" defaultValue={v?.birthday} />
+          <DateInput name="birthday" defaultValue={v?.birthday} />
         </Field>
         <Field label="Straße" className="sm:col-span-2">
           <Input name="street" defaultValue={v?.street} />

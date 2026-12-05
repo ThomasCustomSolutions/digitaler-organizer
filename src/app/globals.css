@@ -139,6 +139,15 @@ textarea {
   }
 }
 
+/* Auswahllisten: eigener Pfeil, damit sie in jedem Zustand rund und gleich aussehen */
+.select-field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23888'%3E%3Cpath d='M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.45rem center;
+  background-size: 1rem;
+  background-clip: padding-box;
+}
+
 /* ---- Augenkrebs-Effekte ---- */
 [data-theme="augenkrebs"] body {
   font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive;
