@@ -1,0 +1,162 @@
+{
+  "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
+  "versions": [
+    {
+      "version": "1.13.0",
+      "date": "2026-12-05",
+      "title": { "de": "Changelog", "en": "Changelog" },
+      "items": [
+        { "de": "Neue Seite „Changelog“ zeigt, was sich in jeder Version geändert hat.", "en": "New “Changelog” page shows what changed in each version." },
+        { "de": "Versionsnummer im Menü, Hinweis „Neu“ seit deinem letzten Besuch.", "en": "Version number in the menu and a “New” hint since your last visit." }
+      ]
+    },
+    {
+      "version": "1.12.0",
+      "date": "2026-12-05",
+      "title": { "de": "Nutzerprofile", "en": "User profiles" },
+      "items": [
+        { "de": "Profile haben dieselben Felder wie Kontakte: Vor- und Nachname, Firma, Funktion, Telefon, Adresse, Geburtstag.", "en": "Profiles have the same fields as contacts: first and last name, company, position, phone, address, birthday." },
+        { "de": "Pro Feld wählbar, ob das Team es sieht oder es privat bleibt.", "en": "For each field you choose whether the team sees it or it stays private." },
+        { "de": "Geburtstage von Kollegen erscheinen im Kalender, Begrüßung mit Vornamen.", "en": "Colleagues’ birthdays appear in the calendar, greetings use your first name." },
+        { "de": "Admins können Profile bearbeiten; die API liefert das Team zum Lesen.", "en": "Admins can edit profiles; the API offers the team as read only." }
+      ]
+    },
+    {
+      "version": "1.11.0",
+      "date": "2026-12-05",
+      "title": { "de": "Schnittstelle (REST-API) mit Import und Export", "en": "REST API with import and export" },
+      "items": [
+        { "de": "Persönliche API-Schlüssel zum Lesen oder Schreiben, mit Ablaufdatum und widerrufbar.", "en": "Personal API keys for reading or writing, with expiry and revocable." },
+        { "de": "Kontakte, Termine, Aufgaben, Dokumente und Räume per API abrufen und ändern.", "en": "Read and change contacts, events, tasks, documents and rooms via the API." },
+        { "de": "Import und Export als CSV oder JSON, auch per Knopf in den Einstellungen.", "en": "Import and export as CSV or JSON, also with a button in the settings." },
+        { "de": "Eigene API-Rechte pro Nutzer und Bereich, Doku zum Ausprobieren unter /api/docs.", "en": "API permissions per user and area, interactive docs at /api/docs." }
+      ]
+    },
+    {
+      "version": "1.10.0",
+      "date": "2026-12-05",
+      "title": { "de": "Einheitliche Bedienung und Englisch", "en": "Consistent design and English" },
+      "items": [
+        { "de": "Die ganze App gibt es jetzt auch auf Englisch, umschaltbar oben rechts und pro Nutzer gespeichert.", "en": "The whole app is now also available in English, switchable top right and saved per user." },
+        { "de": "Einheitlicher Seitenkopf, der Knopf „Neu …“ steht überall an derselben Stelle.", "en": "Consistent page header, the “New …” button is always in the same place." },
+        { "de": "Suche oben durchsucht zuerst den aktuellen Bereich, mit Schalter „Global“.", "en": "The search at the top looks in the current area first, with a “Global” switch." },
+        { "de": "Sanfter Übergang beim Wechsel des Themes.", "en": "Smooth transition when switching themes." }
+      ]
+    },
+    {
+      "version": "1.9.0",
+      "date": "2026-12-05",
+      "title": { "de": "Dashboard ausgebaut", "en": "Dashboard upgrade" },
+      "items": [
+        { "de": "Bereiche der Übersicht per Ziehen anordnen und in drei Größen anzeigen.", "en": "Arrange the dashboard sections by dragging and show them in three sizes." },
+        { "de": "Laufende Termine mit „Jetzt“, rot wenn sie in unter 15 Minuten beginnen.", "en": "Current events marked “Now”, red when they start in under 15 minutes." },
+        { "de": "Big-Screen-Ansicht im Vollbild, z. B. für einen Bildschirm im Büro.", "en": "Full-screen big screen view, e.g. for a display in the office." }
+      ]
+    },
+    {
+      "version": "1.8.0",
+      "date": "2026-12-05",
+      "title": { "de": "Dokumente ausgebaut", "en": "Documents upgrade" },
+      "items": [
+        { "de": "Ordner, Hochladen per Ziehen und nur erlaubte Dateitypen.", "en": "Folders, drag-and-drop upload and only allowed file types." },
+        { "de": "Anhänge an Aufgaben und direkt im Termin oder in der Aufgabe hochladen.", "en": "Attachments on tasks, upload directly in an event or task." },
+        { "de": "Zentrale Vorlagen und Rechte für Anhänge.", "en": "Shared templates and permissions for attachments." }
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-12-05",
+      "title": { "de": "Aufgaben ausgebaut", "en": "Tasks upgrade" },
+      "items": [
+        { "de": "Aufgaben mit Details anlegen, Board-Reihenfolge per Ziehen ändern.", "en": "Create tasks with details, reorder the board by dragging." },
+        { "de": "Filter, sortierbare Tabelle und ein Papierkorb mit Rückgängig.", "en": "Filters, a sortable table and a trash with undo." },
+        { "de": "Teilen-Menü zeigt die Namen der Kollegen.", "en": "The share menu shows your colleagues’ names." }
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-12-05",
+      "title": { "de": "Paket für eigene Server", "en": "Package for your own server" },
+      "items": [
+        { "de": "Die App läuft jetzt auch fertig verpackt auf einem eigenen Server (z. B. Hetzner), mit HTTPS.", "en": "The app now also runs ready-packaged on your own server (e.g. Hetzner), with HTTPS." }
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-12-05",
+      "title": { "de": "Kalender ausgebaut", "en": "Calendar upgrade" },
+      "items": [
+        { "de": "Wochen- und Mehrwochenansicht mit Kalenderwoche.", "en": "Week and multi-week view with week numbers." },
+        { "de": "Mehr Wiederholungen und eigene Erinnerungszeiten.", "en": "More repeat options and custom reminder times." },
+        { "de": "Kategorien, Räume, Meeting-Protokolle und Termine ausblenden.", "en": "Categories, rooms, meeting minutes and hiding events." }
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-12-05",
+      "title": { "de": "Theme „Cockpit“", "en": "“Cockpit” theme" },
+      "items": [
+        { "de": "Neues Theme in Nachtblau, Blau und Orange-Gold mit Leuchteffekten.", "en": "New theme in midnight blue, blue and orange-gold with glow effects." }
+      ]
+    },
+    {
+      "version": "1.3.1",
+      "date": "2026-12-05",
+      "title": { "de": "Fehlerbehebungen", "en": "Bug fixes" },
+      "items": [
+        { "de": "Uhrzeit als Stunde/Minute-Auswahl, Ende wandert mit dem Beginn mit.", "en": "Time picked as hour/minute, the end moves along with the start." },
+        { "de": "Serien ohne Enddatum enden nach einem Jahr (Jährliche laufen weiter).", "en": "Series without an end date stop after one year (yearly ones continue)." },
+        { "de": "Popups und Menüs lassen sich sauber mit Tastatur und Klick daneben bedienen.", "en": "Pop-ups and menus work properly with the keyboard and clicking outside." },
+        { "de": "Auswertungen zeigen nur eigene Aufgaben und Termine.", "en": "Statistics only show your own tasks and events." }
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-12-04",
+      "title": { "de": "Anpassbare Übersicht und Termin-Export", "en": "Customisable dashboard and event export" },
+      "items": [
+        { "de": "Bereiche der Übersicht ein- und ausblenden.", "en": "Show and hide dashboard sections." },
+        { "de": "Termine in Google, Outlook oder als .ics-Datei übernehmen.", "en": "Add events to Google, Outlook or download them as .ics." },
+        { "de": "Augenkrebs-Theme mit eigener Musik (startet per Klick).", "en": "Eye-sore theme with its own music (starts on click)." },
+        { "de": "Klick daneben oder Escape schließt die Detailansicht.", "en": "Clicking outside or Escape closes the detail view." },
+        { "de": "Passwort vergessen auch für Konten ohne E-Mail (Admin vergibt Einmal-Passwort).", "en": "Forgotten password also for accounts without email (an admin sets a one-time password)." }
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-12-04",
+      "title": { "de": "Viele Extras", "en": "Lots of extras" },
+      "items": [
+        { "de": "Nachrichten, „Dein Tag“ und Wetter auf der Übersicht.", "en": "News, “Your day” and weather on the dashboard." },
+        { "de": "Serientermine, Geburtstage im Kalender und Kalender-Abo (iCal).", "en": "Recurring events, birthdays in the calendar and calendar subscription (iCal)." },
+        { "de": "Globale Suche und Kanban-Board für Aufgaben.", "en": "Global search and a Kanban board for tasks." },
+        { "de": "Kontakte und Dokumente an Termine hängen.", "en": "Link contacts and documents to events." },
+        { "de": "Aktivitätsprotokoll für Admins und Seite „Auswertungen“ mit Diagrammen.", "en": "Activity log for admins and a “Statistics” page with charts." }
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-04",
+      "title": { "de": "Rollen, Rechte und Themes", "en": "Roles, permissions and themes" },
+      "items": [
+        { "de": "Rolle Gast, Termine privat oder öffentlich, öffentliche Seite ohne Anmeldung.", "en": "Guest role, private or public events, a public page without sign-in." },
+        { "de": "Einzelrechte pro Nutzer.", "en": "Individual permissions per user." },
+        { "de": "Themes Hell, Dunkel und Augenkrebs.", "en": "Light, dark and eye-sore themes." },
+        { "de": "Anmeldung mit Benutzername, alle Nutzer als „Team“ unter Kontakte.", "en": "Sign-in with a username, all users listed as “Team” under contacts." },
+        { "de": "Knopf „Demodaten einfügen“, Vorschau für Text- und CSV-Dateien.", "en": "“Insert demo data” button, preview for text and CSV files." },
+        { "de": "Handyansicht und Push-Erinnerungen repariert.", "en": "Fixed the phone layout and push reminders." }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-04",
+      "title": { "de": "Grundversion", "en": "First release" },
+      "items": [
+        { "de": "Anmeldung mit mehreren Nutzern und Rechten.", "en": "Sign-in with multiple users and permissions." },
+        { "de": "Kalender mit Erinnerungen per Push, Kontakte, To-do-Listen mit Status, Übersicht und Dokumentenablage.", "en": "Calendar with push reminders, contacts, to-do lists with status, dashboard and document storage." },
+        { "de": "Als App aufs Handy installierbar (PWA).", "en": "Installable as an app on your phone (PWA)." },
+        { "de": "Passwort vergessen per E-Mail.", "en": "Forgotten password by email." }
+      ]
+    }
+  ]
+}

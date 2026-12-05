@@ -13,7 +13,10 @@ import {
   ShieldCheck,
   History,
   ChartLine,
+  Sparkles,
 } from "lucide-react";
+import { ChangelogNewDot } from "@/components/changelog-seen";
+import { APP_VERSION } from "@/lib/changelog";
 import { cn } from "@/components/ui";
 
 const mainItems = [
@@ -43,6 +46,7 @@ export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sec
   const extra = [
     { href: "/auswertungen", label: tr("Auswertungen"), icon: ChartLine },
     { href: "/einstellungen", label: tr("Einstellungen"), icon: Settings },
+    { href: "/changelog", label: tr("Changelog"), icon: Sparkles },
     ...(isAdmin
       ? [
           { href: "/admin/nutzer", label: tr("Nutzerverwaltung"), icon: ShieldCheck },
@@ -62,6 +66,7 @@ export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sec
       >
         <Icon className="size-[18px]" />
         {tr(label)}
+        {href === "/changelog" && <ChangelogNewDot version={APP_VERSION} />}
       </Link>
     ));
   return (
@@ -69,6 +74,9 @@ export function SideNav({ isAdmin, sections }: { isAdmin: boolean; sections: Sec
       {render(visibleItems(sections))}
       <div className="my-3 border-t border-border" />
       {render(extra)}
+      <Link href="/changelog" className="mt-auto px-3 pt-3 text-xs text-muted hover:text-text">
+        {tr("Version {v}", { v: APP_VERSION })}
+      </Link>
     </nav>
   );
 }

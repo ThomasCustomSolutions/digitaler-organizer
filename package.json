@@ -1,6 +1,6 @@
 {
   "name": "digitaler-organizer",
-  "version": "0.1.0",
+  "version": "1.13.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -12,7 +12,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx --conditions=react-server prisma/seed.ts",
     "postinstall": "prisma generate",
-    "test:e2e": "node tests/e2e.cjs"
+    "test:e2e": "node tests/e2e.cjs",
+    "changelog:entwurf": "node scripts/changelog-entwurf.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",

@@ -3,7 +3,9 @@
 import { useT } from "@/components/i18n-provider";
 import { Dropdown } from "@/components/dropdown";
 import Link from "next/link";
-import { ChartLine, History, LogOut, Settings, ShieldCheck } from "lucide-react";
+import { ChartLine, History, LogOut, Settings, ShieldCheck, Sparkles } from "lucide-react";
+import { ChangelogNewDot } from "@/components/changelog-seen";
+import { APP_VERSION } from "@/lib/changelog";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import type { Theme } from "@/lib/theme";
 
@@ -54,6 +56,11 @@ export function UserMenu({
           <ChartLine className="size-4" /> {tr("Auswertungen")}</Link>
         <Link href="/einstellungen" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
           <Settings className="size-4" /> {tr("Einstellungen")}</Link>
+        <Link href="/changelog" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+          <Sparkles className="size-4" /> {tr("Changelog")}
+          <span className="text-xs text-muted">{APP_VERSION}</span>
+          <ChangelogNewDot version={APP_VERSION} />
+        </Link>
         {isAdmin && (
           <Link
             href="/admin/nutzer"

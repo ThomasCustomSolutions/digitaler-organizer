@@ -1005,5 +1005,9 @@ export const en: Record<string, string> = {
   "Nur für dich und Admins sichtbar": "Only visible to you and admins",
   "Privat: nur für dich und Admins sichtbar. Sonst sieht es das Team.": "Private: only visible to you and admins. Otherwise the team sees it.",
   "privat": "private",
-  "OK": "OK"
+  "OK": "OK",
+  "Changelog": "Changelog",
+  "Was sich in jeder Version geändert hat. Aktuell: Version {v}": "What changed in each version. Current: version {v}",
+  "Neu seit deinem letzten Besuch": "New since your last visit",
+  "Version {v}": "Version {v}"
 };

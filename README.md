@@ -163,3 +163,13 @@ iOS zeigt Push-Nachrichten nur für installierte Web-Apps: In Safari **Teilen �
 ## Hilfsmittel
 
 Erstellt mit Unterstützung von **Claude** (Anthropic) als KI-Programmierassistent.
+
+## Changelog pflegen
+
+Die Seite „Changelog“ in der App liest `CHANGELOG.json` (neueste Version oben, Texte Deutsch und Englisch).
+Bei jedem Update:
+
+1. `npm run changelog:entwurf` zeigt einen Entwurf aus den Commits seit dem letzten Changelog-Eintrag,
+   `npm run changelog:entwurf -- --einfuegen` (oder `-- --einfuegen --patch` für reine Fehlerbehebungen) trägt ihn ein und setzt die Version in `package.json`.
+2. Texte kürzen, für Nutzer formulieren und die englischen „TODO“ ersetzen.
+3. Zusammen mit dem Update committen.
