@@ -13,7 +13,7 @@ import { logActivity } from "@/server/activity";
 import { contactLabel, findContactDuplicate } from "@/server/duplicates";
 import type { Tr } from "@/lib/i18n";
 import { randomUUID } from "node:crypto";
-import { cleanParams, parseFilters } from "@/lib/contact-filters";
+import { cleanParams, parseFilters, type ContactFilterParams } from "@/lib/contact-filters";
 
 /** Fehlertext, wenn der Kontakt im Adressbuch des Besitzers schon existiert (sonst null). */
 async function contactDuplicateError(
@@ -149,21 +149,33 @@ function optionOf(c: { id: string; firstName: string; lastName: string; company:
   };
 }
 
-/** Aktuelle Filter der Kontaktliste als eigenen Schnellfilter speichern (z. B. „Alle aus Kiel“). */
-export async function saveContactFilter(name: string, params: Record<string, string>): Promise<{ error?: string; id?: string }> {
+/**
+ * Eigenen Schnellfilter speichern (z. B. „Alle Kurts“ = Vorname ist genau Kurt).
+ * Mit id wird ein vorhandener Schnellfilter überschrieben (Name und Bedingungen).
+ */
+export async function saveContactFilter(
+  name: string,
+  params: ContactFilterParams,
+  id?: string,
+): Promise<{ error?: string; id?: string }> {
   const tr = await getT();
   const user = await requirePermission("kontakte.sehen");
   const clean = name.replace(/\s+/g, " ").trim().slice(0, 40);
   if (!clean) return { error: tr("Bitte einen Namen eingeben.") };
-  const p = cleanParams(params);
-  if (Object.keys(p).length === 0) return { error: tr("Erst einen Filter wählen (z. B. Ort oder Firma), dann speichern.") };
+  const p = cleanParams(params as Record<string, unknown>);
+  if (!p.f?.length && !p.q && !p.ansicht) return { error: tr("Erst mindestens eine Bedingung ausfüllen, dann speichern.") };
   const me = await db.user.findUnique({ where: { id: user.id }, select: { contactFilters: true } });
   const list = parseFilters(me?.contactFilters);
-  if (list.some((f) => f.name.toLowerCase() === clean.toLowerCase())) return { error: tr("Es gibt schon einen Schnellfilter „{name}“.", { name: clean }) };
-  const id = randomUUID().slice(0, 8);
-  await db.user.update({ where: { id: user.id }, data: { contactFilters: [...list, { id, name: clean, params: p }] } });
+  if (list.some((f) => f.id !== id && f.name.toLowerCase() === clean.toLowerCase()))
+    return { error: tr("Es gibt schon einen Schnellfilter „{name}“.", { name: clean }) };
+  if (!id && list.length >= 30) return { error: tr("Höchstens 30 Schnellfilter möglich.") };
+  const newId = id && list.some((f) => f.id === id) ? id : randomUUID().slice(0, 8);
+  const next = list.some((f) => f.id === newId)
+    ? list.map((f) => (f.id === newId ? { id: newId, name: clean, params: p } : f))
+    : [...list, { id: newId, name: clean, params: p }];
+  await db.user.update({ where: { id: user.id }, data: { contactFilters: next } });
   revalidatePath("/kontakte");
-  return { id };
+  return { id: newId };
 }
 
 export async function deleteContactFilter(id: string) {

@@ -208,8 +208,9 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Kontakte",
       intro: "Deine Adressbuch-Einträge und alle Kolleginnen und Kollegen als „Team“.",
       points: [
-        "Oben umschalten zwischen Alle, Favoriten, Team und Kontakte. „Filter“ grenzt nach Ort und Firma ein.",
-        "Suchen nach Name, Firma, Ort oder PLZ. Filter nach Ort und Firma lassen sich als eigener Schnellfilter speichern, z. B. „Alle aus Kiel“.",
+        "Oben umschalten zwischen Alle, Favoriten, Team und Kontakte. Die Suche findet Name, Firma, Ort oder PLZ.",
+        "„Filter“ öffnet den Baukasten: Feld wählen (z. B. Vorname, Ort, Telefon), Vergleich (enthält, beginnt mit, ist genau …) und Wert eingeben. Mehrere Bedingungen lassen sich kombinieren.",
+        "„Als Schnellfilter speichern“ legt daraus einen eigenen Knopf an, z. B. „Alle Kurts“ oder „Vorwahl 0234“. Stift am aktiven Schnellfilter = bearbeiten, X = löschen.",
         "Mit den Knöpfen in jeder Zeile schreibst du direkt eine E-Mail oder rufst an.",
         "Stern = Favorit. Favoriten stehen oben und auf der Übersicht.",
         "„Neuer Kontakt“ oben rechts. Doppelte Kontakte werden erkannt.",
@@ -220,8 +221,9 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Contacts",
       intro: "Your address book and all colleagues as “Team”.",
       points: [
-        "Switch at the top between All, Favourites, Team and Contacts. “Filter” narrows by city and company.",
-        "Search by name, company, city or postcode. Filters by city and company can be saved as your own quick filter, e.g. “Everyone in Kiel”.",
+        "Switch at the top between All, Favourites, Team and Contacts. Search finds name, company, city or postcode.",
+        "“Filter” opens the builder: pick a field (e.g. first name, city, phone), a comparison (contains, starts with, is exactly …) and enter a value. Several conditions can be combined.",
+        "“Save as quick filter” turns it into your own button, e.g. “All Kurts” or “Area code 0234”. Pencil on the active quick filter = edit, X = delete.",
         "Use the buttons on each row to send an email or call right away.",
         "Star = favourite. Favourites appear at the top and on the dashboard.",
         "“New contact” at the top right. Duplicate contacts are detected.",

@@ -9,7 +9,7 @@ import { Avatar } from "@/components/user-menu";
 import { searchTeam } from "@/server/team";
 import { comparePersons, personSummary } from "@/lib/person";
 import { ContactButtons } from "@/components/contact-buttons";
-import { cleanParams, parseFilters } from "@/lib/contact-filters";
+import { cleanParams, condsOf, filterQuery, matchesFilter, parseFilters } from "@/lib/contact-filters";
 import { ContactFilterBar } from "./filter-bar";
 
 export async function generateMetadata() {
@@ -25,9 +25,9 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
   const query = params.q ?? "";
   // Ansicht: alle, Favoriten, nur Team (Nutzer der App) oder nur eigene/geteilte Kontakte
   const view = params.ansicht === "team" || params.ansicht === "kontakte" || params.ansicht === "favoriten" ? params.ansicht : "alle";
-  const ort = params.ort ?? "";
-  const firma = params.firma ?? "";
-  const same = (a: string | null | undefined, b: string) => !b || (a ?? "").trim().toLowerCase() === b.toLowerCase();
+  // Eigene Bedingungen aus dem Filterbaukasten (z. B. „Vorname ist genau Kurt“)
+  const conds = condsOf(params);
+  const filtered = conds.length > 0;
 
   // Suche: jedes Wort muss in mindestens einem Feld vorkommen (Groß-/Kleinschreibung egal)
   const terms = query.split(/\s+/).filter(Boolean).slice(0, 5);
@@ -39,7 +39,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
   const allTeam = await searchTeam(user, terms);
   const team = (view === "kontakte" ? [] : allTeam)
     .filter((m) => view !== "favoriten" || favTeam.has(m.id))
-    .filter((m) => same(m.city, ort) && same(m.company, firma))
+    .filter((m) => matchesFilter(m, conds, params.m))
     .sort((a, b) => Number(favTeam.has(b.id)) - Number(favTeam.has(a.id)) || comparePersons(a, b));
   const allContacts = await db.contact.findMany({
     where: {
@@ -55,12 +55,16 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
   const contacts =
     view === "team"
       ? []
-      : allContacts.filter((c) => (view !== "favoriten" || c.favorite) && same(c.city, ort) && same(c.company, firma));
-  // Auswahl für die Filter Ort und Firma (aus allen sichtbaren Einträgen)
+      : allContacts.filter((c) => (view !== "favoriten" || c.favorite) && matchesFilter(c, conds, params.m));
+  // Vorschläge für das Wertefeld im Filterbaukasten (aus allen sichtbaren Einträgen)
   const distinct = (vals: (string | null | undefined)[]) =>
-    [...new Map(vals.filter((v): v is string => !!v?.trim()).map((v) => [v.trim().toLowerCase(), v.trim()])).values()].sort((a, b) => a.localeCompare(b, "de"));
-  const cities = distinct([...allContacts.map((c) => c.city), ...allTeam.map((m) => m.city), ort]);
-  const companies = distinct([...allContacts.map((c) => c.company), ...allTeam.map((m) => m.company), firma]);
+    [...new Map(vals.filter((v): v is string => !!v?.trim()).map((v) => [v.trim().toLowerCase(), v.trim()])).values()]
+      .sort((a, b) => a.localeCompare(b, "de"))
+      .slice(0, 150);
+  const people = [...allContacts, ...allTeam];
+  const suggestions = Object.fromEntries(
+    (["firstName", "lastName", "company", "position", "postalCode", "city"] as const).map((k) => [k, distinct(people.map((p) => p[k]))]),
+  );
   // Sortierung in JS statt in der Datenbank, damit Umlaute und Groß-/Kleinschreibung stimmen
   contacts.sort((a, b) => Number(b.favorite) - Number(a.favorite) || comparePersons(a, b));
 
@@ -78,7 +82,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
       />
 
 
-      <ContactFilterBar params={params} saved={saved} cities={cities} companies={companies} />
+      <ContactFilterBar key={filterQuery(params)} params={params} saved={saved} suggestions={suggestions} />
 
       {team.length > 0 && (
         <Card className="mb-5">
@@ -113,11 +117,11 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
         {contacts.length === 0 ? (
           <EmptyState
             icon={<Users className="size-8" />}
-            title={query || ort || firma || view === "favoriten" ? tr("Nichts gefunden") : tr("Noch keine Kontakte")}
+            title={query || filtered || view === "favoriten" ? tr("Nichts gefunden") : tr("Noch keine Kontakte")}
             text={
-              view === "favoriten" && !query && !ort && !firma
+              view === "favoriten" && !query && !filtered
                 ? tr("Markiere Kontakte mit dem Stern als Favorit, dann erscheinen sie hier.")
-                : query || ort || firma
+                : query || filtered
                   ? tr("Versuche einen anderen Suchbegriff oder Filter.")
                   : tr("Lege deinen ersten Kontakt an.")
             }

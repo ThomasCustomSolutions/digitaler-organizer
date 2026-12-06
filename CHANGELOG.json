@@ -2,6 +2,17 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.21.0",
+      "date": "2026-12-06",
+      "title": { "de": "Filterbaukasten für Kontakte", "en": "Filter builder for contacts" },
+      "items": [
+        { "de": "Kontakte: „Filter“ ist jetzt ein Baukasten. Beliebiges Feld wählen (Vorname, Nachname, Ort, E-Mail, Telefon, Firma, PLZ, Notizen …), Vergleich (enthält, beginnt mit, endet mit, ist genau, enthält nicht, ist leer, ist ausgefüllt) und Wert eingeben.", "en": "Contacts: “Filter” is now a builder. Pick any field (first name, last name, city, email, phone, company, postcode, notes …), a comparison (contains, starts with, ends with, is exactly, does not contain, is empty, is filled in) and enter a value." },
+        { "de": "Mehrere Bedingungen kombinieren, wahlweise müssen alle oder mindestens eine passen. Vorschläge beim Tippen aus den vorhandenen Einträgen.", "en": "Combine several conditions, either all or at least one must match. Suggestions while typing from existing entries." },
+        { "de": "Telefon durchsucht Festnetz und Mobil, ohne Leerzeichen und Striche; +49 zählt wie 0. So findet „beginnt mit 0234“ alle mit dieser Vorwahl.", "en": "Phone searches landline and mobile, ignoring spaces and dashes; +49 counts as 0. So “starts with 0234” finds everyone with that area code." },
+        { "de": "Als benannten Schnellfilter speichern, z. B. „Alle Kurts“ oder „Alle aus Hamm“. Er erscheint als Knopf neben Alle, Favoriten, Team und Kontakte; Stift zum Bearbeiten, X zum Löschen. Bisherige Schnellfilter (Ort/Firma) wurden übernommen.", "en": "Save it as a named quick filter, e.g. “All Kurts” or “Everyone in Hamm”. It appears as a button next to All, Favourites, Team and Contacts; pencil to edit, X to delete. Existing quick filters (city/company) were carried over." }
+      ]
+    },
+    {
       "version": "1.20.1",
       "date": "2026-12-06",
       "title": { "de": "Wetter zuverlässiger", "en": "More reliable weather" },
