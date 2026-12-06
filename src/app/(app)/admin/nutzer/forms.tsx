@@ -2,7 +2,7 @@
 
 import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, RefreshCw, X } from "lucide-react";
 import { createUser, resetPassword, setRole } from "./actions";
@@ -149,22 +149,53 @@ export function ResetPasswordForm({ userId, requested = false }: { userId: strin
   );
 }
 
-/** Rollenauswahl, speichert direkt beim Ändern. */
+/**
+ * Rollenauswahl, speichert direkt beim Ändern.
+ * Bewusst ohne <form action>: React setzt solche Formulare nach dem Absenden zurück,
+ * dann sprang die Auswahl auf die alte Rolle, obwohl die neue gespeichert war.
+ */
 export function RoleSelect({ userId, role }: { userId: string; role: string }) {
   const tr = useT();
+  const [value, setValue] = useState(role);
+  const [saved, setSaved] = useState(role);
+  const [failed, setFailed] = useState(false);
+  const [pending, start] = useTransition();
+  // Kommt vom Server eine andere Rolle (z. B. nach Neuladen), diese übernehmen
+  if (role !== saved) {
+    setSaved(role);
+    setValue(role);
+  }
   return (
-    <form action={setRole.bind(null, userId)}>
+    <span className="inline-flex items-center gap-2">
       <Select
         name="role"
-        defaultValue={role}
+        value={value}
+        disabled={pending}
         aria-label={tr("Rolle")}
+        aria-busy={pending}
         className="h-8 w-36 text-xs!"
-        onChange={(e) => e.currentTarget.form?.requestSubmit()}
+        onChange={(e) => {
+          const next = e.target.value;
+          const before = value;
+          setValue(next);
+          setFailed(false);
+          const fd = new FormData();
+          fd.set("role", next);
+          start(async () => {
+            try {
+              await setRole(userId, fd);
+            } catch {
+              setValue(before);
+              setFailed(true);
+            }
+          });
+        }}
       >
         <option value="user">{tr("Nutzer")}</option>
         <option value="admin">{tr("Administrator")}</option>
         <option value="guest">{tr("Gast")}</option>
       </Select>
-    </form>
+      {failed && <span className="text-xs text-danger">{tr("Nicht gespeichert.")}</span>}
+    </span>
   );
 }

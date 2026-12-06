@@ -47,6 +47,7 @@ export function NewTodo({
   const tr = useT();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
+  const [quickError, setQuickError] = useState<string>();
   const quickRef = useRef<HTMLFormElement>(null);
   // Knopf „Neue Aufgabe“ im Seitenkopf öffnet das Fenster mit Details
   useEffect(() => {
@@ -60,10 +61,11 @@ export function NewTodo({
       <form
         ref={quickRef}
         action={async (fd) => {
-          await quickAddTodo(listId, fd);
-          setTitle("");
+          const res = await quickAddTodo(listId, fd);
+          setQuickError(res.error);
+          if (!res.error) setTitle("");
         }}
-        className="mb-5 flex gap-2"
+        className={quickError ? "mb-2 flex gap-2" : "mb-5 flex gap-2"}
       >
         <Input
           name="title"
@@ -72,7 +74,11 @@ export function NewTodo({
           maxLength={200}
           autoComplete="off"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setQuickError(undefined);
+          }}
+          aria-invalid={!!quickError}
         />
         <Button aria-label={tr("Aufgabe hinzufügen")} className="shrink-0">
           <Plus className="size-4" />
@@ -89,6 +95,11 @@ export function NewTodo({
           <span className="hidden sm:inline">{tr("Mit Details")}</span>
         </Button>
       </form>
+      {quickError && (
+        <div className="mb-5">
+          <ErrorText>{quickError}</ErrorText>
+        </div>
+      )}
       {open && (
         <DetailDialog
           listId={listId}

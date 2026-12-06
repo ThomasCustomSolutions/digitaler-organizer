@@ -2,6 +2,19 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.17.0",
+      "date": "2026-12-06",
+      "title": { "de": "Keine doppelten Einträge, überfällige Aufgaben auf einen Blick", "en": "No duplicate entries, overdue tasks at a glance" },
+      "items": [
+        { "de": "Doppelte Aufgaben werden verhindert: In einer Liste darf jeder Titel nur einmal vorkommen (Groß-/Kleinschreibung und zusätzliche Leerzeichen zählen nicht). Gibt es ihn schon, erscheint ein Hinweis.", "en": "Duplicate tasks are prevented: each title may only appear once per list (upper/lower case and extra spaces don't count). If it already exists, you get a notice." },
+        { "de": "Auch eigene Aufgabenlisten können nicht mehr doppelt angelegt werden. Listen, die andere mit dir teilen, zählen dabei nicht. Eine wiederhergestellte Liste mit schon vergebenem Namen bekommt den Zusatz „(2)“.", "en": "Your own task lists can no longer be created twice either. Lists shared with you by others don't count. A restored list whose name is already taken gets the suffix “(2)”." },
+        { "de": "Doppelte Kontakte werden erkannt: gleiche E-Mail-Adresse oder gleicher Vor- und Nachname bei gleicher Firma. Beim Anlegen aus einem Termin kann der vorhandene Kontakt direkt verknüpft werden.", "en": "Duplicate contacts are detected: same email address, or same first and last name at the same company. When adding from an appointment, the existing contact can be linked directly." },
+        { "de": "Außerdem: Räume gibt es nur einmal (auch „raum 1“ = „Raum 1“), „steuern“ landet im vorhandenen Ordner „Steuern“, und „Demodaten einfügen“ legt keine Doppel mehr an. Die REST-API und der Import melden Doppel als Fehler der jeweiligen Zeile.", "en": "Also: rooms exist only once (“room 1” = “Room 1”), “taxes” goes into the existing “Taxes” folder, and “Insert demo data” no longer creates duplicates. The REST API and import report duplicates as an error for that row." },
+        { "de": "Überfällige Aufgaben sind rot markiert, mit Warnsymbol und rotem Rand, in Tabelle, Board und Übersicht. Listen mit überfälligen Aufgaben zeigen das Symbol auch in der Listenauswahl.", "en": "Overdue tasks are marked in red with a warning icon and red edge in table, board and overview. Lists with overdue tasks show the icon in the list selection too." },
+        { "de": "Fehler behoben: In der Nutzerverwaltung sprang die Rollenauswahl nach dem Ändern auf die alte Rolle zurück, obwohl die neue gespeichert war.", "en": "Fixed: in user management the role selector jumped back to the old role after a change, even though the new one was saved." }
+      ]
+    },
+    {
       "version": "1.16.0",
       "date": "2026-12-06",
       "title": { "de": "Neues Theme „Linovation“", "en": "New “Linovation” theme" },

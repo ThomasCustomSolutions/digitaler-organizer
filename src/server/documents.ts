@@ -1,4 +1,5 @@
 import "server-only";
+import { existingFolderName } from "@/server/duplicates";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
@@ -28,7 +29,8 @@ export async function saveUpload(
   const doc = await db.document.create({
     data: {
       name: file.name.slice(0, 255),
-      folder: opts.folder ?? "",
+      // „steuern“ landet im vorhandenen Ordner „Steuern“ statt in einem zweiten
+      folder: await existingFolderName(user.id, opts.folder ?? ""),
       tags: opts.tags ?? [],
       isTemplate: opts.isTemplate ?? false,
       mimeType,

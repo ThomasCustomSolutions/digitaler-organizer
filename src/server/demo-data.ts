@@ -4,6 +4,8 @@ import { addDays, addHours, nextMonday, setHours, setMinutes, startOfDay } from 
 import { db } from "@/lib/db";
 import { nextReminderAt } from "@/lib/recurrence";
 import { storage } from "@/server/storage";
+import { findContactDuplicate, findListDuplicate, findTodoDuplicate } from "@/server/duplicates";
+import type { Prisma } from "@/generated/prisma/client";
 
 /**
  * Füllt die App für die Vorstellung mit Beispielen: Termine, Aufgaben,
@@ -353,10 +355,14 @@ async function fillBase(ownerId: string): Promise<boolean> {
   // Anlagedatum über die letzten zwei Wochen verteilen, damit die Auswertungen realistisch aussehen
   let n = 0;
   for (const l of lists) {
-    const list = await db.todoList.create({
-      data: { name: l.name, color: l.color, ownerId, shares: l.share ? { create: shareAll(true) } : undefined },
-    });
+    // Gibt es die Liste schon (z. B. eigene „Persönlich“), kommen die Beispiele dort hinein, ohne doppelte Titel
+    const list =
+      (await findListDuplicate(ownerId, l.name)) ??
+      (await db.todoList.create({
+        data: { name: l.name, color: l.color, ownerId, shares: l.share ? { create: shareAll(true) } : undefined },
+      }));
     for (const t of l.todos) {
+      if (await findTodoDuplicate(list.id, t.title)) continue;
       const status = "status" in t ? t.status : "OFFEN";
       await db.todo.create({
         data: {
@@ -375,8 +381,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
   }
 
   // ---------------- Kontakte ----------------
-  await db.contact.createMany({
-    data: [
+  const demoContacts: Prisma.ContactCreateManyInput[] = [
       {
         firstName: "Max",
         lastName: "Mustermann",
@@ -453,8 +458,11 @@ async function fillBase(ownerId: string): Promise<boolean> {
         favorite: true,
         ownerId,
       },
-    ],
-  });
+  ];
+  // Nur Kontakte, die es im Adressbuch noch nicht gibt
+  const freshContacts = [];
+  for (const c of demoContacts) if (!(await findContactDuplicate(ownerId, c))) freshContacts.push(c);
+  await db.contact.createMany({ data: freshContacts });
 
   // ---------------- Dokumente ----------------
   const docs: {

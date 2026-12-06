@@ -11,6 +11,7 @@ import {
   Assignee,
   DoneToggle,
   DueDate,
+  OverdueMark,
   type Status,
   type TodoView,
 } from "./todo-item";
@@ -283,12 +284,15 @@ function Card({
 }) {
   const tr = useT();
   const done = todo.status === "ERLEDIGT";
+  const late = todo.overdue && !done;
   return (
     <li
       data-card={todo.id}
+      data-overdue={late || undefined}
       className={cn(
         "flex items-start gap-2 rounded-lg border border-border bg-surface p-2.5",
         done && "border-l-4 border-l-success",
+        late && "border-l-4 border-l-danger",
         ghost && "opacity-30",
       )}
     >
@@ -318,6 +322,7 @@ function Card({
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
+          {late && <OverdueMark className="mt-0.5 -mr-1" />}
           <Link prefetch={false}
             href={`/aufgaben/${todo.id}`}
             className={cn(

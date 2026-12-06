@@ -1006,5 +1006,15 @@ export const en: Record<string, string> = {
   "Changelog": "Changelog",
   "Was sich in jeder Version geändert hat. Aktuell: Version {v}": "What changed in each version. Current: version {v}",
   "Neu seit deinem letzten Besuch": "New since your last visit",
-  "Version {v}": "Version {v}"
+  "Version {v}": "Version {v}",
+  "In dieser Liste gibt es schon die erledigte Aufgabe „{title}“. Setze sie wieder auf offen, statt sie doppelt anzulegen.": "This list already has the completed task “{title}”. Reopen it instead of adding it twice.",
+  "In dieser Liste gibt es schon die Aufgabe „{title}“.": "This list already has the task “{title}”.",
+  "Du hast schon eine Liste „{name}“.": "You already have a list “{name}”.",
+  "Die E-Mail-Adresse gehört schon zum Kontakt „{name}“.": "This email address already belongs to the contact “{name}”.",
+  "Den Kontakt „{name}“ gibt es schon{company}. Ergänze lieber den vorhandenen Eintrag.": "The contact “{name}” already exists{company}. Please update the existing entry instead.",
+  "Vorhandenen Kontakt verknüpfen": "Link existing contact",
+  "Nicht gespeichert.": "Not saved.",
+  "Überfällig:": "Overdue:",
+  "{n} überfällig · {open} offen": "{n} overdue · {open} open",
+  "({n} überfällig)": "({n} overdue)"
 };

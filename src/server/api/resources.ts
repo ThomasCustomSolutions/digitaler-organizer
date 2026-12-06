@@ -14,6 +14,37 @@ import { storage } from "@/server/storage";
 import { moveListToTrash } from "@/server/todo-trash";
 import { contactSchema, eventSchema, parseTags, priorityEnum, roomSchema, statusEnum, todoSchema } from "@/server/validation";
 import { ApiError, requirePerm, type ApiCtx } from "./core";
+import {
+  contactLabel,
+  existingFolderName,
+  findContactDuplicate,
+  findListDuplicate,
+  findRoomDuplicate,
+  findTodoDuplicate,
+  sameKey,
+} from "@/server/duplicates";
+
+/** 409, wenn es den Eintrag schon gibt (siehe src/server/duplicates.ts). */
+const duplicate = (message: string, field: string) => new ApiError(409, "duplicate", message, field);
+
+async function checkContact(ctx: ApiCtx, ownerId: string, c: Parameters<typeof findContactDuplicate>[1], exceptId?: string) {
+  const dup = await findContactDuplicate(ownerId, c, exceptId);
+  if (!dup) return;
+  const name = contactLabel(dup.contact);
+  throw dup.reason === "email"
+    ? duplicate(ctx.tr("Die E-Mail-Adresse gehört schon zum Kontakt „{name}“.", { name }), "email")
+    : duplicate(ctx.tr("Den Kontakt „{name}“ gibt es schon{company}. Ergänze lieber den vorhandenen Eintrag.", { name, company: dup.contact.company ? ` (${dup.contact.company})` : "" }), "lastName");
+}
+
+async function checkTodo(ctx: ApiCtx, listId: string, title: string, exceptId?: string) {
+  const dup = await findTodoDuplicate(listId, title, exceptId);
+  if (dup) throw duplicate(ctx.tr("In dieser Liste gibt es schon die Aufgabe „{title}“.", { title: dup.title }), "title");
+}
+
+async function checkList(ctx: ApiCtx, ownerId: string, name: string, exceptId?: string) {
+  const dup = await findListDuplicate(ownerId, name, exceptId);
+  if (dup) throw duplicate(ctx.tr("Du hast schon eine Liste „{name}“.", { name: dup.name }), "name");
+}
 import { getTeamMember, searchTeam, type TeamMember } from "@/server/team";
 import { z } from "zod";
 
@@ -194,6 +225,7 @@ const contacts: Resource = {
     requirePerm(ctx, "kontakte.anlegen");
     const parsed = contactSchema.safeParse(formOf(input, contacts.fields));
     if (!parsed.success) zodFail(ctx, parsed.error);
+    await checkContact(ctx, ctx.actor.id, parsed.data);
     const c = await db.contact.create({ data: { ...parsed.data, ownerId: ctx.actor.id }, include: contactInclude });
     await logActivity({ actor: ctx.actor, action: "angelegt", area: "kontakte", title: `${c.firstName} ${c.lastName}`.trim(), targetId: c.id });
     return contactJson(ctx, c);
@@ -204,6 +236,9 @@ const contacts: Resource = {
     if (!current) notFound(ctx);
     const parsed = contactSchema.safeParse(formOf({ ...current, ...input }, contacts.fields));
     if (!parsed.success) zodFail(ctx, parsed.error);
+    const owner = await db.contact.findFirst({ where: { id, ...canEdit(ctx.actor, "kontakte") }, select: { ownerId: true } });
+    if (!owner) throw new ApiError(403, "forbidden", ctx.tr("Keine Berechtigung."));
+    await checkContact(ctx, owner.ownerId, parsed.data, id);
     const res = await db.contact.updateMany({ where: { id, ...canEdit(ctx.actor, "kontakte") }, data: parsed.data });
     if (res.count === 0) throw new ApiError(403, "forbidden", ctx.tr("Keine Berechtigung."));
     await logActivity({ actor: ctx.actor, action: "geaendert", area: "kontakte", title: `${parsed.data.firstName} ${parsed.data.lastName}`.trim(), targetId: id });
@@ -439,6 +474,7 @@ const lists: Resource = {
     requirePerm(ctx, "aufgaben.anlegen");
     const name = listName.safeParse(input.name ?? "");
     if (!name.success) zodFail(ctx, name.error);
+    await checkList(ctx, ctx.actor.id, name.data);
     const l = await db.todoList.create({ data: { name: name.data, ownerId: ctx.actor.id }, include: listInclude });
     await logActivity({ actor: ctx.actor, action: "angelegt", area: "aufgaben", title: `Liste „${l.name}“`, targetId: l.id });
     return listJson(ctx, l);
@@ -449,6 +485,8 @@ const lists: Resource = {
     if (input.name === undefined) return (await lists.get(ctx, id))!;
     const name = listName.safeParse(input.name ?? "");
     if (!name.success) zodFail(ctx, name.error);
+    const owner = await db.todoList.findUnique({ where: { id }, select: { ownerId: true } });
+    if (owner) await checkList(ctx, owner.ownerId, name.data, id);
     // Umbenennen darf wie in der App nur der Besitzer (bzw. „Alle verwalten“)
     const res = await db.todoList.updateMany({ where: { id, ...canDelete(ctx.actor, "aufgaben") }, data: { name: name.data } });
     if (res.count === 0) throw new ApiError(403, "forbidden", ctx.tr("Keine Berechtigung."));
@@ -499,7 +537,10 @@ async function targetList(ctx: ApiCtx, input: Input) {
   }
   if (input.listName) {
     const name = listName.parse(input.listName);
-    const l = await db.todoList.findFirst({ where: { AND: [{ name }, canEdit(ctx.actor, "aufgaben")] }, select: { id: true } });
+    // Gleicher Name ohne Groß-/Kleinschreibung zählt als dieselbe Liste; eigene Listen zuerst
+    const candidates = await db.todoList.findMany({ where: canEdit(ctx.actor, "aufgaben"), select: { id: true, name: true, ownerId: true } });
+    const same = candidates.filter((c) => sameKey(c.name) === sameKey(name));
+    const l = same.find((c) => c.ownerId === ctx.actor.id) ?? same[0];
     if (l) return l.id;
     return String((await lists.create(ctx, { name })).id);
   }
@@ -585,6 +626,7 @@ const todos: Resource = {
     requirePerm(ctx, "aufgaben.anlegen");
     const listId = await targetList(ctx, input);
     const data = await todoData(ctx, input, listId, null);
+    await checkTodo(ctx, listId, data.title);
     const t = await db.todo.create({ data: { ...data, createdById: ctx.actor.id } });
     await logActivity({ actor: ctx.actor, action: "angelegt", area: "aufgaben", title: t.title, targetId: t.id });
     return (await todos.get(ctx, t.id))!;
@@ -597,6 +639,7 @@ const todos: Resource = {
     const merged = { ...current, ...input };
     const listId = input.listId && input.listId !== existing!.listId ? await targetList(ctx, { listId: input.listId }) : existing!.listId;
     const data = await todoData(ctx, merged, listId, existing!.completedAt);
+    await checkTodo(ctx, listId, data.title, id);
     await db.todo.update({ where: { id }, data });
     await logActivity({
       actor: ctx.actor,
@@ -693,12 +736,14 @@ const documents: Resource = {
     const merged = { ...current, ...input };
     const meta = docMeta.safeParse(merged);
     if (!meta.success) zodFail(ctx, meta.error);
+    const docOwner = await db.document.findUnique({ where: { id }, select: { ownerId: true } });
+    const folder = await existingFolderName(docOwner?.ownerId ?? ctx.actor.id, normalizeFolder(merged.folder));
     const res = await db.document.updateMany({
       where: { AND: [{ id }, editWhere(ctx.actor)] },
       data: {
         name: meta.data.name,
         description: meta.data.description || null,
-        ...(!current!.isTemplate && { folder: normalizeFolder(merged.folder) }),
+        ...(!current!.isTemplate && { folder }),
         tags: parseTags(Array.isArray(merged.tags) ? merged.tags.join(",") : merged.tags),
       },
     });
@@ -781,7 +826,7 @@ const rooms: Resource = {
     requireAdmin(ctx);
     const parsed = roomSchema.safeParse(formOf(input, rooms.fields));
     if (!parsed.success) zodFail(ctx, parsed.error);
-    if (await db.room.findUnique({ where: { name: parsed.data.name } }))
+    if (await findRoomDuplicate(parsed.data.name))
       throw new ApiError(409, "duplicate", ctx.tr("Einen Raum mit diesem Namen gibt es schon."), "name");
     const r = await db.room.create({ data: parsed.data });
     await logActivity({ actor: ctx.actor, action: "angelegt", area: "kalender", title: `Raum „${r.name}“` });
@@ -793,7 +838,7 @@ const rooms: Resource = {
     if (!current) notFound(ctx);
     const parsed = roomSchema.safeParse(formOf({ ...current, ...input }));
     if (!parsed.success) zodFail(ctx, parsed.error);
-    const clash = await db.room.findFirst({ where: { name: parsed.data.name, id: { not: id } } });
+    const clash = await findRoomDuplicate(parsed.data.name, id);
     if (clash) throw new ApiError(409, "duplicate", ctx.tr("Einen Raum mit diesem Namen gibt es schon."), "name");
     const r = await db.room.update({ where: { id }, data: parsed.data });
     await logActivity({ actor: ctx.actor, action: "geaendert", area: "kalender", title: `Raum „${r.name}“` });

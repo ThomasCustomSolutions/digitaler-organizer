@@ -14,6 +14,7 @@ import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
 import { deleteWhere, editWhere, normalizeFolder, saveUpload } from "@/server/documents";
 import { checkFiles } from "@/lib/file-types";
+import { existingFolderName } from "@/server/duplicates";
 import { documentOption } from "@/server/event-links";
 import type { LinkOption } from "@/components/link-picker";
 
@@ -65,12 +66,14 @@ export async function updateDocument(id: string, _: FormState, formData: FormDat
   const user = await requirePermission("dokumente.sehen");
   const parsed = metaSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  const docOwner = await db.document.findUnique({ where: { id }, select: { ownerId: true } });
+  const folder = await existingFolderName(docOwner?.ownerId ?? user.id, normalizeFolder(formData.get("folder")));
   const res = await db.document.updateMany({
     where: { AND: [{ id }, editWhere(user)] },
     data: {
       name: parsed.data.name,
       description: parsed.data.description || null,
-      ...(formData.has("folder") && { folder: normalizeFolder(formData.get("folder")) }),
+      ...(formData.has("folder") && { folder }),
       tags: parseTags(formData.get("tags")),
     },
   });

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
+import { findRoomDuplicate } from "@/server/duplicates";
 
 
 /** Raum anlegen (nur Admins). */
@@ -15,7 +16,7 @@ export async function createRoom(_: FormState, formData: FormData): Promise<Form
   const user = await requireAdmin();
   const parsed = roomSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
-  if (await db.room.findUnique({ where: { name: parsed.data.name } }))
+  if (await findRoomDuplicate(parsed.data.name))
     return { error: tr("Einen Raum mit diesem Namen gibt es schon.") };
   const room = await db.room.create({ data: parsed.data });
   await logActivity({ actor: user, action: "angelegt", area: "kalender", title: `Raum „${room.name}“`, targetId: null });

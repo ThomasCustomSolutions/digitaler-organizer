@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { CalendarClock, Check } from "lucide-react";
 import { setTodoStatus } from "./actions";
+import { OverdueMark } from "./todo-item";
 import { Badge, cn } from "@/components/ui";
 import { priorityLabel, priorityTone, statusLabel } from "@/lib/todo-labels";
 
@@ -40,7 +41,12 @@ export function TodoRow({
   }
 
   return (
-    <li className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3">
+    <li
+      className={cn(
+        "flex items-start gap-3 rounded-lg border border-border bg-surface p-3",
+        todo.overdue && !done && "border-l-4 border-l-danger",
+      )}
+    >
       <button
         type="button"
         disabled={readOnly}
@@ -56,15 +62,18 @@ export function TodoRow({
         {done && <Check className="size-3.5" strokeWidth={3} />}
       </button>
       <div className="min-w-0 flex-1">
-        <Link prefetch={false}
-          href={`/aufgaben/${todo.id}`}
-          className={cn(
-            "block font-medium hyphens-auto break-words hover:text-accent",
-            done && "text-muted line-through",
-          )}
-        >
-          {todo.title}
-        </Link>
+        <div className="flex items-start gap-1.5">
+          {todo.overdue && !done && <OverdueMark className="mt-0.5" />}
+          <Link prefetch={false}
+            href={`/aufgaben/${todo.id}`}
+            className={cn(
+              "block min-w-0 font-medium hyphens-auto break-words hover:text-accent",
+              done && "text-muted line-through",
+            )}
+          >
+            {todo.title}
+          </Link>
+        </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
           {todo.priority !== "MITTEL" && (
             <Badge tone={priorityTone[todo.priority]}>

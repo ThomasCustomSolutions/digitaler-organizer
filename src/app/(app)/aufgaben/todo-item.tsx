@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
-import { CalendarClock, Check } from "lucide-react";
+import { CalendarClock, Check, TriangleAlert } from "lucide-react";
 import { cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { priorityLabel, statusLabel } from "@/lib/todo-labels";
@@ -26,6 +26,17 @@ export type TodoView = {
   assigneeName: string | null;
   createdAt: string;
 };
+
+/** Kleines rotes Warnsymbol vor dem Titel überfälliger Aufgaben (mit Text für Screenreader). */
+export function OverdueMark({ className }: { className?: string }) {
+  const tr = useT();
+  return (
+    <span title={tr("Überfällig")} className={cn("inline-flex shrink-0 text-danger", className)}>
+      <TriangleAlert className="size-4" aria-hidden />
+      <span className="sr-only">{tr("Überfällig:")}</span>
+    </span>
+  );
+}
 
 /** Gut lesbares Fälligkeitsdatum: relativ und als Datum, überfällig rot, heute hervorgehoben */
 export function DueDate({

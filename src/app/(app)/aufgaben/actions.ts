@@ -14,22 +14,47 @@ import { documentIdsFromForm } from "@/server/event-links";
 import { grantAttachmentAccess, listMembers } from "@/server/documents";
 import { logActivity } from "@/server/activity";
 import { moveListToTrash, type TrashData } from "@/server/todo-trash";
+import { findListDuplicate, findTodoDuplicate, freeListName } from "@/server/duplicates";
+import type { Tr } from "@/lib/i18n";
+
+/** Fehlertext, wenn es den Aufgabentitel in der Liste schon gibt (sonst null). */
+async function todoDuplicateError(tr: Tr, listId: string, title: string, exceptId?: string) {
+  const dup = await findTodoDuplicate(listId, title, exceptId);
+  if (!dup) return null;
+  return dup.status === "ERLEDIGT"
+    ? tr("In dieser Liste gibt es schon die erledigte Aufgabe „{title}“. Setze sie wieder auf offen, statt sie doppelt anzulegen.", { title: dup.title })
+    : tr("In dieser Liste gibt es schon die Aufgabe „{title}“.", { title: dup.title });
+}
+
+/** Fehlertext, wenn ich schon eine eigene Liste mit dem Namen habe (sonst null). */
+async function listDuplicateError(tr: Tr, ownerId: string, name: string, exceptId?: string) {
+  const dup = await findListDuplicate(ownerId, name, exceptId);
+  return dup ? tr("Du hast schon eine Liste „{name}“.", { name: dup.name }) : null;
+}
 
 async function editableList(listId: string, user: Actor) {
   return db.todoList.findFirst({ where: { id: listId, ...canEdit(user, "aufgaben") }, select: { id: true } });
 }
 
-export async function createList(formData: FormData) {
+export async function createList(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
-  const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
+  const parsed = z.string().trim().min(1, "Bitte einen Namen eingeben.").max(80).safeParse(formData.get("name"));
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  const name = parsed.data;
+  const dup = await listDuplicateError(tr, user.id, name);
+  if (dup) return { error: dup };
   const list = await db.todoList.create({ data: { name, ownerId: user.id } });
   await logActivity({ actor: user, action: "angelegt", area: "aufgaben", title: `Liste „${name}“`, targetId: list.id });
   redirect(`/aufgaben?liste=${list.id}`);
 }
 
 export async function renameList(listId: string, formData: FormData) {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
   const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
+  const owner = await db.todoList.findUnique({ where: { id: listId }, select: { ownerId: true } });
+  if (owner && (await listDuplicateError(tr, owner.ownerId, name, listId))) return;
   const res = await db.todoList.updateMany({ where: { id: listId, ...canDelete(user, "aufgaben") }, data: { name } });
   if (res.count)
     await logActivity({
@@ -80,11 +105,13 @@ export async function restoreList(trashId: string) {
     (await db.user.findMany({ select: { id: true } })).map((u) => u.id),
   );
   const exists = await db.todoList.findUnique({ where: { id: trash.id }, select: { id: true } });
+  // Gibt es inzwischen wieder eine Liste mit dem Namen, bekommt die alte einen Zusatz „(2)“
+  const name = await freeListName(trash.ownerId, data.list.name);
   const [restored] = await db.$transaction([
     db.todoList.create({
       data: {
         id: exists ? undefined : trash.id,
-        name: data.list.name,
+        name,
         color: data.list.color,
         ownerId: trash.ownerId,
         createdAt: new Date(data.list.createdAt),
@@ -111,7 +138,7 @@ export async function restoreList(trashId: string) {
     actor: user,
     action: "angelegt",
     area: "aufgaben",
-    title: `Liste „${data.list.name}“ wiederhergestellt`,
+    title: `Liste „${name}“ wiederhergestellt`,
     targetId: restored.id,
   });
   redirect(`/aufgaben?liste=${restored.id}`);
@@ -124,14 +151,18 @@ export async function purgeOldTrash() {
   });
 }
 
-export async function quickAddTodo(listId: string, formData: FormData) {
+export async function quickAddTodo(listId: string, formData: FormData): Promise<{ error?: string }> {
+  const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
   const title = z.string().trim().min(1).max(200).safeParse(formData.get("title"));
-  if (!title.success) return;
-  if (!(await editableList(listId, user))) return;
+  if (!title.success) return { error: tr("Bitte einen Titel eingeben.") };
+  if (!(await editableList(listId, user))) return { error: tr("Keine Berechtigung für diese Liste.") };
+  const dup = await todoDuplicateError(tr, listId, title.data);
+  if (dup) return { error: dup };
   const todo = await db.todo.create({ data: { title: title.data, listId, createdById: user.id } });
   await logActivity({ actor: user, action: "angelegt", area: "aufgaben", title: todo.title, targetId: todo.id });
   revalidatePath("/aufgaben");
+  return {};
 }
 
 const createSchema = z.object({
@@ -151,6 +182,8 @@ export async function createTodo(listId: string, _: FormState, formData: FormDat
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const d = parsed.data;
   if (!(await editableList(listId, user))) return { error: tr("Keine Berechtigung für diese Liste.") };
+  const dup = await todoDuplicateError(tr, listId, d.title);
+  if (dup) return { error: dup };
   let assigneeId: string | null = d.assigneeId || null;
   if (assigneeId && !(await db.todoList.findFirst({ where: { id: listId, ...listVisibleTo(assigneeId) } })))
     assigneeId = null;
@@ -254,6 +287,8 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
   if (!todo) return { error: tr("Keine Berechtigung.") };
   if (d.listId !== todo.listId && !(await editableList(d.listId, user)))
     return { error: tr("Keine Berechtigung für diese Liste.") };
+  const dup = await todoDuplicateError(tr, d.listId, d.title, todoId);
+  if (dup) return { error: dup };
 
   // Zuständige Person muss Zugriff auf die Liste haben
   let assigneeId: string | null = d.assigneeId || null;

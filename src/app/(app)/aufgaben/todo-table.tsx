@@ -11,6 +11,7 @@ import {
   Assignee,
   DoneToggle,
   DueDate,
+  OverdueMark,
   type Status,
   type TodoView,
 } from "./todo-item";
@@ -232,15 +233,24 @@ export function TodoTable({
         <tbody>
           {rows.map((t) => {
             const done = t.status === "ERLEDIGT";
+            const late = t.overdue && !done;
             return (
               <tr
                 key={t.id}
+                data-overdue={late || undefined}
                 className={cn(
                   "align-top hover:bg-surface-2/60",
                   done && "bg-success-soft/40",
+                  late && "bg-danger-soft/40",
                 )}
               >
-                <td className="border-b border-border px-3 py-2.5">
+                <td
+                  className={cn(
+                    "border-b border-border px-3 py-2.5",
+                    // Roter Streifen links markiert überfällige Zeilen
+                    late && "shadow-[inset_3px_0_0_var(--danger)]",
+                  )}
+                >
                   <DoneToggle
                     done={done}
                     disabled={readOnly}
@@ -249,15 +259,18 @@ export function TodoTable({
                   />
                 </td>
                 <td className="border-b border-border px-3 py-2.5">
-                  <Link prefetch={false}
-                    href={`/aufgaben/${t.id}`}
-                    className={cn(
-                      "block font-medium break-words hyphens-auto [overflow-wrap:anywhere] hover:text-accent",
-                      done && "text-muted line-through",
-                    )}
-                  >
-                    {t.title}
-                  </Link>
+                  <div className="flex items-start gap-1.5">
+                    {late && <OverdueMark className="mt-0.5" />}
+                    <Link prefetch={false}
+                      href={`/aufgaben/${t.id}`}
+                      className={cn(
+                        "block min-w-0 font-medium break-words hyphens-auto [overflow-wrap:anywhere] hover:text-accent",
+                        done && "text-muted line-through",
+                      )}
+                    >
+                      {t.title}
+                    </Link>
+                  </div>
                   {t.notes && (
                     <p className="mt-0.5 line-clamp-2 text-xs text-muted">
                       {t.notes}

@@ -2,20 +2,21 @@ import { firstNameOf } from "@/lib/person";
 import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
-import { CheckSquare, Columns3, List, Plus, RotateCcw, ShieldCheck, Trash2, Undo2, Users } from "lucide-react";
+import { CheckSquare, Columns3, List, Plus, RotateCcw, ShieldCheck, Trash2, TriangleAlert, Undo2, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canShare, permissionOf } from "@/server/access";
 import { listOtherUsers } from "@/server/users";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, cn } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, PageHeader, cn } from "@/components/ui";
 import { ShareDialog } from "@/components/share-dialog";
 import { dateOnly, toDateInput } from "@/lib/format";
 import { Avatar } from "@/components/user-menu";
-import { createList, deleteList, purgeOldTrash, restoreList } from "./actions";
+import { deleteList, purgeOldTrash, restoreList } from "./actions";
 import type { TodoView } from "./todo-item";
 import { KanbanBoard } from "./kanban-board";
 import { TodoTable } from "./todo-table";
 import { NewTodo } from "./new-todo-dialog";
+import { NewListForm } from "./new-list-form";
 import { TriggerButton } from "@/components/trigger-button";
 
 export async function generateMetadata() {
@@ -107,6 +108,21 @@ export default async function TodosPage({
       </>
     );
   }
+  // Überfällige, nicht erledigte Aufgaben je Liste (für die Markierung in der Listenauswahl)
+  const overdueByList = new Map(
+    (
+      await db.todo.groupBy({
+        by: ["listId"],
+        where: {
+          listId: { in: lists.map((l) => l.id) },
+          status: { not: "ERLEDIGT" },
+          dueDate: { lt: dateOnly(new Date()) },
+        },
+        _count: { _all: true },
+      })
+    ).map((g) => [g.listId, g._count._all]),
+  );
+
   const permission = permissionOf(current, user, "aufgaben");
   const share = canShare(current, user, "aufgaben");
   const readOnly = permission === "read";
@@ -255,26 +271,23 @@ export default async function TodosPage({
                     </span>
                   )}
                 </span>
-                <span className="text-xs text-muted">{l._count.todos}</span>
+                {overdueByList.get(l.id) ? (
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-soft px-1.5 py-0.5 text-xs font-semibold text-danger"
+                    title={tr("{n} überfällig · {open} offen", { n: overdueByList.get(l.id)!, open: l._count.todos })}
+                  >
+                    <TriangleAlert className="size-3.5" aria-hidden />
+                    {l._count.todos}
+                    <span className="sr-only">{tr("({n} überfällig)", { n: overdueByList.get(l.id)! })}</span>
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted">{l._count.todos}</span>
+                )}
               </Link>
             ))}
           </nav>
           {canCreate && (
-            <form action={createList} className="flex gap-2">
-              <Input
-                name="name"
-                placeholder={tr("Neue Liste")}
-                required
-                maxLength={80}
-              />
-              <Button
-                variant="secondary"
-                aria-label={tr("Liste anlegen")}
-                className="px-3"
-              >
-                <Plus className="size-4" />
-              </Button>
-            </form>
+            <NewListForm />
           )}
           {trash.length > 0 && (
             <details className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">

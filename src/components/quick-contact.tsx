@@ -38,12 +38,16 @@ export function QuickContactDialog({
     return query && !/\d|@/.test(query) ? { firstName: first, lastName: rest.join(" ") } : ({} as Record<string, string>);
   });
   const [error, setError] = useState<string>();
+  const [existing, setExisting] = useState<LinkOption>();
   const [pending, start] = useTransition();
 
   function save() {
     start(async () => {
       const res = await createContactQuick(values);
-      if ("error" in res) return setError(res.error);
+      if ("error" in res) {
+        setExisting(res.existing);
+        return setError(res.error);
+      }
       onCreated(res.option);
     });
   }
@@ -74,6 +78,11 @@ export function QuickContactDialog({
       </div>
       <p className="mt-2 mb-2 text-xs text-muted">{tr("* Pflichtfelder. Weitere Angaben später unter Kontakte.")}</p>
       <ErrorText>{error}</ErrorText>
+      {existing && (
+        <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => onCreated(existing)}>
+          {tr("Vorhandenen Kontakt verknüpfen")}
+        </Button>
+      )}
       <div className="mt-4 flex gap-2">
         <Button type="button" onClick={save} disabled={pending}>
           {pending ? tr("Speichern …") : tr("Anlegen und verknüpfen")}
