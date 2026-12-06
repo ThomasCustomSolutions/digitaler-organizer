@@ -1,4 +1,3 @@
-import { AugenkrebsMusic } from "@/components/augenkrebs-music";
 import type { Metadata, Viewport } from "next";
 import { Inter, Saira_Semi_Condensed } from "next/font/google";
 import "./globals.css";
@@ -9,7 +8,7 @@ import { I18nProvider } from "@/components/i18n-provider";
 import { getLocale, getT } from "@/server/i18n";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-// Überschriften im Theme „Cockpit“ (technische, schmale Schrift wie auf der Visitenkarte)
+// Überschriften im Theme „Linovation“ (technische, schmale Schrift wie auf der Visitenkarte)
 const saira = Saira_Semi_Condensed({
   variable: "--font-saira",
   subsets: ["latin"],
@@ -29,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export async function generateViewport(): Promise<Viewport> {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
-  const fixed = { hell: "#f6f7f9", dunkel: "#0f1115", cockpit: "#05081a", augenkrebs: "#ff00e6" } as const;
+  const fixed = { hell: "#f6f7f9", dunkel: "#0f1115", linovation: "#05070f" } as const;
   return {
     themeColor:
       theme === "system"
@@ -56,7 +55,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <I18nProvider locale={locale}>
           {children}
-          <AugenkrebsMusic />
         </I18nProvider>
         <ServiceWorkerRegister />
       </body>

@@ -66,57 +66,37 @@
   --chart-2: #e76624;
 }
 
-:root[data-theme="hell"],
-:root[data-theme="augenkrebs"] {
+:root[data-theme="hell"] {
   color-scheme: light;
 }
 :root[data-theme="dunkel"] {
   color-scheme: dark;
 }
 
-/* „Absolut geisteskranker lustiger Augenkrebs“ */
-:root[data-theme="augenkrebs"] {
-  --bg: #ff00e6;
-  --surface: #fffb00;
-  --surface-2: #00ffea;
-  --border: #00ff2a;
-  --text: #2b00ff;
-  --muted: #b40000;
-  --accent: #ff4d00;
-  --accent-soft: #b6ff00;
-  --accent-text: #ffffff;
-  --danger: #ff0000;
-  --danger-soft: #00ff6a;
-  --success: #6a00ff;
-  --success-soft: #ffb3f6;
-  --warning: #0011ff;
-  --warning-soft: #ff9d00;
-  --chart-1: #2b00ff;
-  --chart-2: #ff0000;
-}
-
-/* „Cockpit“: Farben der Visitenkarte – tiefes Nachtblau, leuchtendes Blau, Orange-Gold.
-   Kontraste geprüft (WCAG AA): Text 16:1, gedämpfter Text 8:1, Akzent auf Fläche 6:1. */
-:root[data-theme="cockpit"] {
+/* „Linovation“: Farben der Visitenkarte – fast schwarzes Nachtblau, silberne Schrift,
+   Orange als Akzent (wie Symbole und das „A“ im Schriftzug), blaues Neonleuchten an
+   Kanten und Kacheln. Kontraste (WCAG AA): Text 17:1, gedämpfter Text 8,8:1,
+   Orange auf Fläche 8:1, Orange auf Akzent-Hintergrund 7,5:1. */
+:root[data-theme="linovation"] {
   color-scheme: dark;
-  --bg: #05081a;
-  --surface: #0b1230;
-  --surface-2: #121c45;
-  --border: #1f2c63;
-  --text: #eef2ff;
-  --muted: #9fb0e0;
-  --accent: #5c96ff;
-  --accent-soft: #14275f;
-  --accent-text: #04081a;
-  --gold: #ffa630;
-  --danger: #ff7a70;
-  --danger-soft: #3a1220;
+  --bg: #05070f;
+  --surface: #0a0f1e;
+  --surface-2: #111a31;
+  --border: #1c2845;
+  --text: #eef1f6;
+  --muted: #a6b0c4;
+  --accent: #ff8c2a;
+  --accent-soft: #24170c;
+  --accent-text: #0a0f1e;
+  --glow: #3d8bff;
+  --danger: #ff6f6f;
+  --danger-soft: #3a1219;
   --success: #4fd6a0;
-  --success-soft: #0c2b2a;
-  --warning: #ffb547;
-  --warning-soft: #33230a;
-  --chart-1: #5c96ff;
-  --chart-2: #ffa630;
+  --success-soft: #0c2b25;
+  --warning: #ffc04d;
+  --warning-soft: #33250a;
+  --chart-1: #4a90ff;
+  --chart-2: #ff8c2a;
 }
 
 @theme inline {
@@ -172,152 +152,101 @@ textarea {
   background-clip: padding-box;
 }
 
-/* ---- Augenkrebs-Effekte ---- */
-[data-theme="augenkrebs"] body {
-  font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive;
+/* ---------- Linovation: Leuchteffekte wie auf der Visitenkarte ----------
+   Performance-Regeln (siehe 1.15.0): Hintergrund nur als feste Ebene body::before,
+   kein background-attachment: fixed, keine Animationen, kein Blur. Alle Effekte sind
+   statisch und werden einmal gezeichnet, beim Scrollen kostet das nichts extra. */
+[data-theme="linovation"] body {
   background: transparent;
 }
-/* Wandernder Regenbogen-Hintergrund als eigene, feste Ebene. Bewegt wird sie per
-   transform, das erledigt die Grafikkarte allein: Beim Scrollen und während der
-   Animation muss die Seite darüber nicht ständig neu gezeichnet werden (vorher
-   wurde background-position animiert, das zeichnete jede Sekunde ~60× alles neu).
-   Die Ebene ist nur halb so breit wie der Bildschirm und wird 16-fach gestreckt:
-   Ein Farbdurchlauf ist so 4 Bildschirmbreiten lang wie vorher, belegt aber wenig Speicher. */
-[data-theme="augenkrebs"] body::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: -1;
-  width: 50vw;
-  height: 100%;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    #ff00e6,
-    #ffea00 12.5%,
-    #00ffd5 25%,
-    #7a00ff 37.5%,
-    #ff00e6 50%,
-    #ffea00 62.5%,
-    #00ffd5 75%,
-    #7a00ff 87.5%,
-    #ff00e6
-  );
-  transform-origin: 0 0;
-  transform: translateX(-400vw) scaleX(16);
-  will-change: transform;
-  animation: augenkrebs-bg 6s linear infinite;
-}
-[data-theme="augenkrebs"] h1 {
-  background: linear-gradient(90deg, red, orange, yellow, lime, cyan, blue, magenta, red);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: augenkrebs-rainbow 2s linear infinite;
-  text-shadow: none;
-  transform: rotate(-1.5deg);
-}
-[data-theme="augenkrebs"] .rounded-xl {
-  border-width: 4px;
-  border-style: dashed;
-  box-shadow: 6px 6px 0 #000;
-}
-[data-theme="augenkrebs"] aside,
-[data-theme="augenkrebs"] header {
-  background: repeating-linear-gradient(45deg, #00ff2a 0 20px, #fffb00 20px 40px) !important;
-}
-[data-theme="augenkrebs"] button,
-[data-theme="augenkrebs"] a {
-  transition: transform 0.15s;
-}
-[data-theme="augenkrebs"] button:hover,
-[data-theme="augenkrebs"] a:hover {
-  transform: rotate(-3deg) scale(1.06);
-}
-
-@keyframes augenkrebs-bg {
-  to {
-    transform: translateX(0) scaleX(16);
-  }
-}
-@keyframes augenkrebs-rainbow {
-  to {
-    background-position: 200% center;
-  }
-}
-
-/* Wer Bewegung reduziert haben möchte, bekommt nur die Farben */
-@media (prefers-reduced-motion: reduce) {
-  [data-theme="augenkrebs"] body::before,
-  [data-theme="augenkrebs"] h1 {
-    animation: none;
-  }
-}
-
-/* ---------- Cockpit: Leuchteffekte und Schrift wie auf der Karte ---------- */
-/* Leuchten als feste Ebene hinter der Seite statt background-attachment: fixed.
-   „fixed“ zwingt Handy-Browser, bei jedem Scroll-Schritt die ganze Seite neu zu
-   zeichnen (Hauptgrund fürs Ruckeln). Die eigene Ebene bleibt einfach stehen. */
-[data-theme="cockpit"] body {
-  background: transparent;
-}
-[data-theme="cockpit"] body::before {
+/* Blaues Leuchten oben links und unten rechts, dazu ein schräger orangefarbener
+   Lichtstreifen wie auf der Vorderseite der Karte */
+[data-theme="linovation"] body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(60rem 40rem at 10% -10%, rgb(40 90 255 / 0.22), transparent 70%),
-    radial-gradient(50rem 30rem at 110% 110%, rgb(255 150 40 / 0.1), transparent 70%),
+    linear-gradient(118deg, transparent 58%, rgb(255 140 42 / 0.1) 61.5%, rgb(255 190 110 / 0.16) 62%, rgb(255 140 42 / 0.07) 62.6%, transparent 66%),
+    radial-gradient(55rem 38rem at 0% -12%, rgb(40 110 255 / 0.24), transparent 70%),
+    radial-gradient(45rem 30rem at 105% 108%, rgb(40 110 255 / 0.16), transparent 70%),
+    radial-gradient(30rem 20rem at 78% 60%, rgb(255 140 42 / 0.07), transparent 70%),
     var(--bg);
 }
-[data-theme="cockpit"] h1,
-[data-theme="cockpit"] h2 {
+[data-theme="linovation"] h1,
+[data-theme="linovation"] h2 {
   font-family: var(--font-saira), var(--font-sans);
   letter-spacing: 0.01em;
 }
-[data-theme="cockpit"] h1 {
+/* Seitentitel in gebürstetem Silber wie der Schriftzug auf der Karte */
+[data-theme="linovation"] h1 {
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  background: linear-gradient(180deg, #ffffff 0%, #e4e8f0 42%, #8e98ad 54%, #dfe4ee 78%, #ffffff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
-/* orange-goldene Leuchtlinie unter Seitentiteln */
-[data-theme="cockpit"] main h1::after {
+[data-theme="linovation"] h1 svg {
+  color: var(--accent);
+}
+/* orangefarbene Leuchtlinie unter Seitentiteln */
+[data-theme="linovation"] main h1::after {
   content: "";
   display: block;
   width: 2.75rem;
   height: 3px;
   margin-top: 0.4rem;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--gold), #ffd27a);
-  box-shadow: 0 0 10px rgb(255 166 48 / 0.6);
+  background: linear-gradient(90deg, var(--accent), #ffc27a);
+  box-shadow: 0 0 10px rgb(255 140 42 / 0.65);
 }
-[data-theme="cockpit"] .rounded-xl.border {
-  border-color: rgb(92 150 255 / 0.22);
+/* Karten mit blauer Neonkante */
+[data-theme="linovation"] .rounded-xl.border {
+  border-color: rgb(61 139 255 / 0.3);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.04),
-    0 10px 30px -14px rgb(40 90 255 / 0.45);
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 0 14px -6px rgb(61 139 255 / 0.55),
+    0 12px 28px -16px rgb(0 0 0 / 0.9);
 }
-[data-theme="cockpit"] .bg-accent {
-  box-shadow: 0 0 16px -3px rgb(92 150 255 / 0.65);
+/* Symbol-Kacheln: dunkel, leuchtend blau umrandet, Symbol in Orange (wie auf der Karte) */
+[data-theme="linovation"] .bg-accent-soft.text-accent:not(nav *) {
+  background-color: #0b1226;
+  box-shadow:
+    inset 0 0 0 1px rgb(61 139 255 / 0.6),
+    0 0 10px -2px rgb(61 139 255 / 0.55);
 }
-[data-theme="cockpit"] .bg-accent-soft.text-accent {
-  box-shadow: inset 0 0 0 1px rgb(92 150 255 / 0.35);
+/* aktiver Menüpunkt mit orangem Leuchtbalken links */
+[data-theme="linovation"] nav a.bg-accent-soft {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
-/* Häkchen in Orange wie auf der Karte */
-[data-theme="cockpit"] input[type="checkbox"],
-[data-theme="cockpit"] input[type="radio"] {
-  accent-color: var(--gold);
+[data-theme="linovation"] aside {
+  border-right-color: rgb(61 139 255 / 0.35);
 }
-[data-theme="cockpit"] ::selection {
-  background: var(--gold);
-  color: #05081a;
+[data-theme="linovation"] header,
+[data-theme="linovation"] nav.fixed {
+  border-color: rgb(61 139 255 / 0.3);
 }
-[data-theme="cockpit"] * {
-  scrollbar-color: #26367a transparent;
+[data-theme="linovation"] .bg-accent {
+  box-shadow: 0 0 14px -3px rgb(255 140 42 / 0.6);
+}
+[data-theme="linovation"] input:focus-visible,
+[data-theme="linovation"] select:focus-visible,
+[data-theme="linovation"] textarea:focus-visible {
+  border-color: var(--glow);
+}
+[data-theme="linovation"] input[type="checkbox"],
+[data-theme="linovation"] input[type="radio"] {
+  accent-color: var(--accent);
+}
+[data-theme="linovation"] ::selection {
+  background: var(--accent);
+  color: #05070f;
+}
+[data-theme="linovation"] * {
+  scrollbar-color: #24345e transparent;
 }
 
 /* Sanfter Theme-Wechsel (siehe ThemeSwitcher) */

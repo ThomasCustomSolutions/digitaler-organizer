@@ -2,12 +2,12 @@
 
 import { useT } from "@/components/i18n-provider";
 import { useState, useTransition } from "react";
-import { Gauge, Laptop, Moon, Sparkles, Sun } from "lucide-react";
+import { Laptop, Moon, Sun, Triangle } from "lucide-react";
 import { setTheme } from "@/app/theme-actions";
 import { themes, type Theme } from "@/lib/theme";
 import { cn } from "@/components/ui";
 
-const icons = { system: Laptop, hell: Sun, dunkel: Moon, cockpit: Gauge, augenkrebs: Sparkles } as const;
+const icons = { system: Laptop, hell: Sun, dunkel: Moon, linovation: Triangle } as const;
 
 export function ThemeSwitcher({ current, compact = false }: { current: Theme; compact?: boolean }) {
   const tr = useT();
@@ -38,7 +38,7 @@ export function ThemeSwitcher({ current, compact = false }: { current: Theme; co
     <div
       role="radiogroup"
       aria-label={tr("Farbschema")}
-      className={cn("grid gap-1 rounded-lg bg-surface-2 p-1", compact ? "grid-cols-5" : "grid-cols-2 sm:grid-cols-5")}
+      className={cn("grid gap-1 rounded-lg bg-surface-2 p-1", compact ? "grid-cols-4" : "grid-cols-2 sm:grid-cols-4")}
     >
       {themes.map(({ value, label }) => {
         const Icon = icons[value];
@@ -57,7 +57,7 @@ export function ThemeSwitcher({ current, compact = false }: { current: Theme; co
             )}
           >
             <Icon className="size-4 shrink-0" />
-            {!compact && <span className="truncate">{value === "augenkrebs" ? tr("Augenkrebs") : tr(label)}</span>}
+            {!compact && <span className="truncate">{tr(label)}</span>}
           </button>
         );
       })}

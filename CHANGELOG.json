@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.16.0",
+      "date": "2026-12-06",
+      "title": { "de": "Neues Theme „Linovation“", "en": "New “Linovation” theme" },
+      "items": [
+        { "de": "Das Theme „Cockpit“ heißt jetzt „Linovation“ und wurde nach der Visitenkarte neu gestaltet: fast schwarzes Nachtblau, silberne Überschriften, Orange als Akzentfarbe und blau leuchtende Kanten an Karten und Symbolen.", "en": "The “Cockpit” theme is now called “Linovation” and was redesigned after the business card: near-black navy, silver headings, orange as accent colour and glowing blue edges on cards and icons." },
+        { "de": "Wer bisher „Cockpit“ gewählt hatte, bekommt automatisch „Linovation“.", "en": "If you had chosen “Cockpit”, you automatically get “Linovation”." },
+        { "de": "Das Theme „Augenkrebs“ samt Musik wurde entfernt. Wer es gewählt hatte, sieht wieder die Standard-Darstellung (System).", "en": "The “Eye cancer” theme and its music have been removed. If you had chosen it, you are back to the default (System)." }
+      ]
+    },
+    {
       "version": "1.15.0",
       "date": "2026-12-06",
       "title": { "de": "Flüssiger auf dem Handy", "en": "Smoother on phones" },
