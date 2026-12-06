@@ -484,3 +484,11 @@ model ApiKey {
 
   @@index([userId])
 }
+
+/// Letzte erfolgreiche Wetterdaten je Ort (gerundete Koordinaten), damit nach einem
+/// Neustart oder bei gesperrtem Wetterdienst noch etwas angezeigt werden kann.
+model WeatherCache {
+  key       String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}

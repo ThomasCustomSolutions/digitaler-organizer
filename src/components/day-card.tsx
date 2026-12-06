@@ -8,7 +8,7 @@ import { notHidden } from "@/server/hidden-events";
 import { canSee, canSeeEvent } from "@/server/access";
 import { birthdaysBetween } from "@/server/birthdays";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
-import { describeWeather, getWeather } from "@/server/weather";
+import { describeWeather, getWeather, isFresh } from "@/server/weather";
 import { Card } from "@/components/ui";
 import { dateOnly } from "@/lib/format";
 import type { Size } from "@/lib/dashboard";
@@ -118,6 +118,11 @@ export async function WeatherCard({ userId, size = "m" }: { userId: string; size
           <p className="text-xs text-muted">
             {u.weatherCity}, {tr(cur.label)}
           </p>
+          {!isFresh(w) && (
+            <p className="text-xs text-muted" title={tr("Der Wetterdienst ist gerade nicht erreichbar, angezeigt werden die letzten Daten.")}>
+              {tr("Stand")} {tr.fmt(new Date(w.at), new Date(w.at).toDateString() === new Date().toDateString() ? "HH:mm" : "d.M. HH:mm")}
+            </p>
+          )}
         </div>
       </Link>
       {days > 0 && (

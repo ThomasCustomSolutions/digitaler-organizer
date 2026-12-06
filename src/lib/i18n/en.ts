@@ -707,6 +707,8 @@ export const en: Record<string, string> = {
   "gelöscht": "deleted",
   "gerade eben": "just now",
   "gerade nicht erreichbar.": "not reachable right now.",
+  "Stand": "As of",
+  "Der Wetterdienst ist gerade nicht erreichbar, angezeigt werden die letzten Daten.": "The weather service is not reachable right now, showing the latest data.",
   "geändert": "changed",
   "gleich": "in a moment",
   "hat heute Geburtstag": "has a birthday today",

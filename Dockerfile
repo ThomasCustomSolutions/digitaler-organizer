@@ -33,9 +33,10 @@ COPY prisma ./prisma
 COPY prisma.config.ts ./
 
 WORKDIR /app
-COPY --from=build /app/.next/standalone ./
-COPY --from=build /app/.next/static ./.next/static
-COPY --from=build /app/public ./public
+# Dem Nutzer node gehören, damit Next.js seinen Seiten-Cache (.next/server) schreiben darf (sonst EACCES im Log)
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
 
 USER node
 EXPOSE 3000

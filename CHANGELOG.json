@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.20.1",
+      "date": "2026-12-06",
+      "title": { "de": "Wetter zuverlässiger", "en": "More reliable weather" },
+      "items": [
+        { "de": "Ist Open-Meteo überlastet oder gesperrt, springt automatisch der Deutsche Wetterdienst (über Bright Sky) ein. Die Übersicht zeigt dann trotzdem Wetter und Ausblick.", "en": "If Open-Meteo is overloaded or blocked, the German Weather Service (via Bright Sky) steps in automatically. The dashboard still shows the weather and outlook." },
+        { "de": "Sind beide Dienste kurz nicht erreichbar, erscheinen die letzten Wetterdaten mit „Stand …“ statt einer Fehlermeldung, auch nach einem Neustart des Servers.", "en": "If both services are briefly unreachable, the latest weather data appear with “As of …” instead of an error, even after a server restart." },
+        { "de": "Auch die Ortssuche in den Einstellungen hat jetzt einen Ausweich-Dienst (OpenStreetMap).", "en": "The location search in the settings now has a fallback service too (OpenStreetMap)." }
+      ]
+    },
+    {
       "version": "1.20.0",
       "date": "2026-12-06",
       "title": { "de": "Hilfe auf jeder Seite", "en": "Help on every page" },
