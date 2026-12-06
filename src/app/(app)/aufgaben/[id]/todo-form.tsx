@@ -10,6 +10,7 @@ import { DateInput } from "@/components/date-time";
 import { SubmitButton } from "@/components/submit-button";
 import { priorityLabel, statusLabel } from "@/lib/todo-labels";
 import { LinkPicker, type LinkOption } from "@/components/link-picker";
+import { AssigneePicker } from "../assignee-picker";
 import { AttachmentUploadDialog } from "@/components/attachment-upload";
 import { LockedAttachments } from "@/components/locked-attachments";
 
@@ -21,17 +22,22 @@ type Props = {
     status: string;
     priority: string;
     dueDate: string;
-    assigneeId: string;
+    assigneeIds: string[];
     listId: string;
   };
   lists: { id: string; name: string }[];
   people: { id: string; name: string }[];
+  /** Wer die Liste schon sehen kann */
+  members: string[];
+  canGrant: boolean;
+  backHref: string;
+  fromAll: boolean;
   readOnly: boolean;
   documents: { options: LinkOption[]; selected: LinkOption[]; locked: { owner: string; count: number }[] } | null;
   canUploadDocument: boolean;
 };
 
-export function TodoForm({ todo, lists, people, readOnly, documents, canUploadDocument }: Props) {
+export function TodoForm({ todo, lists, people, members, canGrant, backHref, fromAll, readOnly, documents, canUploadDocument }: Props) {
   const tr = useT();
   const [state, action] = useActionState(updateTodo.bind(null, todo.id), undefined);
   return (
@@ -58,21 +64,23 @@ export function TodoForm({ todo, lists, people, readOnly, documents, canUploadDo
           <Field label={tr("Fällig am")}>
             <DateInput name="dueDate" defaultValue={todo.dueDate} />
           </Field>
-          <Field label={tr("Zuständig")}>
-            <Select name="assigneeId" defaultValue={todo.assigneeId}>
-              <option value="">{tr("Niemand")}</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={tr("Liste")} className="sm:col-span-2">
+          <Field label={tr("Liste")}>
             <Select name="listId" defaultValue={todo.listId}>
               {lists.map((l) => (
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
             </Select>
           </Field>
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-sm font-medium">{tr("Zuständig")}</span>
+            <AssigneePicker
+              people={people}
+              members={members}
+              defaultSelected={todo.assigneeIds}
+              disabled={readOnly}
+              canGrant={canGrant}
+            />
+          </div>
           <Field label={tr("Notizen")} className="sm:col-span-2">
             <Textarea name="notes" defaultValue={todo.notes} maxLength={5000} />
           </Field>
@@ -100,12 +108,13 @@ export function TodoForm({ todo, lists, people, readOnly, documents, canUploadDo
             </div>
           )}
         </fieldset>
+        {fromAll && <input type="hidden" name="zurueck" value="alle" />}
         <div className="sm:col-span-2">
           <ErrorText>{state?.error}</ErrorText>
         </div>
         <div className="flex gap-2 sm:col-span-2">
           {!readOnly && <SubmitButton pendingText={tr("Speichern …")}>{tr("Speichern")}</SubmitButton>}
-          <Link href={`/aufgaben?liste=${todo.listId}`} className={buttonClass("ghost")}>
+          <Link href={backHref} className={buttonClass("ghost")}>
             {tr("Zurück")}</Link>
         </div>
       </ActionForm>

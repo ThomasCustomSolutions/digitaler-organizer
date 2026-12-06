@@ -14,10 +14,10 @@ import { dateOnly } from "@/lib/format";
 import { TodoRow } from "@/app/(app)/aufgaben/todo-row";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { NewsCard, NewsCardSkeleton } from "@/components/news-card";
-import { DayCard } from "@/components/day-card";
+import { DayCard, WeatherCard } from "@/components/day-card";
 import { UpcomingEvent } from "@/components/upcoming-event";
 import { PLACEHOLDER_DOMAIN } from "@/lib/login-name";
-import { AMOUNT, normalizeLayout, type LayoutItem, type Size, type Widget } from "@/lib/dashboard";
+import { AMOUNT, normalizeHidden, normalizeLayout, type LayoutItem, type Size, type Widget } from "@/lib/dashboard";
 
 export type DashboardData = {
   /** Gespeichertes Layout (alle Bereiche, auch ausgeblendete) */
@@ -44,24 +44,29 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
   const simple = !show.aufgaben && !show.kontakte && !show.dokumente;
   const me = await db.user.findUnique({
     where: { id: user.id },
-    select: { dashboardHidden: true, dashboardLayout: true, favoriteTeam: true, newsTopics: true },
+    select: { dashboardHidden: true, dashboardLayout: true, favoriteTeam: true, newsTopics: true, weatherCity: true },
   });
   const layout = normalizeLayout(me?.dashboardLayout);
-  const hidden = (me?.dashboardHidden ?? []).filter((k): k is Widget => layout.some((l) => l.key === k));
+  const hidden = normalizeHidden(me?.dashboardHidden ?? [], me?.dashboardLayout);
   const sizeOf = (w: Widget): Size => (big ? "l" : layout.find((l) => l.key === w)!.size);
   const n = (w: keyof typeof AMOUNT) => AMOUNT[w][sizeOf(w)];
 
-  const available: Widget[] = simple ? ["tag", "termine", "nachrichten"] : ["tag", "zahlen", "schnell", "termine", "nachrichten"];
+  const available: Widget[] = simple
+    ? ["tag", "wetter", "termine", "nachrichten"]
+    : ["tag", "wetter", "zahlen", "schnell", "termine", "nachrichten"];
   if (show.aufgaben) available.push("aufgaben");
   if (show.dokumente) available.push("dokumente");
   if (show.kontakte) available.push("favoriten");
   const on = (w: Widget) => available.includes(w) && !hidden.includes(w) && !(big && w === "schnell");
 
+  // „Meine Aufgaben“: mir zugewiesen oder niemandem
   const openTodoWhere = {
     status: { not: "ERLEDIGT" as const },
     list: canSee(user, "aufgaben"),
-    OR: [{ assigneeId: user.id }, { assigneeId: null }],
+    OR: [{ assignees: { some: { userId: user.id } } }, { assignees: { none: {} } }],
   };
+  // Kennzahlen: alle offenen Aufgaben aller sichtbaren Listen (wie „Aufgaben → Alle Listen“)
+  const allOpenWhere = { status: { not: "ERLEDIGT" as const }, list: canSee(user, "aufgaben") };
   const horizon = simple ? addDays(now, 90) : addDays(today, 15);
   const notHiddenWhere = await notHidden(user.id);
 
@@ -70,12 +75,12 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
       ? db.event.findMany({ where: { AND: [canSeeEvent(user), notHiddenWhere, overlapsRange(startOfDay(now), endOfDay(now))] } })
       : [],
     on("termine") ? db.event.findMany({ where: { AND: [canSeeEvent(user), notHiddenWhere, overlapsRange(now, horizon)] } }) : [],
-    show.aufgaben && on("zahlen") ? db.todo.count({ where: openTodoWhere }) : 0,
-    show.aufgaben && on("zahlen") ? db.todo.count({ where: { ...openTodoWhere, dueDate: { lt: dateOnly(now) } } }) : 0,
+    show.aufgaben && on("zahlen") ? db.todo.count({ where: allOpenWhere }) : 0,
+    show.aufgaben && on("zahlen") ? db.todo.count({ where: { ...allOpenWhere, dueDate: { lt: dateOnly(now) } } }) : 0,
     on("aufgaben")
       ? db.todo.findMany({
           where: openTodoWhere,
-          include: { assignee: { select: { name: true } }, list: { include: { shares: true } } },
+          include: { list: { include: { shares: true } } },
           orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { priority: "desc" }, { createdAt: "asc" }],
           take: n("aufgaben"),
         })
@@ -103,13 +108,19 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
 
   const nodes: Partial<Record<Widget, ReactNode>> = {};
 
-  nodes.tag = <DayCard user={user} now={now} size={sizeOf("tag")} />;
+  nodes.tag = <DayCard user={user} now={now} />;
+  if (on("wetter") && me?.weatherCity)
+    nodes.wetter = (
+      <Suspense fallback={<Card className="h-full min-h-28" />}>
+        <WeatherCard userId={user.id} size={sizeOf("wetter")} />
+      </Suspense>
+    );
 
   if (on("zahlen")) {
     const stats = [
       { label: tr("Termine heute"), value: expandEvents(todayRaw, startOfDay(now), endOfDay(now)).length, icon: CalendarDays, href: "/kalender", tone: "accent", on: true },
-      { label: tr("Offene Aufgaben"), value: openCount, icon: CheckSquare, href: "/aufgaben", tone: "accent", on: show.aufgaben },
-      { label: tr("Überfällig"), value: overdueCount, icon: AlertTriangle, href: "/aufgaben?filter=ueberfaellig", tone: overdueCount ? "danger" : "muted", on: show.aufgaben },
+      { label: tr("Offene Aufgaben"), value: openCount, icon: CheckSquare, href: "/aufgaben?liste=alle&filter=offen", tone: "accent", on: show.aufgaben },
+      { label: tr("Überfällige Aufgaben"), value: overdueCount, icon: AlertTriangle, href: "/aufgaben?liste=alle&filter=ueberfaellig", tone: overdueCount ? "danger" : "muted", on: show.aufgaben },
       { label: tr("Dokumente"), value: docCount, icon: FileText, href: "/dokumente", tone: "accent", on: show.dokumente },
     ].filter((x) => x.on);
     nodes.zahlen = (
@@ -130,7 +141,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
   if (on("schnell")) {
     const quick = [
       { href: "/kalender/neu", label: tr("Termin"), icon: Plus, on: can(user, "kalender.anlegen") },
-      { href: "/aufgaben", label: tr("Aufgabe"), icon: Plus, on: can(user, "aufgaben.anlegen") },
+      { href: "/aufgaben?neu=1", label: tr("Aufgabe"), icon: Plus, on: can(user, "aufgaben.anlegen") },
       { href: "/kontakte/neu", label: tr("Kontakt"), icon: UserPlus, on: can(user, "kontakte.anlegen") },
       { href: "/dokumente", label: tr("Dokument"), icon: Upload, on: can(user, "dokumente.anlegen") },
     ].filter((x) => x.on);
@@ -192,7 +203,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
         <CardHeader
           title={tr("Meine Aufgaben")}
           icon={<CheckSquare className="size-4 text-accent" />}
-          action={<Link href="/aufgaben" className="text-sm text-accent hover:underline">{tr("Alle Aufgaben")}</Link>}
+          action={<Link href="/aufgaben" className="text-sm text-accent hover:underline">{tr("Aufgaben")}</Link>}
         />
         {todos.length === 0 ? (
           <EmptyState title={tr("Alles erledigt")} text={tr("Keine offenen Aufgaben.")} />

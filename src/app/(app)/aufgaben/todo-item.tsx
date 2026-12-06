@@ -23,8 +23,14 @@ export type TodoView = {
   dueDate: string | null;
   overdue: boolean;
   dueToday: boolean;
-  assigneeName: string | null;
+  /** Namen der Zuständigen (leer = niemand) */
+  assignees: string[];
   createdAt: string;
+  /** Gesamtübersicht: Liste der Aufgabe */
+  listId?: string;
+  listName?: string;
+  /** Gesamtübersicht: nur Leserecht für diese Aufgabe */
+  readOnly?: boolean;
 };
 
 /** Kleines rotes Warnsymbol vor dem Titel überfälliger Aufgaben (mit Text für Screenreader). */
@@ -110,12 +116,17 @@ export function DoneToggle({
   );
 }
 
-export function Assignee({ name }: { name: string | null }) {
-  if (!name) return null;
+/** Zuständige: überlappende Avatare plus Namen (gekürzt, ganzer Text im Tooltip) */
+export function Assignees({ names, className }: { names: string[]; className?: string }) {
+  if (names.length === 0) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-muted">
-      <Avatar name={name} className="size-5 text-[10px]" />
-      <span className="truncate">{name}</span>
+    <span className={cn("inline-flex min-w-0 items-center gap-1.5 text-sm text-muted", className)} title={names.join(", ")}>
+      <span className="flex shrink-0 -space-x-1.5">
+        {names.slice(0, 3).map((n) => (
+          <Avatar key={n} name={n} className="size-5 text-[10px] ring-2 ring-surface" />
+        ))}
+      </span>
+      <span className="truncate">{names.length === 1 ? names[0] : names.join(", ")}</span>
     </span>
   );
 }

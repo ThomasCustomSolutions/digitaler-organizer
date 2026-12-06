@@ -83,7 +83,7 @@ model User {
   todoLists         TodoList[]
   todoListShares    TodoListShare[]
   todoListTrash     TodoListTrash[]
-  assignedTodos     Todo[]             @relation("TodoAssignee")
+  todoAssignments   TodoAssignee[]
   createdTodos      Todo[]             @relation("TodoCreator")
   documents         Document[]
   documentShares    DocumentShare[]
@@ -326,8 +326,8 @@ model Todo {
   position    Float        @default(0)
   listId      String
   list        TodoList     @relation(fields: [listId], references: [id], onDelete: Cascade)
-  assigneeId  String?
-  assignee    User?        @relation("TodoAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// Zuständige (mehrere möglich). Wer die Liste nicht sehen kann, bekommt beim Zuweisen eine Freigabe.
+  assignees   TodoAssignee[]
   createdById String
   createdBy   User         @relation("TodoCreator", fields: [createdById], references: [id], onDelete: Cascade)
   /// Angehängte Dateien
@@ -336,7 +336,17 @@ model Todo {
   updatedAt   DateTime     @updatedAt
 
   @@index([listId, status])
-  @@index([assigneeId])
+}
+
+/// Zuständige Person einer Aufgabe (eine Aufgabe kann mehreren Personen zugewiesen sein)
+model TodoAssignee {
+  todoId String
+  todo   Todo   @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([todoId, userId])
+  @@index([userId])
 }
 
 // ---------------------------------------------------------------------------

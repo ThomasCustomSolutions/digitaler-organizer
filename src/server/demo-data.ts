@@ -324,8 +324,8 @@ async function fillBase(ownerId: string): Promise<boolean> {
         { title: "Präsentation für die Vorstellung vorbereiten", priority: "HOCH", status: "IN_ARBEIT", due: 4 },
         { title: "Beschreibung (2 Seiten) schreiben", priority: "HOCH", due: 5 },
         { title: "Demodaten prüfen", priority: "MITTEL", status: "ERLEDIGT" },
-        { title: "Push-Erinnerung am Handy testen", priority: "MITTEL", due: 1, assignee: first },
-        { title: "Rechte für Gäste durchspielen", priority: "NIEDRIG", due: 3, assignee: second },
+        { title: "Push-Erinnerung am Handy testen", priority: "MITTEL", due: 1, assignees: [first] },
+        { title: "Rechte für Gäste durchspielen", priority: "NIEDRIG", due: 3, assignees: [second] },
         { title: "Feedback vom Kundentermin einarbeiten", priority: "MITTEL", due: 8 },
       ],
     },
@@ -336,7 +336,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
       todos: [
         { title: "Druckerpapier bestellen", priority: "NIEDRIG", due: -2 },
         { title: "Raum für Workshop buchen", priority: "MITTEL", status: "ERLEDIGT" },
-        { title: "Getränke für die Betriebsversammlung", priority: "MITTEL", due: 4, assignee: first },
+        { title: "Getränke für die Betriebsversammlung", priority: "MITTEL", due: 4, assignees: [first, second] },
         { title: "Urlaubsplan fürs neue Jahr abstimmen", priority: "NIEDRIG", due: 12 },
       ],
     },
@@ -372,7 +372,10 @@ async function fillBase(ownerId: string): Promise<boolean> {
           dueDate: "due" in t ? dateOnly(t.due) : null,
           completedAt: status === "ERLEDIGT" ? new Date() : null,
           createdAt: addHours(new Date(), -((n++ * 31) % 336) - 1),
-          assigneeId: ("assignee" in t && l.share && t.assignee) || null,
+          assignees:
+            "assignees" in t && l.share
+              ? { create: t.assignees.filter((id): id is string => !!id).map((userId) => ({ userId })) }
+              : undefined,
           listId: list.id,
           createdById: ownerId,
         },

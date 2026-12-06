@@ -72,10 +72,11 @@ async function main() {
       { title: "Geburtstagsgeschenk für Max", listId: personal.id, createdById: admin.id, dueDate: addDays(new Date(), 2) },
       { title: "Fitnessstudio kündigen", listId: personal.id, createdById: admin.id, status: "ERLEDIGT", completedAt: new Date() },
       { title: "Milch", listId: shopping.id, createdById: admin.id },
-      { title: "Brot", listId: shopping.id, createdById: anna.id, assigneeId: anna.id },
       { title: "Kaffee", listId: shopping.id, createdById: admin.id, status: "ERLEDIGT", completedAt: new Date() },
     ],
   });
+
+  await db.todo.create({ data: { title: "Brot", listId: shopping.id, createdById: anna.id, assignees: { create: { userId: anna.id } } } });
 
   // Kontakte
   await db.contact.createMany({

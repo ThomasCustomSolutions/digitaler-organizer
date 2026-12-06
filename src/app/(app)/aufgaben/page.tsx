@@ -2,7 +2,7 @@ import { firstNameOf } from "@/lib/person";
 import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
-import { CheckSquare, Columns3, List, Plus, RotateCcw, ShieldCheck, Trash2, TriangleAlert, Undo2, Users } from "lucide-react";
+import { CheckSquare, Columns3, Layers, List, Plus, RotateCcw, ShieldCheck, Trash2, TriangleAlert, Undo2, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canShare, permissionOf } from "@/server/access";
@@ -18,6 +18,7 @@ import { TodoTable } from "./todo-table";
 import { NewTodo } from "./new-todo-dialog";
 import { NewListForm } from "./new-list-form";
 import { TriggerButton } from "@/components/trigger-button";
+import { assigneeInclude, assigneeNames } from "@/server/todo-assignees";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -27,23 +28,27 @@ export async function generateMetadata() {
 const priorityOrder = { HOCH: 0, MITTEL: 1, NIEDRIG: 2 } as const;
 const DAY = 24 * 60 * 60 * 1000;
 
+/** Filterknöpfe: kurzer Name, Erklärung im Tooltip */
 const FILTERS = {
-  alle: "Alle",
-  offen: "Nicht erledigt",
-  heute: "Nur heute",
-  woche: "Nächste 7 Tage",
-  ueberfaellig: "Überfällig",
-  mir: "Mir zugewiesen",
-  hoch: "Hohe Priorität",
+  alle: { label: "Alle", hint: "Alle Aufgaben" },
+  offen: { label: "Offen", hint: "Noch nicht erledigt (offen oder in Arbeit)" },
+  heute: { label: "Heute", hint: "Heute fällig" },
+  woche: { label: "7 Tage", hint: "In den nächsten 7 Tagen fällig, nicht erledigt" },
+  ueberfaellig: { label: "Überfällig", hint: "Fälligkeit verpasst, nicht erledigt" },
+  mir: { label: "Meine", hint: "Mir zugewiesen" },
+  niemand: { label: "Nicht zugewiesen", hint: "Niemandem zugewiesen" },
+  hoch: { label: "Hoch", hint: "Hohe Priorität" },
 } as const;
 type FilterKey = keyof typeof FILTERS;
+/** Gesamtübersicht über alle sichtbaren Listen (Adresse ?liste=alle) */
+const ALL = "alle";
 
 export default async function TodosPage({
   searchParams,
 }: PageProps<"/aufgaben">) {
   const tr = await getT();
   const user = await requirePermission("aufgaben.sehen");
-  const { liste, ansicht, filter: rawFilter, geloescht } = await searchParams;
+  const { liste, ansicht, filter: rawFilter, geloescht, neu } = await searchParams;
   // Ohne Angabe in der Adresse gilt die zuletzt gewählte Ansicht des Nutzers
   const prefs = await db.user.findUnique({
     where: { id: user.id },
@@ -96,8 +101,9 @@ export default async function TodosPage({
   lists.sort(
     (a, b) => Number(a.ownerId !== user.id) - Number(b.ownerId !== user.id),
   );
-  const current = lists.find((l) => l.id === liste) ?? lists[0];
-  if (!current) {
+  const allView = liste === ALL && lists.length > 0;
+  const current = allView ? null : (lists.find((l) => l.id === liste) ?? lists[0]);
+  if (!current && !allView) {
     return (
       <>
         <PageHeader title={tr("Aufgaben")} />
@@ -123,13 +129,15 @@ export default async function TodosPage({
     ).map((g) => [g.listId, g._count._all]),
   );
 
-  const permission = permissionOf(current, user, "aufgaben");
-  const share = canShare(current, user, "aufgaben");
-  const readOnly = permission === "read";
+  const permission = current ? permissionOf(current, user, "aufgaben") : "read";
+  const share = current ? canShare(current, user, "aufgaben") : false;
+  const listById = new Map(lists.map((l) => [l.id, l]));
+  const editable = lists.filter((l) => permissionOf(l, user, "aufgaben") !== "read");
+  const readOnly = current ? permission === "read" : editable.length === 0;
 
   const todos = await db.todo.findMany({
-    where: { listId: current.id },
-    include: { assignee: { select: { name: true } } },
+    where: current ? { listId: current.id } : { listId: { in: lists.map((l) => l.id) } },
+    include: assigneeInclude,
     orderBy: [
       { position: "asc" },
       { dueDate: { sort: "asc", nulls: "last" } },
@@ -144,8 +152,9 @@ export default async function TodosPage({
   );
 
   const today = dateOnly(new Date()).getTime();
-  const views: (TodoView & { assigneeId: string | null })[] = todos.map((t) => {
+  const views: (TodoView & { assigneeIds: string[] })[] = todos.map((t) => {
     const due = t.dueDate?.getTime();
+    const list = listById.get(t.listId)!;
     return {
       id: t.id,
       title: t.title,
@@ -159,9 +168,14 @@ export default async function TodosPage({
         : null,
       overdue: due !== undefined && due < today,
       dueToday: due === today,
-      assigneeName: t.assignee?.name ?? null,
-      assigneeId: t.assigneeId,
+      assignees: assigneeNames(t),
+      assigneeIds: t.assignees.map((a) => a.userId),
       createdAt: t.createdAt.toISOString(),
+      ...(allView && {
+        listId: t.listId,
+        listName: list.ownerId === user.id ? list.name : `${list.name} · ${firstNameOf(list.owner)}`,
+        readOnly: permissionOf(list, user, "aufgaben") === "read",
+      }),
     };
   });
 
@@ -174,14 +188,19 @@ export default async function TodosPage({
       v.status !== "ERLEDIGT" &&
       new Date(v.due).getTime() < today + 7 * DAY,
     ueberfaellig: (v) => v.overdue && v.status !== "ERLEDIGT",
-    mir: (v) => v.assigneeId === user.id,
+    mir: (v) => v.assigneeIds.includes(user.id),
+    niemand: (v) => v.assigneeIds.length === 0,
     hoch: (v) => v.priority === "HOCH",
   };
   const shown = views.filter(matches[filter]);
+  const listParam = current ? current.id : ALL;
   const filterHref = (f: FilterKey) =>
-    `/aufgaben?liste=${current.id}${board ? "&ansicht=board" : ""}${f === "alle" ? "" : `&filter=${f}`}`;
+    `/aufgaben?liste=${listParam}${board ? "&ansicht=board" : ""}${f === "alle" ? "" : `&filter=${f}`}`;
   const viewHref = (b: boolean) =>
-    `/aufgaben?liste=${current.id}&ansicht=${b ? "board" : "liste"}${filter === "alle" ? "" : `&filter=${filter}`}`;
+    `/aufgaben?liste=${listParam}&ansicht=${b ? "board" : "liste"}${filter === "alle" ? "" : `&filter=${filter}`}`;
+  // Filter bleibt beim Wechsel der Liste erhalten (z. B. „Überfällig“ von der Übersicht aus)
+  const listHref = (id: string) =>
+    `/aufgaben?liste=${id}${board ? "&ansicht=board" : ""}${filter === "alle" ? "" : `&filter=${filter}`}`;
 
   // Papierkorb: eigene gelöschte Listen (Admins sehen alle)
   const trash = await db.todoListTrash.findMany({
@@ -195,22 +214,30 @@ export default async function TodosPage({
       ? trash.find((t) => t.id === geloescht)
       : undefined;
 
-  // Mögliche Zuständige für neue Aufgaben: Eigentümer und alle mit Freigabe
-  const people = [
-    { id: current.ownerId, name: current.owner.name },
-    ...current.shares.map((s) => ({ id: s.userId, name: s.user.name })),
-  ].sort((a, b) => a.name.localeCompare(b.name, "de"));
+  // Mögliche Zuständige: alle aktiven Nutzer. Wer die Liste nicht sieht, bekommt beim Zuweisen eine Freigabe.
+  const people = readOnly
+    ? []
+    : (await db.user.findMany({ where: { banned: false }, select: { id: true, name: true } })).sort((a, b) =>
+        a.name.localeCompare(b.name, "de"),
+      );
+  const listOptions = editable.map((l) => ({
+    id: l.id,
+    name: l.ownerId === user.id ? l.name : `${l.name} · ${firstNameOf(l.owner)}`,
+    members: [l.ownerId, ...l.shares.map((s) => s.userId)],
+  }));
 
-  const otherUsers = share ? await listOtherUsers(current.ownerId) : [];
+  const otherUsers = current && share ? await listOtherUsers(current.ownerId) : [];
 
-  const sharedNames = current.shares.map((s) => s.user.name);
+  const sharedNames = current ? current.shares.map((s) => s.user.name) : [];
+  const allOpen = lists.reduce((n, l) => n + l._count.todos, 0);
+  const allOverdue = [...overdueByList.values()].reduce((a, b) => a + b, 0);
   const doneCount = views.filter((v) => v.status === "ERLEDIGT").length;
 
   return (
     <>
       <PageHeader
         title={tr("Aufgaben")}
-        description={tr("Deine To-do-Listen mit Status und Fälligkeit.")}
+        description={tr("Deine Aufgabenlisten mit Status und Fälligkeit.")}
         primary={
           !readOnly && (
             <TriggerButton event="neue-aufgabe">
@@ -237,13 +264,39 @@ export default async function TodosPage({
         {/* Listen */}
         <div className="flex flex-col gap-3">
           <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0">
+            {/* Gesamtübersicht über alle Listen, die der Nutzer sehen darf */}
+            <Link
+              href={listHref(ALL)}
+              aria-current={allView ? "page" : undefined}
+              className={cn(
+                "flex shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium lg:mb-1 lg:border-b lg:border-border lg:pb-2.5",
+                allView ? "bg-accent-soft text-accent" : "bg-surface text-text hover:bg-surface-2 lg:bg-transparent",
+              )}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Layers className="size-4 shrink-0" />
+                {tr("Alle Listen")}
+              </span>
+              {allOverdue ? (
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-soft px-1.5 py-0.5 text-xs font-semibold text-danger"
+                  title={tr("{n} überfällig · {open} offen", { n: allOverdue, open: allOpen })}
+                >
+                  <TriangleAlert className="size-3.5" aria-hidden />
+                  {allOpen}
+                </span>
+              ) : (
+                <span className="text-xs text-muted">{allOpen}</span>
+              )}
+            </Link>
             {lists.map((l) => (
               <Link
                 key={l.id}
-                href={`/aufgaben?liste=${l.id}${board ? "&ansicht=board" : ""}`}
+                href={listHref(l.id)}
+                aria-current={l.id === current?.id ? "page" : undefined}
                 className={cn(
                   "flex shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-                  l.id === current.id
+                  l.id === current?.id
                     ? "bg-accent-soft text-accent"
                     : "bg-surface text-text hover:bg-surface-2 lg:bg-transparent",
                 )}
@@ -330,8 +383,13 @@ export default async function TodosPage({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold">{current.name}</h2>
-                {current.ownerId !== user.id && (
+                <h2 className="text-lg font-semibold">{current ? current.name : tr("Alle Listen")}</h2>
+                {!current && (
+                  <span className="text-sm text-muted">
+                    {tr("Aufgaben aus {n} Listen, die du sehen darfst", { n: lists.length })}
+                  </span>
+                )}
+                {current && current.ownerId !== user.id && (
                   <Badge>
                     {tr("von {name}", { name: current.owner.name })} ·{" "}
                     {permission === "read" ? tr("nur lesen") : tr("kann bearbeiten")}
@@ -341,7 +399,7 @@ export default async function TodosPage({
               {sharedNames.length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                   <span>{tr("Geteilt mit:")}</span>
-                  {current.shares.map((s) => (
+                  {current!.shares.map((s) => (
                     <span
                       key={s.userId}
                       className="inline-flex items-center gap-1.5"
@@ -386,7 +444,7 @@ export default async function TodosPage({
                 >
                   <Columns3 className="size-4" /> {tr("Board")}</Link>
               </div>
-              {share && (
+              {current && share && (
                 <ShareDialog
                   type="todoList"
                   id={current.id}
@@ -396,7 +454,7 @@ export default async function TodosPage({
                   ownerName={current.owner.name}
                 />
               )}
-              {permission === "owner" &&
+              {current && permission === "owner" &&
                 (current.ownerId !== user.id ||
                   lists.filter((l) => l.ownerId === user.id).length > 1) && (
                   <form action={deleteList.bind(null, current.id)}>
@@ -418,9 +476,12 @@ export default async function TodosPage({
 
           {!readOnly && (
             <NewTodo
-              listId={current.id}
+              lists={listOptions}
+              listId={current ? current.id : null}
               people={people}
               today={toDateInput(new Date())}
+              canGrant={can(user, "teilen")}
+              autoOpen={neu === "1"}
             />
           )}
 
@@ -435,6 +496,7 @@ export default async function TodosPage({
                 <Link
                   key={f}
                   href={filterHref(f)}
+                  title={tr(FILTERS[f].hint)}
                   aria-current={active ? "true" : undefined}
                   className={cn(
                     "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-sm",
@@ -443,7 +505,7 @@ export default async function TodosPage({
                       : "border-border bg-surface text-muted hover:text-text",
                   )}
                 >
-                  {tr(FILTERS[f])}
+                  {tr(FILTERS[f].label)}
                   <span className="text-xs opacity-75">{count}</span>
                 </Link>
               );
@@ -455,7 +517,7 @@ export default async function TodosPage({
               <EmptyState
                 icon={<CheckSquare className="size-8" />}
                 title={tr("Keine Aufgaben")}
-                text={tr("Lege oben deine erste Aufgabe an.")}
+                text={readOnly ? undefined : tr("Lege mit „Neue Aufgabe“ oben rechts deine erste Aufgabe an.")}
               />
             </Card>
           ) : shown.length === 0 ? (
@@ -463,16 +525,18 @@ export default async function TodosPage({
               <EmptyState
                 icon={<CheckSquare className="size-8" />}
                 title={tr("Nichts gefunden")}
-                text={tr("Keine Aufgaben für den Filter „{v0}“.", { v0: tr(FILTERS[filter]) })}
+                text={tr("Keine Aufgaben für den Filter „{v0}“.", { v0: tr(FILTERS[filter].label) })}
               />
             </Card>
           ) : board ? (
-            <KanbanBoard todos={shown} readOnly={readOnly} />
+            <KanbanBoard todos={shown} readOnly={readOnly} linkQuery={allView ? "?zurueck=alle" : ""} />
           ) : (
             <>
               <TodoTable
                 todos={shown}
                 readOnly={readOnly}
+                showList={allView}
+                linkQuery={allView ? "?zurueck=alle" : ""}
                 savedWidths={(prefs?.todoColumns as Record<string, number> | null) ?? null}
               />
               <p className="mt-2 text-xs text-muted">

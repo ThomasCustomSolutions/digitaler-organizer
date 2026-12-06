@@ -24,10 +24,26 @@ export function describeWeather(code: number): {
   return { label: "Gewitter", icon: "storm" };
 }
 
-export async function getWeather(lat: number, lon: number): Promise<Weather | null> {
+/** Nach einem Fehler 5 Minuten nicht erneut versuchen (sonst wartet jede Seite bis zu 14 s), gleichzeitige Abrufe teilen sich eine Anfrage. */
+const RETRY_MS = 5 * 60 * 1000;
+const failedAt = new Map<string, number>();
+const inflight = new Map<string, Promise<Weather | null>>();
+
+export function getWeather(lat: number, lon: number): Promise<Weather | null> {
   const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL) return hit.data;
+  if (hit && Date.now() - hit.at < TTL) return Promise.resolve(hit.data);
+  if (Date.now() - (failedAt.get(key) ?? 0) < RETRY_MS) return Promise.resolve(hit?.data ?? null);
+  let p = inflight.get(key);
+  if (!p) {
+    p = fetchWeather(key, lat, lon).finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  return p;
+}
+
+async function fetchWeather(key: string, lat: number, lon: number): Promise<Weather | null> {
+  const hit = cache.get(key);
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.search = new URLSearchParams({
     latitude: String(lat),
@@ -63,6 +79,7 @@ export async function getWeather(lat: number, lon: number): Promise<Weather | nu
     cache.set(key, { at: Date.now(), data });
     return data;
   } catch (e) {
+    failedAt.set(key, Date.now());
     console.warn("[wetter] Open-Meteo nicht erreichbar:", (e as Error).message);
     return hit?.data ?? null;
   }

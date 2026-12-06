@@ -15,6 +15,7 @@ export function openApiSpec(tr: Tr, serverUrl: string) {
     ...(f.format && { format: f.format }),
     ...(f.enum && { enum: f.enum }),
     ...(f.readOnly && { readOnly: true }),
+    ...(f.writeOnly && { writeOnly: true, deprecated: true }),
     description: tr(f.description),
   });
   const schema = (r: Resource) => ({

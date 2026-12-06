@@ -17,14 +17,16 @@ export async function generateMetadata() {
   return { title: tr("Aufgabe") };
 }
 
-export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) {
+export default async function TodoPage({ params, searchParams }: PageProps<"/aufgaben/[id]">) {
   const tr = await getT();
   const user = await requirePermission("aufgaben.sehen");
   const { id } = await params;
+  // Aus der Gesamtübersicht „Alle Listen“ geöffnet: dorthin zurück
+  const fromAll = (await searchParams).zurueck === "alle";
 
   const todo = await db.todo.findFirst({
     where: { id, list: canSee(user, "aufgaben") },
-    include: { list: { include: { shares: true, owner: { select: { id: true, name: true } } } } },
+    include: { list: { include: { shares: true, owner: { select: { id: true, name: true } } } }, assignees: true },
   });
   if (!todo) notFound();
 
@@ -36,17 +38,21 @@ export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) 
   });
   if (!lists.some((l) => l.id === todo.listId)) lists.push({ id: todo.listId, name: todo.list.name });
 
-  // Mögliche Zuständige: Eigentümer und alle, mit denen die Liste geteilt ist
-  const people = await db.user.findMany({
-    where: { OR: [{ id: todo.list.ownerId }, { id: { in: todo.list.shares.map((s) => s.userId) } }] },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
+  // Mögliche Zuständige: alle aktiven Nutzer (wer die Liste nicht sieht, bekommt beim Speichern Zugriff)
+  const assigned = todo.assignees.map((a) => a.userId);
+  const people = (
+    await db.user.findMany({
+      where: readOnly ? { id: { in: assigned } } : { OR: [{ banned: false }, { id: { in: assigned } }] },
+      select: { id: true, name: true },
+    })
+  ).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const members = [todo.list.ownerId, ...todo.list.shares.map((s) => s.userId)];
+  const backHref = fromAll ? "/aufgaben?liste=alle" : `/aufgaben?liste=${todo.listId}`;
 
   const documents = await todoDocumentLinks(user, todo.id);
 
   return (
-    <DetailShell backHref={`/aufgaben?liste=${todo.listId}`} className="max-w-2xl">
+    <DetailShell backHref={backHref} className="max-w-2xl">
       <PageHeader
         title={tr("Aufgabe bearbeiten")}
         description={readOnly ? tr("Du hast nur Leserechte für diese Liste.") : undefined}
@@ -63,6 +69,10 @@ export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) 
         readOnly={readOnly}
         lists={lists}
         people={people}
+        members={members}
+        canGrant={can(user, "teilen")}
+        backHref={backHref}
+        fromAll={fromAll}
         documents={documents && (!readOnly || documents.selected.length || documents.locked.length) ? documents : null}
         canUploadDocument={can(user, "dokumente.anlegen")}
         todo={{
@@ -72,7 +82,7 @@ export default async function TodoPage({ params }: PageProps<"/aufgaben/[id]">) 
           status: todo.status,
           priority: todo.priority,
           dueDate: toDateInput(todo.dueDate),
-          assigneeId: todo.assigneeId ?? "",
+          assigneeIds: assigned,
           listId: todo.listId,
         }}
       />

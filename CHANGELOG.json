@@ -2,6 +2,26 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.18.0",
+      "date": "2026-12-06",
+      "title": { "de": "Aufgaben für mehrere, Gesamtübersicht und aufgeräumte Übersicht", "en": "Tasks for several people, all-lists view and tidier dashboard" },
+      "items": [
+        { "de": "Aufgaben lassen sich mehreren Personen zuweisen. Wer die Liste noch nicht sehen kann, bekommt beim Speichern automatisch Zugriff (bearbeiten), damit er seine Aufgabe abhaken kann. Bisherige Zuweisungen bleiben erhalten.", "en": "Tasks can be assigned to several people. Anyone who can't see the list yet automatically gets edit access when you save, so they can tick off their task. Existing assignments are kept." },
+        { "de": "Neu in der Listenauswahl: „Alle Listen“ zeigt die Aufgaben aus allen Listen, die du sehen darfst, in Tabelle oder Board – mit Spalte „Liste“.", "en": "New in the list selection: “All lists” shows tasks from every list you can see, as table or board, with a “List” column." },
+        { "de": "Die Kacheln „Offene Aufgaben“ und „Überfällige Aufgaben“ auf der Übersicht öffnen „Alle Listen“ mit passendem Filter. Zahl und Liste stimmen jetzt überein.", "en": "The “Open tasks” and “Overdue tasks” tiles on the dashboard open “All lists” with the matching filter. The number and the list now match." },
+        { "de": "Filter kürzer benannt (Offen, Heute, 7 Tage, Überfällig, Meine, Hoch, Erklärung beim Darüberfahren) und neuer Filter „Nicht zugewiesen“. Der Filter bleibt beim Listenwechsel erhalten.", "en": "Shorter filter names (Open, Today, 7 days, Overdue, Mine, High, explanation on hover) and a new “Unassigned” filter. The filter is kept when switching lists." },
+        { "de": "Die Schnelleingabe unter der Liste ist weg: Neue Aufgaben legst du nur noch über „Neue Aufgabe“ oben rechts an (auch direkt aus der Schnellaktion „Aufgabe“).", "en": "The quick entry field below the list is gone: create tasks with “New task” at the top right (also directly from the “Task” quick action)." },
+        { "de": "Übersicht: „Dein Tag“ und „Wetter“ sind getrennte Bereiche. Im Anordnen-Modus blendet das rote X neben K/M/G einen Bereich aus (zurück über „Anpassen“).", "en": "Dashboard: “Your day” and “Weather” are separate sections. In arrange mode the red X next to S/M/L hides a section (bring it back via “Customize”)." },
+        { "de": "Die Übersicht zeigt Datum und Uhrzeit und lädt ihre Daten jede Minute neu, nur solange der Tab sichtbar ist (schont den Akku).", "en": "The dashboard shows date and time and reloads its data every minute, only while the tab is visible (saves battery)." },
+        { "de": "Big Screen: ohne „Hallo …“, Datum und Uhrzeit nur noch einmal in einer Zeile im selben Stil.", "en": "Big Screen: no more “Hello …”, date and time shown once in one line in the same style." },
+        { "de": "Einheitliche Begriffe: Links heißen wie die Bereiche im Menü (z. B. „Aufgaben“ statt „Alle Aufgaben“, „Kalender“ statt „Zum Kalender“), auf Deutsch und Englisch.", "en": "Consistent wording: links are named like the menu sections (e.g. “Tasks” instead of “All tasks”, “Calendar” instead of “To calendar”), in German and English." },
+        { "de": "Fehler behoben: Beim Team-Profil sah ein Admin alle Termine der Person als „Gemeinsame Termine“, auch ohne selbst eingetragen zu sein.", "en": "Fixed: on a team profile an admin saw all of the person's events as “Shared events”, even when not taking part." },
+        { "de": "Fehler behoben: Auswertungen zählten Termine nicht passend zum Zeitraum (Wochen-Abschnitte, mehrtägige und ausgeblendete Termine, Rest von heute). Neu: Diagramm „Termine pro Tag/Woche“.", "en": "Fixed: statistics counted events inconsistently with the period (week sections, multi-day and hidden events, rest of today). New: “Events per day/week” chart." },
+        { "de": "Fehler behoben: „Abbrechen“ beim neuen Termin aus einem Dokument, Kontakt oder der Raumbelegung führt dorthin zurück statt in den Kalender; Speichern auch.", "en": "Fixed: “Cancel” on a new event started from a document, contact or room booking returns there instead of the calendar; so does saving." },
+        { "de": "Stabiler: Sind Wetter- oder Nachrichtendienst nicht erreichbar, wartet die Übersicht nicht bei jedem Aufruf erneut bis zu 14 Sekunden.", "en": "More robust: if the weather or news service is unreachable, the dashboard no longer waits up to 14 seconds on every visit." }
+      ]
+    },
+    {
       "version": "1.17.0",
       "date": "2026-12-06",
       "title": { "de": "Keine doppelten Einträge, überfällige Aufgaben auf einen Blick", "en": "No duplicate entries, overdue tasks at a glance" },

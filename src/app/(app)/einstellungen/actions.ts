@@ -12,7 +12,7 @@ import { sendPush } from "@/server/push";
 import { isNewsTopic } from "@/lib/news";
 import { findPlace } from "@/server/weather";
 import { logActivity } from "@/server/activity";
-import { WIDGETS, normalizeLayout } from "@/lib/dashboard";
+import { WIDGETS, isWidget, normalizeHidden, normalizeLayout } from "@/lib/dashboard";
 import type { FormState } from "@/app/(auth)/actions";
 import { generateKey } from "@/server/api/core";
 import { saveProfile } from "@/server/profile";
@@ -147,9 +147,31 @@ export async function saveDashboard(_: FormState, formData: FormData): Promise<F
   const user = await requireUser();
   const shown = new Set(formData.getAll("widget").map(String));
   const hidden = WIDGETS.map((w) => w.key).filter((k) => !shown.has(k));
-  await db.user.update({ where: { id: user.id }, data: { dashboardHidden: hidden } });
+  await saveHidden(user.id, hidden);
   revalidatePath("/");
+  revalidatePath("/big-screen");
   return { message: tr("Gespeichert.") };
+}
+
+/** Ausgeblendete Bereiche speichern; das Layout wird dabei auf den aktuellen Stand gebracht (z. B. „Wetter“ eigenständig). */
+async function saveHidden(userId: string, hidden: string[]) {
+  const me = await db.user.findUnique({ where: { id: userId }, select: { dashboardLayout: true } });
+  await db.user.update({
+    where: { id: userId },
+    data: { dashboardHidden: hidden, dashboardLayout: normalizeLayout(me?.dashboardLayout) },
+  });
+}
+
+/** Übersicht: einen Bereich über das rote X im Anordnen-Modus ausblenden (zurück über „Anpassen“). */
+export async function hideDashboardWidget(key: string) {
+  const user = await requireUser();
+  if (!isWidget(key)) return;
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { dashboardHidden: true, dashboardLayout: true } });
+  const hidden = normalizeHidden(me?.dashboardHidden ?? [], me?.dashboardLayout);
+  if (!hidden.includes(key)) hidden.push(key);
+  await saveHidden(user.id, hidden);
+  revalidatePath("/");
+  revalidatePath("/big-screen");
 }
 
 /** Übersicht: Reihenfolge und Größe der Bereiche speichern (Ziehen, Tastatur, Größenwahl). */

@@ -8,7 +8,7 @@ import { moveTodo } from "./actions";
 import { Badge, cn } from "@/components/ui";
 import { priorityLabel, priorityTone, statusLabel } from "@/lib/todo-labels";
 import {
-  Assignee,
+  Assignees,
   DoneToggle,
   DueDate,
   OverdueMark,
@@ -39,9 +39,12 @@ type Drag = {
 export function KanbanBoard({
   todos,
   readOnly,
+  linkQuery = "",
 }: {
   todos: TodoView[];
   readOnly: boolean;
+  /** Anhang an Links zur Aufgabe, z. B. "?zurueck=alle" */
+  linkQuery?: string;
 }) {
   const tr = useT();
   const [items, setItems] = useState(todos);
@@ -103,7 +106,7 @@ export function KanbanBoard({
   }
 
   function onPointerDown(e: React.PointerEvent, id: string) {
-    if (readOnly || e.button !== 0) return;
+    if (readOnly || items.find((t) => t.id === id)?.readOnly || e.button !== 0) return;
     const card = (e.currentTarget as HTMLElement).closest("li")!;
     const r = card.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -180,7 +183,8 @@ export function KanbanBoard({
                     >
                       <Card
                         todo={t}
-                        readOnly={readOnly}
+                        readOnly={readOnly || !!t.readOnly}
+                        linkQuery={linkQuery}
                         ghost={drag?.id === t.id}
                         onPointerDown={(e) => onPointerDown(e, t.id)}
                         onPointerMove={onPointerMove}
@@ -266,6 +270,7 @@ function Slot({
 function Card({
   todo,
   readOnly,
+  linkQuery = "",
   ghost,
   onPointerDown,
   onPointerMove,
@@ -275,6 +280,7 @@ function Card({
 }: {
   todo: TodoView;
   readOnly: boolean;
+  linkQuery?: string;
   ghost?: boolean;
   onPointerDown?: (e: React.PointerEvent) => void;
   onPointerMove?: (e: React.PointerEvent) => void;
@@ -324,7 +330,7 @@ function Card({
         <div className="flex items-start gap-2">
           {late && <OverdueMark className="mt-0.5 -mr-1" />}
           <Link prefetch={false}
-            href={`/aufgaben/${todo.id}`}
+            href={`/aufgaben/${todo.id}${linkQuery}`}
             className={cn(
               "block flex-1 text-sm font-medium break-words hyphens-auto hover:text-accent",
               done && "text-muted line-through",
@@ -347,9 +353,10 @@ function Card({
             {tr(priorityLabel[todo.priority])}
           </Badge>
         </div>
-        {todo.assigneeName && (
-          <div className="mt-1.5">
-            <Assignee name={todo.assigneeName} />
+        {(todo.assignees.length > 0 || todo.listName) && (
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <Assignees names={todo.assignees} />
+            {todo.listName && <span className="text-xs text-muted">{todo.listName}</span>}
           </div>
         )}
       </div>

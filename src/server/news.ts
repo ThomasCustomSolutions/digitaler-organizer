@@ -71,10 +71,26 @@ function parseRss(xml: string, topic: string, source: string): NewsItem[] {
   });
 }
 
-async function loadTopic(key: NewsTopic): Promise<NewsItem[]> {
+/** Nach einem Fehler 5 Minuten nicht erneut versuchen, gleichzeitige Abrufe teilen sich eine Anfrage. */
+const RETRY_MS = 5 * 60 * 1000;
+const failedAt = new Map<string, number>();
+const inflight = new Map<string, Promise<NewsItem[]>>();
+
+function loadTopic(key: NewsTopic): Promise<NewsItem[]> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL) return Promise.resolve(hit.items);
+  if (Date.now() - (failedAt.get(key) ?? 0) < RETRY_MS) return Promise.resolve(hit?.items ?? []);
+  let p = inflight.get(key);
+  if (!p) {
+    p = fetchTopic(key).finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  return p;
+}
+
+async function fetchTopic(key: NewsTopic): Promise<NewsItem[]> {
   const t = NEWS_TOPICS.find((x) => x.key === key)!;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL) return hit.items;
   try {
     const res = await fetch(t.url, { signal: AbortSignal.timeout(5000), headers: { "User-Agent": "Organizer-App" } });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -82,6 +98,7 @@ async function loadTopic(key: NewsTopic): Promise<NewsItem[]> {
     cache.set(key, { at: Date.now(), items });
     return items;
   } catch (e) {
+    failedAt.set(key, Date.now());
     console.warn(`[news] ${t.url} nicht erreichbar:`, (e as Error).message);
     return hit?.items ?? []; // lieber alte Meldungen als gar keine
   }

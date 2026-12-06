@@ -4,20 +4,20 @@ import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Maximize, Minimize, RefreshCw, X } from "lucide-react";
+import { Maximize, Minimize, X } from "lucide-react";
 import { buttonClass, cn } from "@/components/ui";
-import { greeting, type Size, type Widget } from "@/lib/dashboard";
+import type { Size, Widget } from "@/lib/dashboard";
 
 type Item = { key: Widget; size: Size; node: ReactNode };
 
 const REFRESH_MS = 60_000;
 
 /**
- * Vollbild-Übersicht für große Bildschirme. Oben „Dein Tag“, Kennzahlen und Uhr, darunter
+ * Vollbild-Übersicht für große Bildschirme. Oben Datum und Uhrzeit, dann „Dein Tag“, Wetter und Kennzahlen, darunter
  * alle übrigen Bereiche in zwei Zeilen, die den ganzen Bildschirm füllen („Groß“ = volle Höhe).
  * Daten werden jede Minute neu geladen, die Schrift wächst mit der Bildschirmbreite.
  */
-export function BigScreen({ name, serverNow, top, rest }: { name: string; serverNow: number; top: Item[]; rest: Item[] }) {
+export function BigScreen({ serverNow, top, rest }: { serverNow: number; top: Item[]; rest: Item[] }) {
   const tr = useT();
   const router = useRouter();
   const [now, setNow] = useState(serverNow);
@@ -76,6 +76,7 @@ export function BigScreen({ name, serverNow, top, rest }: { name: string; server
   const tall = (w: Item, i: number) => w.size === "l" || (cells % 2 === 1 && i === lastHalf);
   const d = new Date(now);
   const tag = top.find((w) => w.key === "tag");
+  const wetter = top.find((w) => w.key === "wetter");
   const zahlen = top.find((w) => w.key === "zahlen");
 
   return (
@@ -84,38 +85,37 @@ export function BigScreen({ name, serverNow, top, rest }: { name: string; server
       <style>{`@media (min-width: 1024px) { html { font-size: clamp(16px, calc(0.5vw + 8px), 34px); } }`}</style>
 
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted" suppressHydrationWarning>{tr.fmt(d, "EEEE, d. MMMM yyyy")}</p>
-          <h1 className="text-2xl font-semibold tracking-tight" suppressHydrationWarning>
-            {greeting(d, tr)}, {name}
-          </h1>
-        </div>
-        <div className="flex items-center gap-4">
-          <p suppressHydrationWarning className="text-5xl font-semibold tabular-nums" aria-label={tr("Uhrzeit {v0}", { v0: tr.fmt(d, "HH:mm") })}>
+        {/* Datum und Uhrzeit einmal, im selben Stil */}
+        <p
+          suppressHydrationWarning
+          className="text-3xl font-semibold tracking-tight tabular-nums"
+          title={tr("Aktualisiert sich jede Minute (zuletzt {time})", { time: tr.fmt(new Date(updated), "HH:mm") })}
+        >
+          <time dateTime={d.toISOString()} suppressHydrationWarning>
+            {tr.fmt(d, "EEEE, d. MMMM yyyy")}
+            <span className="text-muted" aria-hidden> · </span>
             {tr.fmt(d, "HH:mm")}
-          </p>
-          <div className="flex items-center gap-1 opacity-60 transition hover:opacity-100 focus-within:opacity-100">
-            <span className="hidden items-center gap-1 text-xs text-muted xl:flex" title={tr("Aktualisiert sich jede Minute")}>
-              <RefreshCw className="size-3" /> <span suppressHydrationWarning>{tr.fmt(new Date(updated), "HH:mm")}</span>
-            </span>
-            <button type="button" onClick={toggleFull} className={buttonClass("ghost", "sm")} aria-label={full ? tr("Vollbild beenden") : tr("Vollbild")}>
-              {full ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
-            </button>
-            <Link
-              href="/"
-              onClick={() => document.fullscreenElement && void document.exitFullscreen()}
-              className={buttonClass("ghost", "sm")}
-              aria-label={tr("Big Screen schließen")}
-            >
-              <X className="size-4" />
-            </Link>
-          </div>
+          </time>
+        </p>
+        <div className="flex items-center gap-1 opacity-60 transition hover:opacity-100 focus-within:opacity-100">
+          <button type="button" onClick={toggleFull} className={buttonClass("ghost", "sm")} aria-label={full ? tr("Vollbild beenden") : tr("Vollbild")}>
+            {full ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
+          </button>
+          <Link
+            href="/"
+            onClick={() => document.fullscreenElement && void document.exitFullscreen()}
+            className={buttonClass("ghost", "sm")}
+            aria-label={tr("Big Screen schließen")}
+          >
+            <X className="size-4" />
+          </Link>
         </div>
       </header>
 
-      {(tag || zahlen) && (
+      {(tag || wetter || zahlen) && (
         <div className="flex flex-col gap-4 lg:flex-row">
-          {tag && <div className="@container min-w-0 lg:flex-[3]">{tag.node}</div>}
+          {tag && <div className="@container min-w-0 lg:flex-[2]">{tag.node}</div>}
+          {wetter && <div className="@container min-w-0 lg:flex-[2]">{wetter.node}</div>}
           {zahlen && <div className="@container min-w-0 lg:flex-[2]">{zahlen.node}</div>}
         </div>
       )}

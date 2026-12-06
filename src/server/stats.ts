@@ -5,6 +5,7 @@ import { addDays, addWeeks, endOfDay, startOfDay, startOfWeek, subDays } from "d
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { listVisibleTo } from "@/server/access";
+import { notHidden } from "@/server/hidden-events";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 
 export const PERIODS = {
@@ -49,7 +50,10 @@ export async function userStats(user: Actor, period: PeriodKey) {
   const tr = await getT();
   const now = new Date();
   const bs = buckets(period, now, tr);
+  // Zeitraum = genau die Abschnitte der Diagramme: vom ersten Abschnitt bis Ende heute.
+  // (Vorher begannen Termine erst bei „heute minus N Tage“, die Wochen-Abschnitte aber am Montag davor.)
   const from = bs[0].start;
+  const to = endOfDay(now);
   const inBucket = (d: Date | null) => (d ? bs.findIndex((b) => d >= b.start && d <= b.end) : -1);
 
   let tasks = null;
@@ -60,8 +64,8 @@ export async function userStats(user: Actor, period: PeriodKey) {
       where: {
         list: listVisibleTo(user.id),
         OR: [
-          { assigneeId: user.id },
-          { assigneeId: null, OR: [{ createdById: user.id }, { list: { ownerId: user.id } }] },
+          { assignees: { some: { userId: user.id } } },
+          { assignees: { none: {} }, OR: [{ createdById: user.id }, { list: { ownerId: user.id } }] },
         ],
       },
       select: { status: true, priority: true, createdAt: true, completedAt: true, dueDate: true },
@@ -107,27 +111,36 @@ export async function userStats(user: Actor, period: PeriodKey) {
     };
   }
 
+  // Termine, an denen ich beteiligt bin (eigene oder eingeladen), ohne ausgeblendete.
+  // Gezählt wird jedes Vorkommen, das im Zeitraum BEGINNT – auch die restlichen von heute.
+  // Mehrtägige Termine, die vorher begonnen haben, zählen nicht noch einmal.
   const events = expandEvents(
     await db.event.findMany({
       where: {
         AND: [
           { OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id } } }] },
-          overlapsRange(from, now),
+          await notHidden(user.id),
+          overlapsRange(from, to),
         ],
       },
     }),
     from,
-    now,
-  );
+    to,
+  ).filter((e) => e.start >= from && e.start <= to);
   const perWeekday = WEEKDAYS.map(() => 0);
   for (const e of events) perWeekday[(e.start.getDay() + 6) % 7]++;
+  const perBucket = bs.map(() => 0);
+  for (const e of events) {
+    const i = inBucket(e.start);
+    if (i >= 0) perBucket[i]++;
+  }
 
   return {
     labels: bs.map((b) => b.label),
     longLabels: bs.map((b) => b.long),
     bucket: PERIODS[period].bucket,
     tasks,
-    events: { total: events.length, byWeekday: WEEKDAYS.map((label, i) => ({ label: tr(label), value: perWeekday[i] })) },
+    events: { total: events.length, flow: perBucket, byWeekday: WEEKDAYS.map((label, i) => ({ label: tr(label), value: perWeekday[i] })) },
   };
 }
 

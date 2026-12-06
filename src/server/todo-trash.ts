@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import type { TodoList, TodoListShare, Todo } from "@/generated/prisma/client";
+import type { TodoList, TodoListShare, Todo, TodoAssignee } from "@/generated/prisma/client";
 
 export type TrashData = {
   list: { id: string; name: string; color: string; createdAt: string };
@@ -14,14 +14,16 @@ export type TrashData = {
     dueDate: string | null;
     completedAt: string | null;
     position: number;
-    assigneeId: string | null;
+    /** Alte Schnappschüsse (vor Mehrfach-Zuweisung) */
+    assigneeId?: string | null;
+    assigneeIds?: string[];
     createdById: string;
     createdAt: string;
   }[];
 };
 
 /** Legt einen Schnappschuss der Liste im Papierkorb ab und löscht sie (Rückgängig über die App möglich). */
-export async function moveListToTrash(list: TodoList & { shares: TodoListShare[]; todos: Todo[] }) {
+export async function moveListToTrash(list: TodoList & { shares: TodoListShare[]; todos: (Todo & { assignees: TodoAssignee[] })[] }) {
   const data: TrashData = {
     list: { id: list.id, name: list.name, color: list.color, createdAt: list.createdAt.toISOString() },
     shares: list.shares.map((s) => ({ userId: s.userId, canEdit: s.canEdit })),
@@ -34,7 +36,7 @@ export async function moveListToTrash(list: TodoList & { shares: TodoListShare[]
       dueDate: t.dueDate?.toISOString() ?? null,
       completedAt: t.completedAt?.toISOString() ?? null,
       position: t.position,
-      assigneeId: t.assigneeId,
+      assigneeIds: t.assignees.map((a) => a.userId),
       createdById: t.createdById,
       createdAt: t.createdAt.toISOString(),
     })),

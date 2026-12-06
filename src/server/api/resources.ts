@@ -5,7 +5,7 @@ import type { ApiArea } from "@/lib/permissions";
 import { RECURRENCES, isRecurrence, overlapsRange } from "@/lib/recurrence";
 import { CATEGORIES } from "@/lib/categories";
 import { checkFiles } from "@/lib/file-types";
-import { canDelete, canEdit, canSee, canSeeDocument, canSeeEvent, listVisibleTo, permissionOf } from "@/server/access";
+import { canDelete, canEdit, canSee, canSeeDocument, canSeeEvent, permissionOf } from "@/server/access";
 import { logActivity } from "@/server/activity";
 import { linksFromForm } from "@/server/event-links";
 import { deleteWhere, editWhere, eventParticipants, grantAttachmentAccess, normalizeFolder, saveUpload } from "@/server/documents";
@@ -46,6 +46,7 @@ async function checkList(ctx: ApiCtx, ownerId: string, name: string, exceptId?: 
   if (dup) throw duplicate(ctx.tr("Du hast schon eine Liste „{name}“.", { name: dup.name }), "name");
 }
 import { getTeamMember, searchTeam, type TeamMember } from "@/server/team";
+import { assigneeIdsFromInput, assigneeInclude, assigneeNames, resolveAssignees, setAssignees } from "@/server/todo-assignees";
 import { z } from "zod";
 
 /**
@@ -62,6 +63,8 @@ export type Field = {
   description: string;
   required?: boolean;
   readOnly?: boolean;
+  /** Nur beim Schreiben (z. B. veraltete Felder), nicht in Antworten und Exporten */
+  writeOnly?: boolean;
 };
 export type Filter = { name: string; description: string; enum?: readonly string[]; format?: "date" | "date-time" };
 type Row = Record<string, unknown>;
@@ -495,7 +498,7 @@ const lists: Resource = {
   },
   async remove(ctx, id) {
     requirePerm(ctx, "aufgaben.anlegen");
-    const list = await db.todoList.findFirst({ where: { id, ...canDelete(ctx.actor, "aufgaben") }, include: { shares: true, todos: true } });
+    const list = await db.todoList.findFirst({ where: { id, ...canDelete(ctx.actor, "aufgaben") }, include: { shares: true, todos: { include: { assignees: true } } } });
     if (!list) notFound(ctx);
     await moveListToTrash(list!);
     await logActivity({ actor: ctx.actor, action: "geloescht", area: "aufgaben", title: `Liste „${list!.name}“`, targetId: id });
@@ -507,7 +510,7 @@ const lists: Resource = {
 const todoInclude = (ctx: ApiCtx) =>
   ({
     list: { select: { name: true } },
-    assignee: { select: { name: true } },
+    ...assigneeInclude,
     documents: { where: canSeeDocument(ctx.actor), select: { id: true } },
   }) as const;
 type TodoRec = Awaited<ReturnType<typeof db.todo.findFirstOrThrow<{ include: ReturnType<typeof todoInclude> }>>>;
@@ -520,8 +523,8 @@ const todoJson = (t: TodoRec): Row => ({
   status: t.status,
   priority: t.priority,
   dueDate: day(t.dueDate),
-  assigneeId: t.assigneeId,
-  assigneeName: t.assignee?.name ?? null,
+  assigneeIds: t.assignees.map((a) => a.user.id),
+  assigneeNames: assigneeNames(t),
   completedAt: iso(t.completedAt),
   documentIds: t.documents.map((d) => d.id),
   createdAt: iso(t.createdAt),
@@ -552,19 +555,31 @@ async function todoData(ctx: ApiCtx, d: Input, listId: string, completedAt: Date
   if (!parsed.success) zodFail(ctx, parsed.error);
   const t = parsed.data;
   if (t.dueDate && !/^\d{4}-\d{2}-\d{2}/.test(t.dueDate)) throw new ApiError(422, "validation", ctx.tr("Ungültiges Datum."), "dueDate");
-  // Zuständige Person muss Zugriff auf die Liste haben, sonst bleibt das Feld leer (wie in der App)
-  let assigneeId = t.assigneeId || null;
-  if (assigneeId && !(await db.todoList.findFirst({ where: { id: listId, ...listVisibleTo(assigneeId) } }))) assigneeId = null;
+  // Zuständige ohne Zugriff auf die Liste bekommen wie in der App automatisch eine Freigabe
+  const wanted = assigneeIdsFromInput(d);
+  let assigneeIds: string[] | undefined;
+  if (wanted !== undefined) {
+    const r = await resolveAssignees(ctx.actor, listId, wanted);
+    if (r.skipped.length)
+      throw new ApiError(403, "forbidden", ctx.tr("Nicht zugewiesen (kein Zugriff auf die Liste und du darfst nicht freigeben): {names}", { names: r.skipped.join(", ") }), "assigneeIds");
+    assigneeIds = r.ids;
+  }
   return {
     title: t.title,
     notes: t.notes || null,
     status: t.status,
     priority: t.priority,
     dueDate: t.dueDate ? new Date(t.dueDate.slice(0, 10)) : null,
-    assigneeId,
+    assigneeIds,
     listId,
     completedAt: t.status === "ERLEDIGT" ? (completedAt ?? new Date()) : null,
   };
+}
+
+function assigneeFilter(ctx: ApiCtx, v: string | null) {
+  if (!v) return {};
+  if (v === "none") return { assignees: { none: {} } };
+  return { assignees: { some: { userId: v === "me" ? ctx.actor.id : v } } };
 }
 
 const todos: Resource = {
@@ -582,8 +597,9 @@ const todos: Resource = {
     { name: "status", type: "string", enum: statusEnum.options, description: "Status (Standard OFFEN)" },
     { name: "priority", type: "string", enum: priorityEnum.options, description: "Priorität (Standard MITTEL)" },
     { name: "dueDate", type: "string", format: "date", description: "Fällig am (JJJJ-MM-TT)" },
-    { name: "assigneeId", type: "string", description: "Zuständig (Nutzer-ID, muss die Liste sehen dürfen)" },
-    { name: "assigneeName", type: "string", readOnly: true, description: "Zuständig (Name)" },
+    { name: "assigneeIds", type: "array", description: "Zuständige (Nutzer-IDs). Wer die Liste nicht sehen kann, bekommt automatisch eine Freigabe. In CSV durch Komma getrennt; einzelnes assigneeId geht weiterhin." },
+    { name: "assigneeNames", type: "array", readOnly: true, description: "Zuständige (Namen)" },
+    { name: "assigneeId", type: "string", writeOnly: true, description: "Veraltet: eine einzelne zuständige Person (Nutzer-ID). Bitte assigneeIds verwenden." },
     { name: "completedAt", type: "string", format: "date-time", readOnly: true, description: "Erledigt am" },
     { name: "documentIds", type: "array", readOnly: true, description: "Angehängte Dokumente (IDs)" },
     ...TIMES,
@@ -593,7 +609,7 @@ const todos: Resource = {
     { name: "listId", description: "Nur diese Liste" },
     { name: "status", description: "Nur dieser Status", enum: statusEnum.options },
     { name: "priority", description: "Nur diese Priorität", enum: priorityEnum.options },
-    { name: "assignee", description: "„me“ = nur mir zugewiesene" },
+    { name: "assignee", description: "„me“ = nur mir zugewiesene, „none“ = nicht zugewiesene, sonst Nutzer-ID" },
     { name: "dueBefore", description: "Fällig bis einschließlich", format: "date" },
   ],
   async list(ctx, q, page) {
@@ -608,7 +624,7 @@ const todos: Resource = {
         q.get("listId") ? { listId: q.get("listId")! } : {},
         status.success ? { status: status.data } : {},
         priority.success ? { priority: priority.data } : {},
-        q.get("assignee") === "me" ? { assigneeId: ctx.actor.id } : {},
+        assigneeFilter(ctx, q.get("assignee")),
         dueBefore ? { dueDate: { lte: dueBefore } } : {},
       ],
     };
@@ -625,9 +641,11 @@ const todos: Resource = {
   async create(ctx, input) {
     requirePerm(ctx, "aufgaben.anlegen");
     const listId = await targetList(ctx, input);
-    const data = await todoData(ctx, input, listId, null);
+    const { assigneeIds, ...data } = await todoData(ctx, input, listId, null);
     await checkTodo(ctx, listId, data.title);
-    const t = await db.todo.create({ data: { ...data, createdById: ctx.actor.id } });
+    const t = await db.todo.create({
+      data: { ...data, createdById: ctx.actor.id, assignees: { create: (assigneeIds ?? []).map((userId) => ({ userId })) } },
+    });
     await logActivity({ actor: ctx.actor, action: "angelegt", area: "aufgaben", title: t.title, targetId: t.id });
     return (await todos.get(ctx, t.id))!;
   },
@@ -637,10 +655,12 @@ const todos: Resource = {
     if (!existing) notFound(ctx);
     const current = (await todos.get(ctx, id))!;
     const merged = { ...current, ...input };
+    // Altes Feld assigneeId (eine Person) ersetzt die bisherigen Zuständigen
+    if (input.assigneeIds === undefined && input.assigneeId !== undefined) merged.assigneeIds = input.assigneeId ? [input.assigneeId] : [];
     const listId = input.listId && input.listId !== existing!.listId ? await targetList(ctx, { listId: input.listId }) : existing!.listId;
-    const data = await todoData(ctx, merged, listId, existing!.completedAt);
+    const { assigneeIds, ...data } = await todoData(ctx, merged, listId, existing!.completedAt);
     await checkTodo(ctx, listId, data.title, id);
-    await db.todo.update({ where: { id }, data });
+    await db.todo.update({ where: { id }, data: { ...data, ...(assigneeIds && { assignees: setAssignees(assigneeIds) }) } });
     await logActivity({
       actor: ctx.actor,
       action: data.status !== existing!.status ? "status" : "geaendert",
@@ -927,4 +947,4 @@ export function resourceOf(ctx: ApiCtx | null, key: string) {
 }
 
 /** Spalten für CSV-Export und -Vorlage */
-export const columnsOf = (r: Resource) => r.fields.filter((f) => f.name !== "free").map((f) => f.name);
+export const columnsOf = (r: Resource) => r.fields.filter((f) => f.name !== "free" && !f.writeOnly).map((f) => f.name);

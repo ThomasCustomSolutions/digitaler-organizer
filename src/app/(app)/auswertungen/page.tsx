@@ -79,6 +79,9 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
             </Section>
           </>
         )}
+        <Section title={tr("Termine {per}", { per })} hint={tr("Eigene und eingeladene Termine bis Ende heute, Serien einzeln gezählt")}>
+          <LineChart labels={s.labels} longLabels={s.longLabels} series={[{ label: tr("Termine"), values: s.events.flow }]} height={180} />
+        </Section>
         <Section title={tr("Termine pro Wochentag")} hint={tr("Im gewählten Zeitraum, Serien einzeln gezählt")}>
           <BarChart items={s.events.byWeekday} />
         </Section>

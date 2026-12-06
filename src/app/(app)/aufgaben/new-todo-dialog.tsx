@@ -2,14 +2,14 @@
 
 import { useT } from "@/components/i18n-provider";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Plus, SlidersHorizontal } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Modal } from "@/components/modal";
 import { Button, ErrorText, Input, Select, Textarea } from "@/components/ui";
+import { AssigneePicker } from "./assignee-picker";
 import { DateInput } from "@/components/date-time";
 import { SubmitButton } from "@/components/submit-button";
 import { priorityLabel, statusLabel } from "@/lib/todo-labels";
-import { createTodo, quickAddTodo } from "./actions";
+import { createTodo } from "./actions";
 
 /** Pflichtfeld-Beschriftung mit rotem Sternchen */
 function Label({
@@ -31,115 +31,75 @@ function Label({
   );
 }
 
+type ListOption = { id: string; name: string; members: string[] };
+
 /**
- * Schnelleingabe (nur Titel) plus „Mit Details“: öffnet ein Fenster, in dem
- * gleich Fälligkeit, Priorität, Zuständige und Notizen eingetragen werden.
+ * „Neue Aufgabe“: Der Knopf im Seitenkopf öffnet ein Fenster, in dem gleich Fälligkeit,
+ * Priorität, Zuständige und Notizen eingetragen werden. In der Gesamtübersicht
+ * („Alle Listen“) wird zusätzlich die Liste gewählt.
  */
 export function NewTodo({
+  lists,
   listId,
   people,
   today,
+  canGrant,
+  autoOpen = false,
 }: {
-  listId: string;
+  /** Direkt geöffnet (Schnellaktion „Aufgabe“ auf der Übersicht) */
+  autoOpen?: boolean;
+  /** Listen, in denen der Nutzer anlegen darf (mit Mitgliedern) */
+  lists: ListOption[];
+  /** Feste Liste (normale Listenansicht) oder null = im Fenster wählen */
+  listId: string | null;
   people: { id: string; name: string }[];
   today: string;
+  canGrant: boolean;
 }) {
-  const tr = useT();
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [quickError, setQuickError] = useState<string>();
-  const quickRef = useRef<HTMLFormElement>(null);
-  // Knopf „Neue Aufgabe“ im Seitenkopf öffnet das Fenster mit Details
+  const [open, setOpen] = useState(autoOpen);
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener("neue-aufgabe", show);
     return () => window.removeEventListener("neue-aufgabe", show);
   }, []);
-
+  if (!open) return null;
   return (
-    <>
-      <form
-        ref={quickRef}
-        action={async (fd) => {
-          const res = await quickAddTodo(listId, fd);
-          setQuickError(res.error);
-          if (!res.error) setTitle("");
-        }}
-        className={quickError ? "mb-2 flex gap-2" : "mb-5 flex gap-2"}
-      >
-        <Input
-          name="title"
-          placeholder={tr("Neue Aufgabe hinzufügen …")}
-          required
-          maxLength={200}
-          autoComplete="off"
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            setQuickError(undefined);
-          }}
-          aria-invalid={!!quickError}
-        />
-        <Button aria-label={tr("Aufgabe hinzufügen")} className="shrink-0">
-          <Plus className="size-4" />
-          <span className="hidden sm:inline">{tr("Hinzufügen")}</span>
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          className="shrink-0 whitespace-nowrap"
-          onClick={() => setOpen(true)}
-          aria-label={tr("Aufgabe mit Details anlegen")}
-        >
-          <SlidersHorizontal className="size-4" />
-          <span className="hidden sm:inline">{tr("Mit Details")}</span>
-        </Button>
-      </form>
-      {quickError && (
-        <div className="mb-5">
-          <ErrorText>{quickError}</ErrorText>
-        </div>
-      )}
-      {open && (
-        <DetailDialog
-          listId={listId}
-          people={people}
-          today={today}
-          initialTitle={title}
-          onClose={() => setOpen(false)}
-          onCreated={() => {
-            setTitle("");
-            setOpen(false);
-          }}
-        />
-      )}
-    </>
+    <DetailDialog
+      lists={lists}
+      listId={listId}
+      people={people}
+      today={today}
+      canGrant={canGrant}
+      onClose={() => setOpen(false)}
+    />
   );
 }
 
 function DetailDialog({
+  lists,
   listId,
   people,
   today,
-  initialTitle,
+  canGrant,
   onClose,
-  onCreated,
 }: {
-  listId: string;
+  lists: ListOption[];
+  listId: string | null;
   people: { id: string; name: string }[];
   today: string;
-  initialTitle: string;
+  canGrant: boolean;
   onClose: () => void;
-  onCreated: () => void;
 }) {
   const tr = useT();
   const [state, action] = useActionState(
     createTodo.bind(null, listId),
     undefined,
   );
-  const done = useRef(onCreated);
+  const [chosen, setChosen] = useState(listId ?? lists[0]?.id ?? "");
+  const members = lists.find((l) => l.id === chosen)?.members ?? [];
+  const done = useRef(onClose);
   useEffect(() => {
-    done.current = onCreated;
+    done.current = onClose;
   });
   useEffect(() => {
     if (state?.message) done.current();
@@ -155,7 +115,7 @@ function DetailDialog({
           <Label required>{tr("Titel")}</Label>
           <Input
             name="title"
-            defaultValue={initialTitle}
+            autoFocus
             required
             maxLength={200}
             autoComplete="off"
@@ -185,17 +145,22 @@ function DetailDialog({
             ))}
           </Select>
         </label>
-        <label className="flex flex-col gap-1.5">
+        {listId === null && (
+          <label className="flex flex-col gap-1.5">
+            <Label required>{tr("Liste")}</Label>
+            <Select name="listId" value={chosen} onChange={(e) => setChosen(e.target.value)} required>
+              {lists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label>{tr("Zuständig")}</Label>
-          <Select name="assigneeId" defaultValue="">
-            <option value="">{tr("Niemand")}</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-        </label>
+          <AssigneePicker key={chosen} people={people} members={members} canGrant={canGrant} />
+        </div>
         <label className="flex flex-col gap-1.5 sm:col-span-2">
           <Label>{tr("Notizen")}</Label>
           <Textarea name="notes" maxLength={5000} />

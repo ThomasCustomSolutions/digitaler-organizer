@@ -52,11 +52,24 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   });
   await step('todos', async () => {
     await page.goto(B + '/aufgaben');
+    if (await page.getByRole('button', { name: 'Mit Details' }).count()) throw new Error('old quick add still there');
     for (const t of ['Steuererklärung abgeben', 'Wocheneinkauf', 'Auto zum TÜV']) {
-      await page.fill('input[name=title]', t);
-      await page.press('input[name=title]', 'Enter');
+      await page.getByRole('button', { name: 'Neue Aufgabe' }).click();
+      await page.fill('[role=dialog] input[name=title]', t);
+      if (t === 'Auto zum TÜV') {
+        // Mehrfach-Zuweisung: Anna sieht die Liste noch nicht und bekommt automatisch Zugriff
+        await page.getByRole('checkbox', { name: /Thomas/ }).check();
+        await page.getByRole('checkbox', { name: /Anna Beispiel/ }).check();
+        await page.getByText('ohne Zugriff bekommen beim Speichern').waitFor();
+      }
+      await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
       await page.getByRole('link', { name: t }).waitFor();
     }
+    await page.getByText('Geteilt mit:').waitFor();
+    await page.goto(B + '/aufgaben?filter=niemand');
+    if (await page.getByRole('link', { name: 'Auto zum TÜV' }).count()) throw new Error('assigned task in "Nicht zugewiesen"');
+    await page.getByRole('link', { name: 'Wocheneinkauf' }).waitFor();
+    await page.goto(B + '/aufgaben');
     await page.getByRole('link', { name: 'Wocheneinkauf' }).click();
     await page.waitForURL('**/aufgaben/*');
     await page.selectOption('select[name=status]', 'IN_ARBEIT');
@@ -70,10 +83,8 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.reload();
     await page.screenshot({ path: `${S}/aufgaben.png` });
   });
-  await step('share list with anna (read)', async () => {
-    await page.getByRole('button', { name: /Teilen/ }).click();
-    await page.getByRole('button', { name: /Anna Beispiel/ }).click();
-    await page.getByRole('button', { name: 'Speichern' }).click();
+  await step('list shared with anna by assignment', async () => {
+    // Durch die Zuweisung oben ist die Liste schon für Anna freigegeben (bearbeiten)
     await page.getByRole('button', { name: /geteilt mit Anna Beispiel/ }).waitFor();
   });
   await step('contacts', async () => {

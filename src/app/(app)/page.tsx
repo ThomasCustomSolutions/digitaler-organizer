@@ -4,6 +4,7 @@ import { DashboardCustomizer } from "@/components/dashboard-customizer";
 import { DashboardGrid } from "@/components/dashboard-grid";
 import { loadDashboard } from "@/server/dashboard-widgets";
 import { greeting } from "@/lib/dashboard";
+import { LiveClock } from "@/components/live-clock";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -25,7 +26,7 @@ export default async function Dashboard() {
         customizer={<DashboardCustomizer hidden={hidden} available={available} />}
         heading={
           <div>
-            <p className="text-sm text-muted">{tr.fmt(now, "EEEE, d. MMMM yyyy")}</p>
+            <LiveClock serverNow={now.getTime()} className="text-sm text-muted" />
             <h1 className="text-2xl font-semibold tracking-tight">
               {greeting(now, tr)}, {user.firstName}
             </h1>

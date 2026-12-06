@@ -1,6 +1,5 @@
 import { getT } from "@/server/i18n";
 import Link from "next/link";
-import { Suspense } from "react";
 import { addDays, endOfDay, startOfDay } from "date-fns";
 import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Snowflake, Sun, Sunrise } from "lucide-react";
 import { db } from "@/lib/db";
@@ -26,8 +25,8 @@ const ICONS = {
 
 const plural = (n: number, one: string, many: string, none: string) => (n === 0 ? none : `${n} ${n === 1 ? one : many}`);
 
-/** „Dein Tag“: kurze Zusammenfassung von heute plus Wetter, ganz oben auf dem Dashboard. */
-export async function DayCard({ user, now, size = "l" }: { user: Actor; now: Date; size?: Size }) {
+/** „Dein Tag“: kurze Zusammenfassung von heute, ganz oben auf dem Dashboard (Wetter ist ein eigener Bereich). */
+export async function DayCard({ user, now }: { user: Actor; now: Date }) {
   const tr = await getT();
   const from = startOfDay(now);
   const to = endOfDay(now);
@@ -35,12 +34,15 @@ export async function DayCard({ user, now, size = "l" }: { user: Actor; now: Dat
   const openTodo = {
     status: { not: "ERLEDIGT" as const },
     list: canSee(user, "aufgaben"),
-    OR: [{ assigneeId: user.id }, { assigneeId: null }],
+    OR: [{ assignees: { some: { userId: user.id } } }, { assignees: { none: {} } }],
   };
   const [raw, dueToday, overdue, birthdays] = await Promise.all([
     db.event.findMany({ where: { AND: [canSeeEvent(user), await notHidden(user.id), overlapsRange(from, to)] } }),
     todos ? db.todo.count({ where: { ...openTodo, dueDate: dateOnly(now) } }) : 0,
-    todos ? db.todo.count({ where: { ...openTodo, dueDate: { lt: dateOnly(now) } } }) : 0,
+    // Überfällig: wie die Kachel und „Aufgaben → Alle Listen → Überfällig“
+    todos
+      ? db.todo.count({ where: { status: { not: "ERLEDIGT" }, list: canSee(user, "aufgaben"), dueDate: { lt: dateOnly(now) } } })
+      : 0,
     birthdaysBetween(user, from, to),
   ]);
   const events = expandEvents(raw, from, to).sort((a, b) => a.start.getTime() - b.start.getTime());
@@ -52,7 +54,6 @@ export async function DayCard({ user, now, size = "l" }: { user: Actor; now: Dat
 
   return (
     <Card className="h-full overflow-hidden">
-      <div className="grid h-full grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_auto]">
         <div className="p-4">
           <p className="mb-1 flex items-center gap-1.5 text-xs font-medium tracking-wide text-accent uppercase">
             <Sunrise className="size-3.5" /> {tr("Dein Tag")}</p>
@@ -79,22 +80,20 @@ export async function DayCard({ user, now, size = "l" }: { user: Actor; now: Dat
             ))}
             {overdue > 0 && (
               <p>
-                <Link href="/aufgaben" className="text-danger hover:underline">
+                <Link href="/aufgaben?liste=alle&filter=ueberfaellig" className="text-danger hover:underline">
                   {overdue === 1 ? tr("1 Aufgabe ist überfällig.") : tr("{overdue} Aufgaben sind überfällig.", { overdue })}
                 </Link>
               </p>
             )}
           </div>
         </div>
-        <Suspense fallback={<div className="hidden w-64 @2xl:block" />}>
-          <WeatherPart userId={user.id} days={size === "s" ? 0 : size === "m" ? 3 : 5} />
-        </Suspense>
-      </div>
     </Card>
   );
 }
 
-async function WeatherPart({ userId, days }: { userId: string; days: number }) {
+/** Wetter als eigener Bereich der Übersicht: aktuell plus Ausblick (klein 0, mittel 3, groß 5 Tage). */
+export async function WeatherCard({ userId, size = "m" }: { userId: string; size?: Size }) {
+  const days = size === "s" ? 0 : size === "m" ? 3 : 5;
   const tr = await getT();
   const u = await db.user.findUnique({
     where: { id: userId },
@@ -104,14 +103,14 @@ async function WeatherPart({ userId, days }: { userId: string; days: number }) {
   const w = await getWeather(u.weatherLat, u.weatherLon);
   if (!w) {
     return (
-      <div className="border-t border-border p-4 text-sm text-muted @2xl:border-t-0 @2xl:border-l">
-        {tr("Wetter für")}{" "}{u.weatherCity} {tr("gerade nicht erreichbar.")}</div>
+      <Card className="h-full p-4 text-sm text-muted">
+        {tr("Wetter für")}{" "}{u.weatherCity} {tr("gerade nicht erreichbar.")}</Card>
     );
   }
   const cur = describeWeather(w.code);
   const CurIcon = ICONS[cur.icon];
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-border bg-surface-2/50 p-4 @2xl:border-t-0 @2xl:border-l">
+    <Card className="flex h-full flex-wrap items-center gap-x-6 gap-y-3 p-4">
       <Link href="/einstellungen" className="flex items-center gap-3" title={tr("Ort in den Einstellungen ändern")}>
         <CurIcon className="size-9 text-accent" />
         <div>
@@ -140,6 +139,6 @@ async function WeatherPart({ userId, days }: { userId: string; days: number }) {
         })}
       </ul>
       )}
-    </div>
+    </Card>
   );
 }

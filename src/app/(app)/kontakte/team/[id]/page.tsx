@@ -34,20 +34,22 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
 
   const horizon = addDays(now, 90);
   const [eventsRaw, todos] = await Promise.all([
-    // Kommende Termine, die ich sehen darf und an denen die Person beteiligt ist
+    // Gemeinsame Termine: ich UND die Person sind beteiligt (Besitzer oder eingeladen).
+    // Das Admin-Recht „Alle verwalten“ zählt hier bewusst nicht, sonst sähe ein Admin alle Termine der Person.
     db.event.findMany({
       where: {
         AND: [
           canSeeEvent(user),
           overlapsRange(now, horizon),
           { OR: [{ ownerId: m.id }, { shares: { some: { userId: m.id } } }] },
+          { OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id } } }] },
         ],
       },
     }),
     // Offene Aufgaben der Person aus Listen, die ich sehen darf
     can(user, "aufgaben.sehen")
       ? db.todo.findMany({
-          where: { assigneeId: m.id, status: { not: "ERLEDIGT" }, list: canSee(user, "aufgaben") },
+          where: { assignees: { some: { userId: m.id } }, status: { not: "ERLEDIGT" }, list: canSee(user, "aufgaben") },
           include: { list: { select: { name: true } } },
           orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }],
           take: 8,
@@ -120,7 +122,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
         </Card>
 
         <Card>
-          <CardHeader title={tr("Gemeinsame Termine")} icon={<CalendarDays className="size-4 text-accent" />} />
+          <CardHeader title={self ? tr("Meine nächsten Termine") : tr("Gemeinsame Termine")} icon={<CalendarDays className="size-4 text-accent" />} />
           {events.length === 0 ? (
             <EmptyState title={tr("Keine kommenden Termine")} />
           ) : (

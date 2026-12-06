@@ -58,7 +58,7 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
         description={tr("Vergangene Meetings mit „Protokoll nötig“. {open} {v1}.", { open, v1: open === 1 ? tr("Protokoll fehlt") : tr("Protokolle fehlen") })}
         action={
           <Link href="/kalender" className={buttonClass("secondary", "sm")}>
-            {tr("Zum Kalender")}</Link>
+            {tr("Kalender")}</Link>
         }
       />
       <div className="mb-4 flex flex-wrap gap-2">

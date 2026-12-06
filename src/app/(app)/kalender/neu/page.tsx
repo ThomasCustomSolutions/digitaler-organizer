@@ -30,13 +30,23 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
   // ?zeit=HH:mm, z. B. aus der Raumbelegung
   const hour = typeof zeit === "string" && /^\d{2}:\d{2}$/.test(zeit) ? zeit : `${tr.fmt(next, "HH")}:00`;
   const start = new Date(`${day}T${hour}`);
+  // Abbrechen und Speichern führen dorthin zurück, wo man herkam (Dokument, Kontakt, Raumbelegung)
+  const id = (v: unknown) => (typeof v === "string" && /^[\w-]{1,64}$/.test(v) ? v : null);
+  const origin = id(dokument)
+    ? `/dokumente/${id(dokument)}`
+    : id(kontakt)
+      ? `/kontakte/${id(kontakt)}`
+      : id(raum)
+        ? `/kalender/raeume?tag=${day}`
+        : null;
   const end = addHours(start, 1);
   return (
     <div className="max-w-2xl">
       <PageHeader title={tr("Neuer Termin")} />
       <EventForm
         action={createEvent}
-        cancelHref={`/kalender?tag=${day}`}
+        cancelHref={origin ?? `/kalender?tag=${day}`}
+        backTo={origin ?? undefined}
         links={{
           contacts: options.contacts && { options: options.contacts, selected: pre(options.contacts, kontakt) },
           documents: options.documents && { options: options.documents, selected: pre(options.documents, dokument) },

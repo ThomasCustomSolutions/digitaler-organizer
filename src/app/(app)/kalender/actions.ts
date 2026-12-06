@@ -40,7 +40,7 @@ export async function createEvent(_: FormState, formData: FormData): Promise<For
   await grantAttachmentAccess(user, links.documents.map((d) => d.id), await eventParticipants(ev.id));
   await logActivity({ actor: user, action: "angelegt", area: "kalender", title: ev.title, targetId: ev.id });
   revalidatePath("/kalender");
-  redirect(`/kalender?tag=${tr.fmt(parsed.data.start, "yyyy-MM-dd")}`);
+  redirect(backTarget(formData, `/kalender?tag=${tr.fmt(parsed.data.start, "yyyy-MM-dd")}`));
 }
 
 export async function updateEvent(id: string, _: FormState, formData: FormData): Promise<FormState> {

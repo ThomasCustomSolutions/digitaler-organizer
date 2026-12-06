@@ -50,7 +50,7 @@ export default async function RoomsPage({ searchParams }: PageProps<"/kalender/r
         description={tr("Belegung pro Tag. Beim Termin schlägt der Kalender freie Räume vor.")}
         action={
           <Link href="/kalender" className={buttonClass("secondary", "sm")}>
-            {tr("Zum Kalender")}</Link>
+            {tr("Kalender")}</Link>
         }
       />
       {isAdmin && (

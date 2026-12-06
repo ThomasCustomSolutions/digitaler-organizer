@@ -1,12 +1,13 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, GripVertical, LayoutGrid, Maximize } from "lucide-react";
+import { Check, GripVertical, LayoutGrid, Maximize, X } from "lucide-react";
+import { useMinuteRefresh } from "@/components/live-clock";
 import { Button, cn } from "@/components/ui";
 import { SIZES, widgetLabel, type LayoutItem, type Size, type Widget } from "@/lib/dashboard";
-import { saveDashboardLayout } from "@/app/(app)/einstellungen/actions";
+import { hideDashboardWidget, saveDashboardLayout } from "@/app/(app)/einstellungen/actions";
 
 /** Breite je Größe: Handy 1 Spalte, Tablet 2, PC 6 (klein = 1/3, mittel = 1/2, groß = ganze Breite). */
 const SPAN: Record<Size, string> = {
@@ -46,6 +47,11 @@ export function DashboardGrid({
   const [over, setOver] = useState<Widget | null>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const grips = useRef(new Map<Widget, HTMLButtonElement>());
+  const [removed, setRemoved] = useState<Widget[]>([]);
+
+  // Daten jede Minute neu laden (nur bei sichtbarem Tab, nicht beim Anordnen)
+  const refresh = useCallback(() => router.refresh(), [router]);
+  useMinuteRefresh(refresh, editing || !!dragging);
 
   // Neue Daten vom Server (z. B. nach dem Speichern oder Ein-/Ausblenden) übernehmen
   const sig = items.map((i) => `${i.key}:${i.size}`).join(",");
@@ -137,7 +143,16 @@ export function DashboardGrid({
     router.push("/big-screen");
   }
 
-  const byKey = new Map(items.map((i) => [i.key, i]));
+  function remove(key: Widget) {
+    setRemoved((r) => [...r, key]);
+    setAnnounce(tr("{v0} ausgeblendet. Über „Anpassen“ holst du ihn zurück.", { v0: tr(widgetLabel(key)) }));
+    startTransition(async () => {
+      await hideDashboardWidget(key);
+      router.refresh();
+    });
+  }
+
+  const byKey = new Map(items.filter((i) => !removed.includes(i.key)).map((i) => [i.key, i]));
 
   return (
     <>
@@ -240,6 +255,15 @@ export function DashboardGrid({
                       </button>
                     ))}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => remove(key)}
+                    title={tr("Ausblenden (zurück über „Anpassen“)")}
+                    aria-label={tr("{v0} ausblenden", { v0: tr(widgetLabel(key)) })}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-danger text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-danger"
+                  >
+                    <X className="size-4" strokeWidth={2.5} />
+                  </button>
                 </div>
               )}
               <div className={cn("flex-1", editing && "pointer-events-none opacity-70 select-none")} inert={editing}>

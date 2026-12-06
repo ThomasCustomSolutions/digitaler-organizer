@@ -8,7 +8,7 @@ import { Badge, cn } from "@/components/ui";
 import { priorityLabel, priorityTone, statusLabel } from "@/lib/todo-labels";
 import { saveTodoColumns, setTodoStatus } from "./actions";
 import {
-  Assignee,
+  Assignees,
   DoneToggle,
   DueDate,
   OverdueMark,
@@ -16,7 +16,7 @@ import {
   type TodoView,
 } from "./todo-item";
 
-type Key = "title" | "status" | "priority" | "due" | "assignee" | "createdAt";
+type Key = "title" | "list" | "status" | "priority" | "due" | "assignee" | "createdAt";
 const statusRank = { OFFEN: 0, IN_ARBEIT: 1, ERLEDIGT: 2 } as const;
 const priorityRank = { HOCH: 0, MITTEL: 1, NIEDRIG: 2 } as const;
 
@@ -32,10 +32,14 @@ function compare(a: TodoView, b: TodoView, key: Key): number {
       // Ohne Datum immer ans Ende
       if (!a.due || !b.due) return a.due ? -1 : b.due ? 1 : 0;
       return a.due.localeCompare(b.due);
-    case "assignee":
-      if (!a.assigneeName || !b.assigneeName)
-        return a.assigneeName ? -1 : b.assigneeName ? 1 : 0;
-      return a.assigneeName.localeCompare(b.assigneeName, "de");
+    case "list":
+      return (a.listName ?? "").localeCompare(b.listName ?? "", "de");
+    case "assignee": {
+      const x = a.assignees.join(", ");
+      const y = b.assignees.join(", ");
+      if (!x || !y) return x ? -1 : y ? 1 : 0;
+      return x.localeCompare(y, "de");
+    }
     case "createdAt":
       return a.createdAt.localeCompare(b.createdAt);
   }
@@ -44,13 +48,14 @@ function compare(a: TodoView, b: TodoView, key: Key): number {
 // Standardbreiten (feste Tabellenaufteilung): Die Titelspalte bekommt den ganzen Rest
 const COLUMNS: { key: Key; label: string; className?: string }[] = [
   { key: "title", label: "Aufgabe" },
+  { key: "list", label: "Liste", className: "hidden w-36 2xl:table-cell" },
   { key: "status", label: "Status", className: "w-32" },
   { key: "priority", label: "Priorität", className: "w-24" },
   { key: "due", label: "Fällig", className: "w-36" },
   {
     key: "assignee",
     label: "Zuständig",
-    className: "hidden w-32 xl:table-cell",
+    className: "hidden w-40 xl:table-cell",
   },
   {
     key: "createdAt",
@@ -61,10 +66,11 @@ const COLUMNS: { key: Key; label: string; className?: string }[] = [
 /** Ersatzbreiten (px) für Spalten, die beim Ziehen gerade ausgeblendet waren */
 const FALLBACK_PX: Record<Key, number> = {
   title: 360,
+  list: 144,
   status: 128,
   priority: 96,
   due: 160,
-  assignee: 144,
+  assignee: 160,
   createdAt: 96,
 };
 const MIN_PX = 60;
@@ -74,9 +80,15 @@ export function TodoTable({
   todos,
   readOnly,
   savedWidths,
+  showList = false,
+  linkQuery = "",
 }: {
   todos: TodoView[];
   readOnly: boolean;
+  /** Gesamtübersicht: Spalte „Liste“ zeigen */
+  showList?: boolean;
+  /** Anhang an Links zur Aufgabe, z. B. "?zurueck=alle" */
+  linkQuery?: string;
   /** Gespeicherte Spaltenbreiten des Nutzers (null = Standard) */
   savedWidths: Record<string, number> | null;
 }) {
@@ -86,6 +98,7 @@ export function TodoTable({
   );
   const headRefs = useRef<Partial<Record<Key, HTMLTableCellElement | null>>>({});
   const custom = widths !== null;
+  const columns = COLUMNS.filter((c) => showList || c.key !== "list");
   const widthOf = (k: Key) => widths?.[k] ?? FALLBACK_PX[k];
 
   /** Spaltenrand ziehen: Breite ändern, beim Loslassen für den Nutzer speichern */
@@ -95,7 +108,7 @@ export function TodoTable({
     // Beim ersten Ziehen die aktuellen Breiten übernehmen, damit nichts springt
     const base: Partial<Record<Key, number>> = { ...(widths ?? {}) };
     if (!widths) {
-      for (const c of COLUMNS) {
+      for (const c of columns) {
         const w = headRefs.current[c.key]?.offsetWidth;
         if (w) base[c.key] = w;
       }
@@ -169,7 +182,7 @@ export function TodoTable({
             <th className="w-10 border-b border-border px-3 py-2">
               <span className="sr-only">{tr("Erledigt")}</span>
             </th>
-            {COLUMNS.map((c) => {
+            {columns.map((c) => {
               const active = sort.key === c.key;
               const Icon = !active
                 ? ArrowUpDown
@@ -234,6 +247,7 @@ export function TodoTable({
           {rows.map((t) => {
             const done = t.status === "ERLEDIGT";
             const late = t.overdue && !done;
+            const locked = readOnly || !!t.readOnly;
             return (
               <tr
                 key={t.id}
@@ -253,7 +267,7 @@ export function TodoTable({
                 >
                   <DoneToggle
                     done={done}
-                    disabled={readOnly}
+                    disabled={locked}
                     onToggle={() => change(t.id, done ? "OFFEN" : "ERLEDIGT")}
                     className="mt-0.5"
                   />
@@ -262,7 +276,7 @@ export function TodoTable({
                   <div className="flex items-start gap-1.5">
                     {late && <OverdueMark className="mt-0.5" />}
                     <Link prefetch={false}
-                      href={`/aufgaben/${t.id}`}
+                      href={`/aufgaben/${t.id}${linkQuery}`}
                       className={cn(
                         "block min-w-0 font-medium break-words hyphens-auto [overflow-wrap:anywhere] hover:text-accent",
                         done && "text-muted line-through",
@@ -271,21 +285,33 @@ export function TodoTable({
                       {t.title}
                     </Link>
                   </div>
+                  {showList && t.listName && (
+                    <Link prefetch={false} href={`/aufgaben?liste=${t.listId}`} className="mt-0.5 block text-xs text-muted hover:text-accent 2xl:hidden">
+                      {t.listName}
+                    </Link>
+                  )}
                   {t.notes && (
                     <p className="mt-0.5 line-clamp-2 text-xs text-muted">
                       {t.notes}
                     </p>
                   )}
-                  {t.assigneeName && (
+                  {t.assignees.length > 0 && (
                     <div className="mt-1 xl:hidden">
-                      <Assignee name={t.assigneeName} />
+                      <Assignees names={t.assignees} />
                     </div>
                   )}
                 </td>
+                {showList && (
+                  <td className="hidden border-b border-border px-3 py-2.5 2xl:table-cell">
+                    <Link prefetch={false} href={`/aufgaben?liste=${t.listId}`} className="text-sm text-muted hover:text-accent">
+                      {t.listName}
+                    </Link>
+                  </td>
+                )}
                 <td className="border-b border-border px-3 py-2">
                   <select
                     value={t.status}
-                    disabled={readOnly}
+                    disabled={locked}
                     onChange={(e) => change(t.id, e.target.value as Status)}
                     aria-label={tr("Status von „{title}“", { title: t.title })}
                     className="select-field h-8 w-full min-w-24 appearance-none rounded-md border border-border bg-surface pr-7 pl-2 text-xs!"
@@ -306,8 +332,8 @@ export function TodoTable({
                   <DueDate todo={t} done={done} />
                 </td>
                 <td className="hidden border-b border-border px-3 py-2.5 xl:table-cell">
-                  {t.assigneeName ? (
-                    <Assignee name={t.assigneeName} />
+                  {t.assignees.length ? (
+                    <Assignees names={t.assignees} />
                   ) : (
                     <span className="text-muted">–</span>
                   )}

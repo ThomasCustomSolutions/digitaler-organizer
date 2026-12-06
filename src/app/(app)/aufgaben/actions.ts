@@ -8,7 +8,8 @@ import { priorityEnum, statusEnum, todoSchema } from "@/server/validation";
 import { db } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import { requirePermission, type Actor } from "@/lib/session";
-import { canDelete, canEdit, listVisibleTo } from "@/server/access";
+import { canDelete, canEdit } from "@/server/access";
+import { assigneeIdsFromForm, resolveAssignees, setAssignees } from "@/server/todo-assignees";
 import type { FormState } from "@/app/(auth)/actions";
 import { documentIdsFromForm } from "@/server/event-links";
 import { grantAttachmentAccess, listMembers } from "@/server/documents";
@@ -79,7 +80,7 @@ export async function deleteList(listId: string) {
   const user = await requirePermission("aufgaben.anlegen");
   const list = await db.todoList.findFirst({
     where: { id: listId, ...canDelete(user, "aufgaben") },
-    include: { shares: true, todos: true },
+    include: { shares: true, todos: { include: { assignees: true } } },
   });
   if (!list) redirect("/aufgaben");
   await moveListToTrash(list);
@@ -125,7 +126,11 @@ export async function restoreList(trashId: string) {
             dueDate: t.dueDate ? new Date(t.dueDate) : null,
             completedAt: t.completedAt ? new Date(t.completedAt) : null,
             position: t.position,
-            assigneeId: t.assigneeId && userIds.has(t.assigneeId) ? t.assigneeId : null,
+            assignees: {
+              create: (t.assigneeIds ?? (t.assigneeId ? [t.assigneeId] : []))
+                .filter((id) => userIds.has(id))
+                .map((userId) => ({ userId })),
+            },
             createdById: userIds.has(t.createdById) ? t.createdById : trash.ownerId,
             createdAt: new Date(t.createdAt),
           })),
@@ -151,42 +156,38 @@ export async function purgeOldTrash() {
   });
 }
 
-export async function quickAddTodo(listId: string, formData: FormData): Promise<{ error?: string }> {
-  const tr = await getT();
-  const user = await requirePermission("aufgaben.anlegen");
-  const title = z.string().trim().min(1).max(200).safeParse(formData.get("title"));
-  if (!title.success) return { error: tr("Bitte einen Titel eingeben.") };
-  if (!(await editableList(listId, user))) return { error: tr("Keine Berechtigung für diese Liste.") };
-  const dup = await todoDuplicateError(tr, listId, title.data);
-  if (dup) return { error: dup };
-  const todo = await db.todo.create({ data: { title: title.data, listId, createdById: user.id } });
-  await logActivity({ actor: user, action: "angelegt", area: "aufgaben", title: todo.title, targetId: todo.id });
-  revalidatePath("/aufgaben");
-  return {};
-}
-
 const createSchema = z.object({
   title: z.string().trim().min(1, "Bitte einen Titel eingeben.").max(200),
   notes: z.string().trim().max(5000).optional(),
   status: statusEnum,
   priority: priorityEnum,
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein Fälligkeitsdatum wählen."),
-  assigneeId: z.string().optional(),
 });
 
-/** Neue Aufgabe mit allen Details (Pflicht: Titel, Priorität, Fälligkeit). */
-export async function createTodo(listId: string, _: FormState, formData: FormData): Promise<FormState> {
+/** Hinweis nach dem Speichern, wenn Zuständige automatisch Zugriff auf die Liste bekommen haben (oder nicht). */
+function assignNote(tr: Tr, r: { granted: string[]; skipped: string[] }) {
+  if (r.skipped.length)
+    return tr("Nicht zugewiesen (kein Zugriff auf die Liste und du darfst nicht freigeben): {names}", { names: r.skipped.join(", ") });
+  if (r.granted.length) return tr("Die Liste wurde für {names} freigegeben.", { names: r.granted.join(", ") });
+  return "";
+}
+
+/**
+ * Neue Aufgabe mit allen Details (Pflicht: Titel, Priorität, Fälligkeit).
+ * fixedListId = null: die Liste kommt aus dem Formular (Gesamtübersicht „Alle Listen“).
+ */
+export async function createTodo(fixedListId: string | null, _: FormState, formData: FormData): Promise<FormState> {
   const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const d = parsed.data;
+  const listId = fixedListId ?? String(formData.get("listId") ?? "");
+  if (!listId) return { error: tr("Bitte eine Liste wählen.") };
   if (!(await editableList(listId, user))) return { error: tr("Keine Berechtigung für diese Liste.") };
   const dup = await todoDuplicateError(tr, listId, d.title);
   if (dup) return { error: dup };
-  let assigneeId: string | null = d.assigneeId || null;
-  if (assigneeId && !(await db.todoList.findFirst({ where: { id: listId, ...listVisibleTo(assigneeId) } })))
-    assigneeId = null;
+  const assigned = await resolveAssignees(user, listId, assigneeIdsFromForm(formData));
   const todo = await db.todo.create({
     data: {
       title: d.title,
@@ -194,7 +195,7 @@ export async function createTodo(listId: string, _: FormState, formData: FormDat
       status: d.status,
       priority: d.priority,
       dueDate: new Date(d.dueDate),
-      assigneeId,
+      assignees: { create: assigned.ids.map((userId) => ({ userId })) },
       listId,
       createdById: user.id,
       completedAt: d.status === "ERLEDIGT" ? new Date() : null,
@@ -203,7 +204,7 @@ export async function createTodo(listId: string, _: FormState, formData: FormDat
   await logActivity({ actor: user, action: "angelegt", area: "aufgaben", title: todo.title, targetId: todo.id });
   revalidatePath("/aufgaben");
   revalidatePath("/");
-  return { message: tr("Aufgabe angelegt.") };
+  return { message: [tr("Aufgabe angelegt."), assignNote(tr, assigned)].filter(Boolean).join(" ") };
 }
 
 /**
@@ -290,12 +291,9 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
   const dup = await todoDuplicateError(tr, d.listId, d.title, todoId);
   if (dup) return { error: dup };
 
-  // Zuständige Person muss Zugriff auf die Liste haben
-  let assigneeId: string | null = d.assigneeId || null;
-  if (assigneeId) {
-    const ok = await db.todoList.findFirst({ where: { id: d.listId, ...listVisibleTo(assigneeId) } });
-    if (!ok) assigneeId = null;
-  }
+  // Zuständige ohne Zugriff auf die Liste bekommen automatisch eine Freigabe
+  const assigned = await resolveAssignees(user, d.listId, assigneeIdsFromForm(formData));
+  if (assigned.skipped.length) return { error: assignNote(tr, assigned) };
 
   const documents = formData.has("hasDocuments")
     ? await documentIdsFromForm(user, formData, { todos: { some: { id: todoId } } })
@@ -310,7 +308,7 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
       status: d.status,
       priority: d.priority,
       dueDate: d.dueDate ? new Date(d.dueDate) : null,
-      assigneeId,
+      assignees: setAssignees(assigned.ids),
       listId: d.listId,
       completedAt: d.status === "ERLEDIGT" ? (todo.completedAt ?? new Date()) : null,
     },
@@ -318,7 +316,9 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
   if (documents) await grantAttachmentAccess(user, documents.map((x) => x.id), await listMembers(d.listId));
   await logActivity({ actor: user, action: "geaendert", area: "aufgaben", title: d.title, targetId: todoId });
   revalidatePath("/aufgaben");
-  redirect(`/aufgaben?liste=${d.listId}`);
+  revalidatePath("/");
+  const back = formData.get("zurueck");
+  redirect(back === "alle" ? "/aufgaben?liste=alle" : `/aufgaben?liste=${d.listId}`);
 }
 
 export async function deleteTodo(todoId: string) {
