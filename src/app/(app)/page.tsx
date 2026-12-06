@@ -14,7 +14,7 @@ export default async function Dashboard() {
   const tr = await getT();
   const user = await requireUser();
   const now = new Date();
-  const { layout, hidden, available, widgets } = await loadDashboard(user, now);
+  const { layout, hidden, available, reports, widgets } = await loadDashboard(user, now);
   const simple = !available.includes("zahlen");
 
   return (
@@ -24,6 +24,7 @@ export default async function Dashboard() {
         layout={layout}
         hidden={hidden}
         available={available}
+        reports={reports}
         heading={
           <div>
             <LiveClock serverNow={now.getTime()} className="text-sm text-muted" />

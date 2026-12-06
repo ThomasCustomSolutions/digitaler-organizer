@@ -69,7 +69,14 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(B + '/aufgaben?filter=niemand');
     if (await page.getByRole('link', { name: 'Auto zum TÜV' }).count()) throw new Error('assigned task in "Nicht zugewiesen"');
     await page.getByRole('link', { name: 'Wocheneinkauf' }).waitFor();
+    // Filter bleibt nach einem Seitenwechsel erhalten (Cookie)
+    await page.waitForFunction(() => document.cookie.includes('aufgaben-filter=niemand'));
+    await page.goto(B + '/kontakte');
     await page.goto(B + '/aufgaben');
+    await page.getByRole('link', { name: 'Wocheneinkauf' }).waitFor();
+    if (await page.getByRole('link', { name: 'Auto zum TÜV' }).count()) throw new Error('filter not kept after page change');
+    await page.goto(B + '/aufgaben?filter=alle');
+    await page.getByRole('link', { name: 'Auto zum TÜV' }).waitFor();
     await page.getByRole('link', { name: 'Wocheneinkauf' }).click();
     await page.waitForURL('**/aufgaben/*');
     await page.selectOption('select[name=status]', 'IN_ARBEIT');
@@ -236,6 +243,9 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.getByRole('link', { name: 'Zurück' }).click();
     await page.waitForURL(/kalender\/c/);
     await page.getByRole('link', { name: 'Protokoll öffnen' }).waitFor();
+    // Protokoll liegt unter „Für alle“
+    await page.goto(B + '/dokumente?ordner=fueralle');
+    await page.locator('main').getByText(/Protokoll Monatsrunde/).first().waitFor();
     await page.goto(B + '/auswertungen?termine=oeffentlich');
     await page.getByRole('link', { name: /Öffentlich/ }).waitFor();
   });
@@ -255,6 +265,33 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('main').getByRole('button', { name: 'CSV' }).first().click()]);
     const csv = fs.readFileSync(await dl.path(), 'utf8');
     if (!csv.startsWith('\uFEFFZuständige Person;Anzahl;Anteil')) throw new Error('csv head: ' + csv.slice(0, 60));
+  });
+  await step('dashboard custom report widget', async () => {
+    await page.goto(B + '/');
+    await page.getByRole('button', { name: 'Anpassen' }).click();
+    await page.getByRole('dialog').getByRole('checkbox', { name: 'Offen je Person' }).check();
+    await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+    const sec = page.locator('section[data-widget^="bericht:"]');
+    await sec.getByRole('heading', { name: 'Offen je Person' }).waitFor();
+    await page.getByRole('button', { name: 'Anordnen' }).click();
+    await sec.getByRole('radio', { name: 'K', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('section[data-widget^="bericht:"]')?.className.includes('lg:col-span-2'));
+    await page.getByRole('button', { name: 'Fertig' }).click();
+    await page.reload();
+    if (!(await sec.getAttribute('class')).includes('lg:col-span-2')) throw new Error('report widget size not saved');
+  });
+  await step('user management quick filter', async () => {
+    await page.goto(B + '/admin/nutzer');
+    await page.getByRole('button', { name: /^Nutzer\s*\d/ }).click();
+    await page.locator('main').getByText('Anna Beispiel').waitFor();
+    if (await page.locator('main li').filter({ hasText: 'Du' }).count()) throw new Error('admin shown under "Nutzer"');
+    await page.getByRole('button', { name: /^Alle\s*\d/ }).click();
+    await page.getByPlaceholder('Name, Benutzername, E-Mail, Firma …').fill('anna');
+    if ((await page.locator('main ul > li').count()) !== 1) throw new Error('search should leave one user');
+    if (!page.url().includes('q=anna')) throw new Error('search not in address');
+    await page.goto(B + '/admin/nutzer?filter=admin');
+    await page.locator('main').getByText('Thomas Muster').first().waitFor();
+    if (await page.locator('main').getByText('Anna Beispiel').count()) throw new Error('filter from address ignored');
   });
   await step('cron endpoint', async () => {
     const r1 = await page.request.get(B + '/api/cron/reminders');

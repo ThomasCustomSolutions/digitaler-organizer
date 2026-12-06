@@ -2,7 +2,7 @@
 
 import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
-import { useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Badge, cn } from "@/components/ui";
 import { priorityLabel, priorityTone, statusLabel } from "@/lib/todo-labels";
@@ -100,6 +100,25 @@ export function TodoTable({
   const custom = widths !== null;
   const columns = COLUMNS.filter((c) => showList || c.key !== "list");
   const widthOf = (k: Key) => widths?.[k] ?? FALLBACK_PX[k];
+  // Eigene Breiten: Tabelle füllt trotzdem die ganze Breite (z. B. bei eingeklappten Listen),
+  // die Titelspalte nimmt den Rest. Mindestbreite = Summe der sichtbaren Spalten, darunter wird gescrollt.
+  const [minWidth, setMinWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!widths) return;
+    const measure = () => {
+      let sum = 40; // Spalte mit dem Häkchen
+      for (const c of columns) {
+        const el = headRefs.current[c.key];
+        if (el && el.offsetParent !== null) sum += widths[c.key] ?? FALLBACK_PX[c.key];
+      }
+      setMinWidth(sum);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+    // columns hängt nur an showList
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [widths, showList]);
 
   /** Spaltenrand ziehen: Breite ändern, beim Loslassen für den Nutzer speichern */
   function startResize(e: ReactPointerEvent<HTMLSpanElement>, key: Key) {
@@ -265,9 +284,9 @@ export function TodoTable({
       </div>
     <div className="hidden overflow-x-auto @min-[720px]:block">
       <table
-        style={custom ? { width: 1 } : undefined}
+        style={custom ? { minWidth } : undefined}
         className={cn(
-          custom ? "" : "w-full min-w-[720px] table-fixed",
+          custom ? "w-full table-fixed" : "w-full min-w-[720px] table-fixed",
           "border-separate border-spacing-0 overflow-hidden rounded-xl border border-border bg-surface text-sm",
         )}
       >
@@ -290,7 +309,7 @@ export function TodoTable({
                     headRefs.current[c.key] = el;
                   }}
                   style={
-                    custom
+                    custom && c.key !== "title"
                       ? { width: widthOf(c.key), minWidth: widthOf(c.key), maxWidth: widthOf(c.key) }
                       : undefined
                   }

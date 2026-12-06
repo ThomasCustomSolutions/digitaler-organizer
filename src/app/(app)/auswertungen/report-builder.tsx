@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BarChart3, BookmarkPlus, ChartPie, LineChart as LineIcon, Loader2, Table2, X } from "lucide-react";
-import { BarChart, ExportButtons, LineChart, PieChart } from "@/components/charts";
+import { ReportView } from "@/components/report-view";
 import { Button, Card, ErrorText, Input, Select, cn } from "@/components/ui";
-import { percent } from "@/lib/chart-export";
 import {
   DISPLAYS,
   EVENT_ROLES,
@@ -424,82 +423,5 @@ function GroupSelect({ groups, value, onChange }: { groups: { key: string; label
         </option>
       ))}
     </Select>
-  );
-}
-
-/** Ergebnis als Tabelle oder Diagramm, mit Gesamt, Hinweisen und Export */
-function ReportView({ result: r, display }: { result: ReportResult; display: ReportParams["als"] }) {
-  const tr = useT();
-  const format = (v: number) => (r.unit === "bytes" ? tr.bytes(v) : tr.num(v));
-  const empty = r.total === 0;
-  const items = r.rows.map((x) => ({ label: x.label, value: x.value }));
-  const kind = display === "linie" && !r.time ? "balken" : display;
-  // „Ohne Datum“ passt nicht auf die Zeitachse der Linie (steht in Tabelle und Gesamt)
-  const line = r.rows.filter((x) => x.key !== "__ohne__");
-  return (
-    <Card className="min-w-0 p-4">
-      <div className="mb-3 flex flex-wrap items-start gap-x-4 gap-y-1">
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">{r.title}</h2>
-          <p className="text-xs text-muted">{r.subtitle}</p>
-        </div>
-        <ExportButtons
-          spec={{
-            title: r.title,
-            subtitle: r.subtitle,
-            kind,
-            head: [r.groupLabel || r.title, r.valueLabel],
-            rows: (kind === "linie" ? line : r.rows).map((x) => ({ label: x.label, short: x.short, values: [x.value] })),
-            format,
-            footer: `${tr("Gesamt")}: ${format(r.total)}`,
-            notes: r.notes,
-            share: !r.time,
-            shareLabel: tr("Anteil"),
-          }}
-        />
-      </div>
-      {empty ? (
-        <p className="py-10 text-center text-sm text-muted">{tr("Keine Einträge für diese Auswahl.")}</p>
-      ) : kind === "tabelle" ? (
-        <div className="max-h-[32rem] overflow-auto rounded-lg border border-border">
-          <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 bg-surface-2">
-              <tr>
-                <th className="px-3 py-2 font-medium">{r.groupLabel || r.title}</th>
-                <th className="px-3 py-2 text-right font-medium">{r.valueLabel}</th>
-                {!r.time && <th className="px-3 py-2 text-right font-medium">{tr("Anteil")}</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {r.rows.map((x) => (
-                <tr key={x.key}>
-                  <td className="px-3 py-1.5">{x.label}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{format(x.value)}</td>
-                  {!r.time && <td className="px-3 py-1.5 text-right text-muted tabular-nums">{percent(x.value, r.rows.reduce((s, y) => s + y.value, 0), tr.intl)}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : kind === "torte" ? (
-        <PieChart items={items} unit={r.unit} valueLabel={r.valueLabel} />
-      ) : kind === "linie" ? (
-        <LineChart
-          labels={line.map((x) => x.short ?? x.label)}
-          longLabels={line.map((x) => x.label)}
-          series={[{ label: r.valueLabel, values: line.map((x) => x.value) }]}
-        />
-      ) : (
-        <BarChart items={items} unit={r.unit} valueLabel={r.valueLabel} />
-      )}
-      <p className="mt-3 text-sm font-medium">
-        {tr("Gesamt")}: <span className="tabular-nums">{format(r.total)}</span>
-      </p>
-      {r.notes.map((n) => (
-        <p key={n} className="mt-1 text-xs text-muted">
-          {n}
-        </p>
-      ))}
-    </Card>
   );
 }

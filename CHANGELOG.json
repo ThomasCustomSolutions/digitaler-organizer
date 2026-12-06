@@ -2,6 +2,18 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.26.0",
+      "date": "2026-12-07",
+      "title": { "de": "Nutzerverwaltung, Übersicht mit Auswertungen", "en": "User management, dashboard with reports" },
+      "items": [
+        { "de": "Übersicht: Gespeicherte eigene Auswertungen lassen sich unter „Anpassen“ in einer eigenen Spalte auswählen. Sie erscheinen als Bereich, sind verschiebbar und in Klein, Mittel und Groß einstellbar.", "en": "Dashboard: saved custom reports can be chosen in their own column under “Customize”. They appear as a section that can be moved and set to small, medium or large." },
+        { "de": "Nutzerverwaltung: Suchfeld, Schnellfilter (Administratoren, Nutzer, Gäste, gesperrt, eigene Rechte, Passwort offen, inaktiv) mit Anzahl, Sortierung und „zuletzt aktiv“ je Konto.", "en": "User management: search box, quick filters (administrators, users, guests, locked, custom permissions, password pending, inactive) with counts, sorting and “last active” per account." },
+        { "de": "Aufgaben: Liste und Filter bleiben erhalten, wenn man zwischendurch eine andere Seite öffnet.", "en": "Tasks: the list and filter stay selected when you open another page in between." },
+        { "de": "Aufgaben: Mit eingeklappten Listen nutzt auch die Tabelle die volle Breite, selbst mit eigenen Spaltenbreiten.", "en": "Tasks: with the lists collapsed, the table also uses the full width, even with custom column widths." },
+        { "de": "Meeting-Protokolle landen direkt unter Dokumente „Für alle“ statt in den eigenen Dokumenten.", "en": "Meeting minutes are filed directly under Documents “For everyone” instead of your own documents." }
+      ]
+    },
+    {
       "version": "1.25.0",
       "date": "2026-12-06",
       "title": { "de": "Eigene Auswertungen und Export", "en": "Custom reports and export" },

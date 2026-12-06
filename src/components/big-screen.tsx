@@ -6,9 +6,9 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Maximize, Minimize, X } from "lucide-react";
 import { buttonClass, cn } from "@/components/ui";
-import type { Size, Widget } from "@/lib/dashboard";
+import type { Size, WidgetKey } from "@/lib/dashboard";
 
-type Item = { key: Widget; size: Size; node: ReactNode };
+type Item = { key: WidgetKey; size: Size; node: ReactNode };
 
 const REFRESH_MS = 60_000;
 

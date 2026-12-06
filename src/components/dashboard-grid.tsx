@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, GripVertical, LayoutGrid, Maximize, X } from "lucide-react";
 import { useMinuteRefresh } from "@/components/live-clock";
 import { Button, cn } from "@/components/ui";
-import { SIZES, widgetLabel, type LayoutItem, type Size, type Widget } from "@/lib/dashboard";
+import { SIZES, type LayoutItem, type Size, type Widget, type WidgetKey } from "@/lib/dashboard";
 import { hideDashboardWidget, saveDashboardLayout } from "@/app/(app)/einstellungen/actions";
 import { DashboardCustomizer } from "@/components/dashboard-customizer";
 
@@ -17,7 +17,7 @@ const SPAN: Record<Size, string> = {
   l: "md:col-span-2 lg:col-span-6",
 };
 
-type Item = { key: Widget; size: Size; node: ReactNode };
+type Item = { key: WidgetKey; size: Size; label: string; node: ReactNode };
 
 /**
  * Bereiche der Übersicht. Über „Anordnen“ lassen sie sich mit Maus oder Finger am Griff
@@ -30,6 +30,7 @@ export function DashboardGrid({
   heading,
   hidden,
   available,
+  reports,
 }: {
   items: Item[];
   /** Vollständiges gespeichertes Layout, damit ausgeblendete Bereiche ihren Platz behalten */
@@ -38,22 +39,27 @@ export function DashboardGrid({
   /** Ausgeblendete und verfügbare Bereiche (für „Anpassen“) */
   hidden: Widget[];
   available: Widget[];
+  /** Gespeicherte eigene Auswertungen, die sich auf die Übersicht holen lassen */
+  reports: { id: string; name: string }[];
 }) {
   const tr = useT();
   const router = useRouter();
+  // Namen der Bereiche (feste schon übersetzt, Auswertungen mit ihrem gespeicherten Namen)
+  const labels = new Map(items.map((i) => [i.key, i.label]));
+  const labelOf = (k: WidgetKey) => labels.get(k) ?? k;
   const [editing, setEditing] = useState(false);
   const [order, setOrder] = useState(() => items.map((i) => i.key));
-  const [sizes, setSizes] = useState(() => Object.fromEntries(items.map((i) => [i.key, i.size])) as Record<Widget, Size>);
-  const [dragging, setDragging] = useState<Widget | null>(null);
+  const [sizes, setSizes] = useState(() => Object.fromEntries(items.map((i) => [i.key, i.size])) as Record<WidgetKey, Size>);
+  const [dragging, setDragging] = useState<WidgetKey | null>(null);
   const [announce, setAnnounce] = useState("");
   const [, startTransition] = useTransition();
-  const focusKey = useRef<Widget | null>(null);
-  const [over, setOver] = useState<Widget | null>(null);
+  const focusKey = useRef<WidgetKey | null>(null);
+  const [over, setOver] = useState<WidgetKey | null>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
-  const grips = useRef(new Map<Widget, HTMLButtonElement>());
+  const grips = useRef(new Map<WidgetKey, HTMLButtonElement>());
   // Per X ausgeblendet, Server-Antwort steht evtl. noch aus
-  const [removed, setRemoved] = useState<Widget[]>([]);
-  const pending = useRef(new Set<Widget>());
+  const [removed, setRemoved] = useState<WidgetKey[]>([]);
+  const pending = useRef(new Set<WidgetKey>());
 
   // Daten jede Minute neu laden (nur bei sichtbarem Tab, nicht beim Anordnen)
   const refresh = useCallback(() => router.refresh(), [router]);
@@ -72,7 +78,7 @@ export function DashboardGrid({
   if (sig !== prevSig) {
     setPrevSig(sig);
     setOrder(items.map((i) => i.key));
-    setSizes(Object.fromEntries(items.map((i) => [i.key, i.size])) as Record<Widget, Size>);
+    setSizes(Object.fromEntries(items.map((i) => [i.key, i.size])) as Record<WidgetKey, Size>);
   }
 
   // Nach dem Verschieben per Tastatur den Fokus auf dem Griff halten
@@ -81,7 +87,7 @@ export function DashboardGrid({
     focusKey.current = null;
   }, [order]);
 
-  function persist(nextOrder: Widget[], nextSizes: Record<Widget, Size>) {
+  function persist(nextOrder: WidgetKey[], nextSizes: Record<WidgetKey, Size>) {
     // Sichtbare Bereiche in neuer Reihenfolge in die Plätze der sichtbaren einsetzen
     const queue = [...nextOrder];
     const full = layout.map((l) => {
@@ -95,7 +101,7 @@ export function DashboardGrid({
     });
   }
 
-  function move(key: Widget, to: number, keyboard = false) {
+  function move(key: WidgetKey, to: number, keyboard = false) {
     const from = order.indexOf(key);
     to = Math.max(0, Math.min(order.length - 1, to));
     if (from === to) return order;
@@ -104,22 +110,22 @@ export function DashboardGrid({
     next.splice(to, 0, key);
     if (keyboard) {
       focusKey.current = key;
-      setAnnounce(tr("{v0}: Position {v1} von {length}", { v0: tr(widgetLabel(key)), v1: to + 1, length: next.length }));
+      setAnnounce(tr("{v0}: Position {v1} von {length}", { v0: labelOf(key), v1: to + 1, length: next.length }));
       persist(next, sizes);
     }
     setOrder(next);
     return next;
   }
 
-  function resize(key: Widget, size: Size) {
+  function resize(key: WidgetKey, size: Size) {
     const next = { ...sizes, [key]: size };
     setSizes(next);
-    setAnnounce(`${tr(widgetLabel(key))}: ${tr(SIZES.find((s) => s.key === size)!.label)}`);
+    setAnnounce(`${labelOf(key)}: ${tr(SIZES.find((s) => s.key === size)!.label)}`);
     persist(order, next);
   }
 
   // Ziehen mit Maus, Finger oder Stift (Pointer-Events, Griff hat touch-action: none)
-  function onPointerDown(e: React.PointerEvent<HTMLButtonElement>, key: Widget) {
+  function onPointerDown(e: React.PointerEvent<HTMLButtonElement>, key: WidgetKey) {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragging(key);
@@ -134,14 +140,14 @@ export function DashboardGrid({
     const target = document
       .elementsFromPoint(e.clientX, e.clientY)
       .map((el) => (el as HTMLElement).closest<HTMLElement>("[data-widget]"))
-      .find(Boolean)?.dataset.widget as Widget | undefined;
+      .find(Boolean)?.dataset.widget as WidgetKey | undefined;
     // Über einer Lücke zwischen zwei Bereichen das letzte Ziel behalten
     if (target) setOver(target === dragging ? null : target);
   }
   function onPointerUp() {
     if (!dragging) return;
     const next = over ? move(dragging, order.indexOf(over)) : order;
-    setAnnounce(tr("{v0}: Position {v1} von {length}", { v0: tr(widgetLabel(dragging)), v1: next.indexOf(dragging) + 1, length: next.length }));
+    setAnnounce(tr("{v0}: Position {v1} von {length}", { v0: labelOf(dragging), v1: next.indexOf(dragging) + 1, length: next.length }));
     setDragging(null);
     setOver(null);
     if (over) persist(next, sizes);
@@ -156,10 +162,10 @@ export function DashboardGrid({
     router.push("/big-screen");
   }
 
-  function remove(key: Widget) {
+  function remove(key: WidgetKey) {
     setRemoved((r) => [...r, key]);
     pending.current.add(key);
-    setAnnounce(tr("{v0} ausgeblendet. Über „Anpassen“ holst du ihn zurück.", { v0: tr(widgetLabel(key)) }));
+    setAnnounce(tr("{v0} ausgeblendet. Über „Anpassen“ holst du ihn zurück.", { v0: labelOf(key) }));
     startTransition(async () => {
       try {
         await hideDashboardWidget(key);
@@ -192,7 +198,12 @@ export function DashboardGrid({
             {editing ? <Check className="size-4" /> : <LayoutGrid className="size-4" />} {editing ? tr("Fertig") : tr("Anordnen")}
           </Button>
           {/* Per X ausgeblendete Bereiche gelten sofort als ausgeblendet, auch bevor der Server geantwortet hat */}
-          <DashboardCustomizer hidden={[...new Set([...hidden, ...removed])]} available={available} />
+          <DashboardCustomizer
+            hidden={[...new Set([...hidden, ...removed])] as Widget[]}
+            available={available}
+            reports={reports}
+            shownReports={order.filter((k) => k.startsWith("bericht:") && !removed.includes(k)).map((k) => k.slice("bericht:".length))}
+          />
         </div>
       </div>
 
@@ -205,8 +216,8 @@ export function DashboardGrid({
           className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-[140%] rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-text shadow-lg"
           style={{ left: pos.x, top: pos.y }}
         >
-          {tr(widgetLabel(dragging))}
-          {over && ` ${order.indexOf(over) < order.indexOf(dragging) ? tr("vor") : tr("hinter")} „${tr(widgetLabel(over))}“`}
+          {labelOf(dragging)}
+          {over && ` ${order.indexOf(over) < order.indexOf(dragging) ? tr("vor") : tr("hinter")} „${labelOf(over)}“`}
         </div>
       )}
       <p className="sr-only" aria-live="polite">
@@ -227,7 +238,7 @@ export function DashboardGrid({
             <section
               key={key}
               data-widget={key}
-              aria-label={tr(widgetLabel(key))}
+              aria-label={labelOf(key)}
               className={cn(
                 "@container relative flex min-w-0 flex-col",
                 SPAN[size],
@@ -245,7 +256,7 @@ export function DashboardGrid({
                       else grips.current.delete(key);
                     }}
                     className="grid size-9 shrink-0 cursor-grab touch-none place-items-center rounded-lg border border-border bg-surface text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing"
-                    aria-label={tr("{v0} verschieben, Position {v1} von {length}. Pfeiltasten zum Verschieben.", { v0: tr(widgetLabel(key)), v1: i + 1, length: order.length })}
+                    aria-label={tr("{v0} verschieben, Position {v1} von {length}. Pfeiltasten zum Verschieben.", { v0: labelOf(key), v1: i + 1, length: order.length })}
                     onPointerDown={(e) => onPointerDown(e, key)}
                     onKeyDown={(e) => {
                       const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
@@ -258,8 +269,8 @@ export function DashboardGrid({
                   >
                     <GripVertical className="size-5" />
                   </button>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{tr(widgetLabel(key))}</span>
-                  <div role="radiogroup" aria-label={tr("Größe von {v0}", { v0: tr(widgetLabel(key)) })} className="flex shrink-0 rounded-lg border border-border bg-surface p-0.5">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{labelOf(key)}</span>
+                  <div role="radiogroup" aria-label={tr("Größe von {v0}", { v0: labelOf(key) })} className="flex shrink-0 rounded-lg border border-border bg-surface p-0.5">
                     {SIZES.map((s) => (
                       <button
                         key={s.key}
@@ -281,7 +292,7 @@ export function DashboardGrid({
                     type="button"
                     onClick={() => remove(key)}
                     title={tr("Ausblenden (zurück über „Anpassen“)")}
-                    aria-label={tr("{v0} ausblenden", { v0: tr(widgetLabel(key)) })}
+                    aria-label={tr("{v0} ausblenden", { v0: labelOf(key) })}
                     className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-danger text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-danger"
                   >
                     <X className="size-4" strokeWidth={2.5} />

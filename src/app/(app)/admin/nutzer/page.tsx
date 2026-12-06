@@ -10,6 +10,10 @@ import { Avatar } from "@/components/user-menu";
 import { hasRealEmail } from "@/lib/login-name";
 import { dismissPasswordRequest, loadDemoData, removeUser, toggleBan } from "./actions";
 import { CreateUserForm, ResetPasswordForm, RoleSelect } from "./forms";
+import { UserFilter, type UserRow } from "./user-filter";
+import { USER_FILTERS, type UserFilterKey } from "@/lib/user-filters";
+
+const INACTIVE_DAYS = 30;
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -19,15 +23,21 @@ export async function generateMetadata() {
 export default async function UsersPage({ searchParams }: PageProps<"/admin/nutzer">) {
   const tr = await getT();
   const me = await requireAdmin();
-  const { demo } = await searchParams;
+  const { demo, q, filter, sortierung } = await searchParams;
   const users = await db.user.findMany({ orderBy: { createdAt: "asc" } });
   const requests = users.filter((u) => u.passwordRequestedAt);
+  // Zuletzt aktiv = jüngste Sitzung (wird bei jeder Nutzung aufgefrischt)
+  const lastSeen = new Map(
+    (await db.session.groupBy({ by: ["userId"], _max: { updatedAt: true } })).map((g) => [g.userId, g._max.updatedAt]),
+  );
+  const inactiveBefore = new Date().getTime() - INACTIVE_DAYS * 24 * 60 * 60 * 1000;
+  const admins = users.filter((u) => u.role === "admin").length;
 
   return (
     <>
       <PageHeader
         title={tr("Nutzerverwaltung")}
-        description={tr("Konten, Rollen und Rechte verwalten")}
+        description={`${tr("Konten, Rollen und Rechte verwalten")} · ${users.length} ${users.length === 1 ? tr("Konto") : tr("Konten")}${admins ? ` · ${admins} ${admins === 1 ? tr("Admin") : tr("Admins")}` : ""}`}
         primary={
           <TriggerButton event="neuer-nutzer">
             <Plus className="size-4" /> {tr("Neuer Nutzer")}
@@ -64,12 +74,23 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
         <CreateUserForm />
       </div>
 
-      <Card>
-        <ul className="divide-y divide-border">
-          {users.map((u) => {
+      <UserFilter
+        initial={{
+          q: typeof q === "string" ? q : "",
+          filter: typeof filter === "string" && filter in USER_FILTERS ? (filter as UserFilterKey) : "alle",
+          sort: sortierung === "neu" || sortierung === "aktiv" ? sortierung : "name",
+        }}
+        rows={users.map((u) => {
             const self = u.id === me.id;
-            return (
-              <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            const seen = lastSeen.get(u.id) ?? null;
+            const tags: UserFilterKey[] = [u.role === "admin" ? "admin" : u.role === "guest" ? "guest" : "user"];
+            if (u.banned) tags.push("gesperrt");
+            if (u.customPermissions && u.role !== "admin") tags.push("rechte");
+            if (u.passwordRequestedAt || u.mustChangePassword) tags.push("passwort");
+            if (u.nameNeedsReview) tags.push("pruefen");
+            if (!seen || seen.getTime() < inactiveBefore) tags.push("inaktiv");
+            const node = (
+              <div className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar name={u.name} className="size-10 text-sm" />
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
@@ -90,7 +111,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                   </p>
                   <p className="truncate text-sm text-muted">
                     {[u.username, hasRealEmail(u.email) ? u.email : tr("keine E-Mail")].filter(Boolean).join(" · ")} {tr("· seit")}{" "}
-                    {tr.fmt(u.createdAt, "d.M.yyyy")}
+                    {tr.fmt(u.createdAt, "d.M.yyyy")} ·{" "}
+                    {seen ? tr("zuletzt aktiv {when}", { when: tr.relativeDay(seen) }) : tr("noch nie angemeldet")}
                   </p>
                 </div>
                 {!self && (
@@ -118,11 +140,19 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                     </form>
                   </div>
                 )}
-              </li>
+              </div>
             );
-          })}
-        </ul>
-      </Card>
+            return {
+              id: u.id,
+              name: u.name,
+              text: [u.name, u.username, hasRealEmail(u.email) ? u.email : "", u.company, u.position].filter(Boolean).join(" ").toLowerCase(),
+              tags,
+              createdAt: u.createdAt.getTime(),
+              lastSeen: seen?.getTime() ?? 0,
+              node,
+            } satisfies UserRow;
+        })}
+      />
       <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <p className="font-medium">{tr("Demodaten")}</p>

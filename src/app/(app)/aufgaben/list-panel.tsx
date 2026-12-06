@@ -1,12 +1,24 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useT } from "@/components/i18n-provider";
 import { cn } from "@/components/ui";
+import { TODO_FILTER_COOKIE, TODO_LIST_COOKIE } from "@/lib/todo-prefs";
 
 /** Cookie mit dem Zustand; die Aufgabenseite liest ihn (gleicher Name dort), damit nichts springt */
 const LIST_PANEL_COOKIE = "aufgaben-listen";
+
+
+/** Merkt sich Liste und Filter, damit sie nach einem Seitenwechsel (z. B. Kontakte → Aufgaben) noch gelten */
+export function RememberTodoView({ list, filter }: { list: string; filter: string }) {
+  useEffect(() => {
+    const opts = `; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+    document.cookie = `${TODO_LIST_COOKIE}=${encodeURIComponent(list)}${opts}`;
+    document.cookie = `${TODO_FILTER_COOKIE}=${encodeURIComponent(filter)}${opts}`;
+  }, [list, filter]);
+  return null;
+}
 
 const Ctx = createContext<{ collapsed: boolean; toggle: () => void }>({
   collapsed: false,

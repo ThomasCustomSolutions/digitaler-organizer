@@ -28,6 +28,7 @@ export async function saveReport(name: string, params: ReportParams, id?: string
   const next = exists ? list.map((r) => (r.id === newId ? entry : r)) : [...list, entry];
   await db.user.update({ where: { id: user.id }, data: { savedReports: next } });
   revalidatePath("/auswertungen");
+  revalidatePath("/");
   return { id: newId };
 }
 
@@ -39,4 +40,5 @@ export async function deleteReport(id: string) {
     data: { savedReports: parseSavedReports(me?.savedReports).filter((r) => r.id !== id) },
   });
   revalidatePath("/auswertungen");
+  revalidatePath("/");
 }

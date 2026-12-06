@@ -14,7 +14,6 @@ import { logActivity } from "@/server/activity";
 import { checkRoom, roomBookings } from "@/server/rooms";
 import { canSeeEvent, canSee } from "@/server/access";
 import { can } from "@/lib/session";
-import { ensureFolderPath } from "@/server/folders";
 import { saveUpload } from "@/server/documents";
 import { occurrencesBetween } from "@/lib/recurrence";
 
@@ -136,8 +135,8 @@ export async function roomAvailability(startIso: string, endIso: string, exclude
 }
 
 /**
- * „Protokoll anlegen“: legt ein vorausgefülltes Protokoll (Markdown) im Ordner
- * Protokolle/<Jahr> an, hängt es an den Termin und öffnet es zum Bearbeiten.
+ * „Protokoll anlegen“: legt ein vorausgefülltes Protokoll (Markdown) unter
+ * Dokumente „Für alle“ an (für alle mit Dokumente-Leserecht sichtbar), hängt es an den Termin und öffnet es zum Bearbeiten.
  * Gibt es für dieses Vorkommen schon eins, wird das vorhandene geöffnet.
  */
 export async function createMinutesDocument(eventId: string, occurrence: string) {
@@ -187,15 +186,13 @@ export async function createMinutesDocument(eventId: string, occurrence: string)
     `## ${tr("Nächster Termin")}\n\n`;
   const safeTitle = e.title.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 120);
   const name = `${tr("Protokoll")} ${safeTitle} ${tr.fmt(occ.start, "yyyy-MM-dd")}.md`;
-  const folderId = await ensureFolderPath(user.id, `${tr("Protokolle")}/${tr.fmt(occ.start, "yyyy")}`);
   const doc = await saveUpload(user, new File([text], name, { type: "text/markdown" }), {
-    folderId,
+    forAll: true,
     tags: [tr("protokoll").toLowerCase()],
     mimeType: "text/markdown",
   });
   await db.document.update({ where: { id: doc.id }, data: { description: tr("Protokoll zum Termin „{title}“ am {date}", { title: e.title, date: tr.fmt(occ.start, "d.M.yyyy") }) } });
   await db.event.update({ where: { id: e.id }, data: { documents: { connect: { id: doc.id } } } });
-  await grantAttachmentAccess(user, [doc.id], await eventParticipants(e.id));
   await db.eventMinutes.upsert({
     where: { eventId_occurrence: { eventId: e.id, occurrence: occ.start } },
     create: { eventId: e.id, occurrence: occ.start, doneBy: user.name, documentId: doc.id },

@@ -20,7 +20,8 @@ import { NewListForm } from "./new-list-form";
 import { ListTitle } from "./list-title";
 import { TriggerButton } from "@/components/trigger-button";
 import { cookies } from "next/headers";
-import { ListPanelLayout, ListPanelToggle } from "./list-panel";
+import { ListPanelLayout, ListPanelToggle, RememberTodoView } from "./list-panel";
+import { TODO_FILTER_COOKIE, TODO_LIST_COOKIE } from "@/lib/todo-prefs";
 import { assigneeInclude, assigneeNames } from "@/server/todo-assignees";
 
 export async function generateMetadata() {
@@ -52,7 +53,12 @@ export default async function TodosPage({
 }: PageProps<"/aufgaben">) {
   const tr = await getT();
   const user = await requirePermission("aufgaben.sehen");
-  const { liste, ansicht, filter: rawFilter, geloescht, neu } = await searchParams;
+  const params = await searchParams;
+  const { ansicht, geloescht, neu } = params;
+  // Ohne Liste/Filter in der Adresse (z. B. über das Menü) gelten die zuletzt gewählten
+  const jar = await cookies();
+  const liste = params.liste ?? jar.get(TODO_LIST_COOKIE)?.value;
+  const rawFilter = params.filter ?? jar.get(TODO_FILTER_COOKIE)?.value;
   // Ohne Angabe in der Adresse gilt die zuletzt gewählte Ansicht des Nutzers
   const prefs = await db.user.findUnique({
     where: { id: user.id },
@@ -200,16 +206,16 @@ export default async function TodosPage({
   const shown = views.filter(matches[filter]);
   const listParam = current ? current.id : ALL;
   const filterHref = (f: FilterKey) =>
-    `/aufgaben?liste=${listParam}${board ? "&ansicht=board" : ""}${f === "alle" ? "" : `&filter=${f}`}`;
+    `/aufgaben?liste=${listParam}${board ? "&ansicht=board" : ""}&filter=${f}`;
   const viewHref = (b: boolean) =>
-    `/aufgaben?liste=${listParam}&ansicht=${b ? "board" : "liste"}${filter === "alle" ? "" : `&filter=${filter}`}`;
+    `/aufgaben?liste=${listParam}&ansicht=${b ? "board" : "liste"}&filter=${filter}`;
   // Rücksprung aus den Aufgabendetails: genau diese Ansicht (Liste, Tabelle/Board, Filter)
   const linkQuery = `?zurueck=${encodeURIComponent(
-    `/aufgaben?liste=${listParam}&ansicht=${board ? "board" : "liste"}${filter === "alle" ? "" : `&filter=${filter}`}`,
+    `/aufgaben?liste=${listParam}&ansicht=${board ? "board" : "liste"}&filter=${filter}`,
   )}`;
   // Filter bleibt beim Wechsel der Liste erhalten (z. B. „Überfällig“ von der Übersicht aus)
   const listHref = (id: string) =>
-    `/aufgaben?liste=${id}${board ? "&ansicht=board" : ""}${filter === "alle" ? "" : `&filter=${filter}`}`;
+    `/aufgaben?liste=${id}${board ? "&ansicht=board" : ""}&filter=${filter}`;
 
   // Papierkorb: eigene gelöschte Listen (Admins sehen alle)
   const trash = await db.todoListTrash.findMany({
@@ -242,7 +248,7 @@ export default async function TodosPage({
   const allOverdue = [...overdueByList.values()].reduce((a, b) => a + b, 0);
   const doneCount = views.filter((v) => v.status === "ERLEDIGT").length;
   // Listenbereich am PC ein-/ausgeblendet (Cookie aus ListPanelLayout)
-  const listsCollapsed = (await cookies()).get("aufgaben-listen")?.value === "zu";
+  const listsCollapsed = jar.get("aufgaben-listen")?.value === "zu";
 
   return (
     <>
@@ -271,6 +277,7 @@ export default async function TodosPage({
         </div>
       )}
 
+      <RememberTodoView list={listParam} filter={filter} />
       <ListPanelLayout
         initialCollapsed={listsCollapsed}
         lists={

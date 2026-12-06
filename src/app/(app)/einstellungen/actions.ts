@@ -12,7 +12,8 @@ import { sendPush } from "@/server/push";
 import { isNewsTopic } from "@/lib/news";
 import { findPlace } from "@/server/weather";
 import { logActivity } from "@/server/activity";
-import { WIDGETS, isWidget, normalizeHidden, normalizeLayout } from "@/lib/dashboard";
+import { WIDGETS, isReportWidget, isWidget, normalizeHidden, normalizeLayout, reportIdOf, reportWidgetKey, type LayoutItem } from "@/lib/dashboard";
+import { parseSavedReports } from "@/lib/reports";
 import type { FormState } from "@/app/(auth)/actions";
 import { generateKey } from "@/server/api/core";
 import { saveProfile } from "@/server/profile";
@@ -147,7 +148,15 @@ export async function saveDashboard(_: FormState, formData: FormData): Promise<F
   const user = await requireUser();
   const shown = new Set(formData.getAll("widget").map(String));
   const hidden = WIDGETS.map((w) => w.key).filter((k) => !shown.has(k));
-  await saveHidden(user.id, hidden);
+  // Eigene Auswertungen: angehakte kommen (falls neu) hinten mit Größe „Mittel“ dazu, die anderen fallen weg
+  const reports = new Set(formData.getAll("bericht").map((id) => reportWidgetKey(String(id))));
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { dashboardLayout: true, savedReports: true } });
+  const existing = new Set(parseSavedReports(me?.savedReports).map((r) => reportWidgetKey(r.id)));
+  // Formulare ohne Auswertungs-Auswahl (Marker „berichte“) lassen die Auswertungen unverändert
+  const touch = formData.has("berichte");
+  const layout = normalizeLayout(me?.dashboardLayout).filter((l) => !touch || !isReportWidget(l.key) || reports.has(l.key));
+  if (touch) for (const k of reports) if (existing.has(k) && !layout.some((l) => l.key === k)) layout.push({ key: k, size: "m" });
+  await db.user.update({ where: { id: user.id }, data: { dashboardHidden: hidden, dashboardLayout: normalizeLayout(layout) } });
   revalidatePath("/");
   revalidatePath("/big-screen");
   return { message: tr("Gespeichert.") };
@@ -165,6 +174,15 @@ async function saveHidden(userId: string, hidden: string[]) {
 /** Übersicht: einen Bereich über das rote X im Anordnen-Modus ausblenden (zurück über „Anpassen“). */
 export async function hideDashboardWidget(key: string) {
   const user = await requireUser();
+  if (isReportWidget(key)) {
+    // Auswertung: einfach aus dem Layout nehmen (zurück über „Anpassen“)
+    const me = await db.user.findUnique({ where: { id: user.id }, select: { dashboardLayout: true } });
+    const layout = normalizeLayout(me?.dashboardLayout).filter((l) => l.key !== key);
+    await db.user.update({ where: { id: user.id }, data: { dashboardLayout: layout } });
+    revalidatePath("/");
+    revalidatePath("/big-screen");
+    return;
+  }
   if (!isWidget(key)) return;
   const me = await db.user.findUnique({ where: { id: user.id }, select: { dashboardHidden: true, dashboardLayout: true } });
   const hidden = normalizeHidden(me?.dashboardHidden ?? [], me?.dashboardLayout);
@@ -177,7 +195,10 @@ export async function hideDashboardWidget(key: string) {
 /** Übersicht: Reihenfolge und Größe der Bereiche speichern (Ziehen, Tastatur, Größenwahl). */
 export async function saveDashboardLayout(layout: unknown) {
   const user = await requireUser();
-  await db.user.update({ where: { id: user.id }, data: { dashboardLayout: normalizeLayout(layout) } });
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { savedReports: true } });
+  const ids = new Set(parseSavedReports(me?.savedReports).map((r) => r.id));
+  const clean: LayoutItem[] = normalizeLayout(layout).filter((l) => !isReportWidget(l.key) || ids.has(reportIdOf(l.key)));
+  await db.user.update({ where: { id: user.id }, data: { dashboardLayout: clean } });
   revalidatePath("/");
   revalidatePath("/big-screen");
 }

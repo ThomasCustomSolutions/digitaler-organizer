@@ -23,7 +23,20 @@ export const SIZES = [
 export type Size = (typeof SIZES)[number]["key"];
 const isSize = (v: unknown): v is Size => v === "s" || v === "m" || v === "l";
 
-export type LayoutItem = { key: Widget; size: Size };
+/**
+ * Gespeicherte eigene Auswertungen als Bereich: Schlüssel „bericht:<id>“.
+ * Anders als die festen Bereiche sind sie nur sichtbar, solange sie im Layout stehen (Auswahl unter „Anpassen“).
+ */
+export type ReportWidget = `bericht:${string}`;
+export type WidgetKey = Widget | ReportWidget;
+export const REPORT_WIDGET_PREFIX = "bericht:";
+export const isReportWidget = (v: string): v is ReportWidget => /^bericht:[A-Za-z0-9_-]{1,40}$/.test(v);
+export const reportWidgetKey = (id: string): ReportWidget => `bericht:${id}`;
+export const reportIdOf = (k: ReportWidget) => k.slice(REPORT_WIDGET_PREFIX.length);
+/** Höchstens so viele Auswertungen gleichzeitig auf der Übersicht */
+export const MAX_REPORT_WIDGETS = 12;
+
+export type LayoutItem = { key: WidgetKey; size: Size };
 
 /**
  * Gespeichertes Layout (Reihenfolge + Größe) bereinigen: unbekannte Einträge fallen weg,
@@ -38,8 +51,10 @@ export function normalizeLayout(raw: unknown): LayoutItem[] {
     for (const it of raw) {
       const key = (it as { key?: unknown })?.key;
       const size = (it as { size?: unknown })?.size;
-      if (typeof key === "string" && isWidget(key) && !out.some((o) => o.key === key))
-        out.push({ key, size: isSize(size) ? size : WIDGETS.find((w) => w.key === key)!.size });
+      if (typeof key !== "string" || out.some((o) => o.key === key)) continue;
+      if (isWidget(key)) out.push({ key, size: isSize(size) ? size : WIDGETS.find((w) => w.key === key)!.size });
+      else if (isReportWidget(key) && out.filter((o) => isReportWidget(o.key)).length < MAX_REPORT_WIDGETS)
+        out.push({ key, size: isSize(size) ? size : "m" });
     }
     if (legacy) {
       const i = out.findIndex((o) => o.key === "tag");

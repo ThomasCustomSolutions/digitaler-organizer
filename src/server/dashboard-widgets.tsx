@@ -17,7 +17,10 @@ import { NewsCard, NewsCardSkeleton } from "@/components/news-card";
 import { DayCard, WeatherCard } from "@/components/day-card";
 import { UpcomingEvent } from "@/components/upcoming-event";
 import { PLACEHOLDER_DOMAIN } from "@/lib/login-name";
-import { AMOUNT, normalizeHidden, normalizeLayout, type LayoutItem, type Size, type Widget } from "@/lib/dashboard";
+import { AMOUNT, isReportWidget, normalizeHidden, normalizeLayout, reportIdOf, widgetLabel, type LayoutItem, type Size, type Widget, type WidgetKey } from "@/lib/dashboard";
+import { parseSavedReports, reportHref } from "@/lib/reports";
+import { runReport } from "@/server/reports";
+import { ReportView } from "@/components/report-view";
 
 export type DashboardData = {
   /** Gespeichertes Layout (alle Bereiche, auch ausgeblendete) */
@@ -25,8 +28,10 @@ export type DashboardData = {
   hidden: Widget[];
   /** Bereiche, die der Nutzer mit seinen Rechten haben kann */
   available: Widget[];
-  /** Gerenderte Bereiche in Layout-Reihenfolge (nur sichtbare), mit der gewählten Größe */
-  widgets: { key: Widget; size: Size; node: ReactNode }[];
+  /** Gespeicherte eigene Auswertungen (Auswahl unter „Anpassen“) */
+  reports: { id: string; name: string }[];
+  /** Gerenderte Bereiche in Layout-Reihenfolge (nur sichtbare), mit der gewählten Größe und Namen */
+  widgets: { key: WidgetKey; size: Size; label: string; node: ReactNode }[];
 };
 
 /**
@@ -44,8 +49,10 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
   const simple = !show.aufgaben && !show.kontakte && !show.dokumente;
   const me = await db.user.findUnique({
     where: { id: user.id },
-    select: { dashboardHidden: true, dashboardLayout: true, favoriteTeam: true, newsTopics: true, weatherCity: true },
+    select: { dashboardHidden: true, dashboardLayout: true, favoriteTeam: true, newsTopics: true, weatherCity: true, savedReports: true },
   });
+  const saved = parseSavedReports(me?.savedReports);
+  const savedById = new Map(saved.map((r) => [r.id, r]));
   const layout = normalizeLayout(me?.dashboardLayout);
   const hidden = normalizeHidden(me?.dashboardHidden ?? [], me?.dashboardLayout);
   const sizeOf = (w: Widget): Size => (big ? "l" : layout.find((l) => l.key === w)!.size);
@@ -317,8 +324,28 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     );
   }
 
-  const widgets = layout
-    .filter((l) => on(l.key) && nodes[l.key])
-    .map((l) => ({ key: l.key, size: l.size, node: nodes[l.key] }));
-  return { layout, hidden, available, widgets };
+  // Eigene Auswertungen: nur die, die im Layout stehen und noch gespeichert sind. Rechte prüft runReport.
+  const reportItems = layout.filter((l) => isReportWidget(l.key) && savedById.has(reportIdOf(l.key as `bericht:${string}`)));
+  const reportNodes = new Map(
+    await Promise.all(
+      reportItems.map(async (l) => {
+        const r = savedById.get(reportIdOf(l.key as `bericht:${string}`))!;
+        const result = await runReport(user, r.params);
+        const node = (
+          <ReportView result={result} display={r.params.als} name={r.name} href={reportHref(r.params, r.id)} compact={!big && l.size === "s"} />
+        );
+        return [l.key, { label: r.name, node }] as const;
+      }),
+    ),
+  );
+
+  const widgets = layout.flatMap((l): DashboardData["widgets"] => {
+    if (isReportWidget(l.key)) {
+      const r = reportNodes.get(l.key);
+      return r ? [{ key: l.key, size: l.size, label: r.label, node: r.node }] : [];
+    }
+    const key = l.key as Widget;
+    return on(key) && nodes[key] ? [{ key, size: l.size, label: tr(widgetLabel(key)), node: nodes[key] }] : [];
+  });
+  return { layout, hidden, available, reports: saved.map((r) => ({ id: r.id, name: r.name })), widgets };
 }
