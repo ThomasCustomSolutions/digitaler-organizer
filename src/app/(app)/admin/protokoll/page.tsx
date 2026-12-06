@@ -91,7 +91,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
     <div className="max-w-4xl">
       <PageHeader
         title={tr("Aktivitätsprotokoll")}
-        description={tr("Wer hat wann was geändert. Einträge werden {RETENTION_DAYS} Tage aufbewahrt.", { RETENTION_DAYS })}
+        description={tr("Wer hat wann was geändert · {RETENTION_DAYS} Tage aufbewahrt", { RETENTION_DAYS })}
       />
       <form className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]">
         <Select name="nutzer" defaultValue={userId ?? ""} aria-label={tr("Nutzer")}>

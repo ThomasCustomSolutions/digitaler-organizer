@@ -271,3 +271,18 @@ html.theme-fade *::after {
     animation: none;
   }
 }
+
+/* Popups: Hintergrund blendet weich ein (nur opacity, siehe Performance-Regeln) */
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+.modal-backdrop {
+  animation: modal-fade 0.15s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop {
+    animation: none;
+  }
+}

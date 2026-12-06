@@ -18,6 +18,8 @@ import { TodoTable } from "./todo-table";
 import { NewTodo } from "./new-todo-dialog";
 import { NewListForm } from "./new-list-form";
 import { TriggerButton } from "@/components/trigger-button";
+import { cookies } from "next/headers";
+import { ListPanelLayout, ListPanelToggle } from "./list-panel";
 import { assigneeInclude, assigneeNames } from "@/server/todo-assignees";
 
 export async function generateMetadata() {
@@ -234,12 +236,14 @@ export default async function TodosPage({
   const allOpen = lists.reduce((n, l) => n + l._count.todos, 0);
   const allOverdue = [...overdueByList.values()].reduce((a, b) => a + b, 0);
   const doneCount = views.filter((v) => v.status === "ERLEDIGT").length;
+  // Listenbereich am PC ein-/ausgeblendet (Cookie aus ListPanelLayout)
+  const listsCollapsed = (await cookies()).get("aufgaben-listen")?.value === "zu";
 
   return (
     <>
       <PageHeader
         title={tr("Aufgaben")}
-        description={tr("Deine Aufgabenlisten mit Status und Fälligkeit.")}
+        description={tr("Listen mit Status und Fälligkeit")}
         primary={
           !readOnly && (
             <TriggerButton event="neue-aufgabe">
@@ -262,9 +266,10 @@ export default async function TodosPage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-        {/* Listen */}
-        <div className="flex flex-col gap-3">
+      <ListPanelLayout
+        initialCollapsed={listsCollapsed}
+        lists={
+          <>
           <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0">
             {/* Gesamtübersicht über alle Listen, die der Nutzer sehen darf */}
             <Link
@@ -378,13 +383,15 @@ export default async function TodosPage({
                 {tr("Werden nach 30 Tagen endgültig entfernt.")}</p>
             </details>
           )}
-        </div>
-
+          </>
+        }
+      >
         {/* Aufgaben der Liste */}
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
+                <ListPanelToggle />
                 <h2 className="text-lg font-semibold">{current ? current.name : tr("Alle Listen")}</h2>
                 {!current && (
                   <span className="text-sm text-muted">
@@ -542,12 +549,12 @@ export default async function TodosPage({
                 savedWidths={(prefs?.todoColumns as Record<string, number> | null) ?? null}
               />
               <p className="mt-2 text-xs text-muted">
-                {tr("{shown} von {total} Aufgaben · {done} erledigt · Spaltenkopf anklicken zum Sortieren, Rand ziehen für die Breite (Doppelklick setzt zurück)", { shown: shown.length, total: views.length, done: doneCount })}
+                {tr("{shown} von {total} Aufgaben · {done} erledigt", { shown: shown.length, total: views.length, done: doneCount })}
               </p>
             </>
           )}
         </div>
-      </div>
+      </ListPanelLayout>
     </>
   );
 }

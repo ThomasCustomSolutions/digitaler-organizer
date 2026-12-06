@@ -154,10 +154,14 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
         title={title}
         description={
           view === "vorlagen"
-            ? tr("Zentrale Vorlagen für alle, z. B. PowerPoint-Vorlagen von HR. Öffnen, herunterladen oder als eigene Kopie ablegen.")
-            : view === "alle"
-              ? tr("Dateien in Ordnern ablegen und wiederfinden. Dateien auf einen Ordner ziehen oder markieren, um sie zu verschieben oder als ZIP zu laden.")
-              : undefined
+            ? tr("Zentrale Vorlagen für alle")
+            : view === "ablage"
+              ? tr("Deine eigenen Dateien und Ordner")
+              : view === "geteilt"
+                ? tr("Dateien, die andere mit dir teilen")
+                : view === "ordner"
+                  ? tr("Dateien in diesem Ordner")
+                  : tr("Dateien ablegen und wiederfinden")
         }
         primary={
           (templates ? canTemplates : canCreate) && (

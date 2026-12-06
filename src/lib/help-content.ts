@@ -40,7 +40,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Kalender",
       intro: "Hier siehst und planst du deine Termine.",
       points: [
-        "Ansicht oben wählen: Tag, Woche, 2 bis 4 Wochen oder Monat. „Heute“ springt zurück, die Pfeile blättern.",
+        "Ansicht oben wählen: Tag, Woche, 2 Wochen oder Monat. „Heute“ springt zurück, die Pfeile blättern.",
         "In der Tagesansicht stehen die Uhrzeiten links. Klick auf eine Stunde legt dort einen Termin an, die rote Linie zeigt die aktuelle Zeit.",
         "Farben zeigen die Kategorie (Online, Kunde, Präsenz, Urlaub, Privat). Krone = du organisierst, Haken = du nimmst teil.",
         "Geburtstage deiner Kontakte und Kollegen erscheinen automatisch.",
@@ -52,7 +52,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Calendar",
       intro: "This is where you see and plan your events.",
       points: [
-        "Choose the view at the top: day, week, 2 to 4 weeks or month. “Today” jumps back, the arrows page through.",
+        "Choose the view at the top: day, week, 2 weeks or month. “Today” jumps back, the arrows page through.",
         "The day view shows the hours on the left. Click an hour to create an event there; the red line marks the current time.",
         "Colours show the category (Online, Customer, In person, Holiday, Private). Crown = you organise it, check mark = you take part.",
         "Birthdays of your contacts and colleagues appear automatically.",
@@ -160,10 +160,10 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Aufgaben",
       intro: "Deine To-do-Listen mit Status, Fälligkeit und Zuständigen.",
       points: [
-        "Oben die Liste wählen oder „Alle Listen“ für alle Aufgaben, die du sehen darfst.",
+        "Oben die Liste wählen oder „Alle Listen“ für alle Aufgaben, die du sehen darfst. Am PC blendet der Knopf vor dem Listennamen die Listen links aus und wieder ein, das bleibt gespeichert.",
         "„Tabelle“ oder „Board“: Im Board ziehst du Aufgaben zwischen Offen, In Arbeit und Erledigt.",
         "Filter wie Offen, In Arbeit, Heute, 7 Tage, Überfällig, Meine oder Nicht zugewiesen. Überfällige Aufgaben sind rot.",
-        "In der Tabelle sortiert ein Klick auf den Spaltenkopf, am Rand ziehst du die Breite.",
+        "In der Tabelle sortiert ein Klick auf den Spaltenkopf, am Rand ziehst du die Breite. Auf dem Handy erscheinen die Aufgaben als Karten, sortiert wird dort über „Sortieren“.",
         "„Neue Aufgabe“ oben rechts. Aufgaben lassen sich mehreren Personen zuweisen, sie bekommen dann automatisch Zugriff.",
         "Listen teilen (lesen oder bearbeiten) und löschen. Gelöschte Listen lassen sich 30 Tage lang wiederherstellen.",
       ],
@@ -172,10 +172,10 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Tasks",
       intro: "Your to-do lists with status, due date and assignees.",
       points: [
-        "Choose a list at the top, or “All lists” for every task you can see.",
+        "Choose a list at the top, or “All lists” for every task you can see. On a computer, the button in front of the list name hides and shows the lists on the left; this is remembered.",
         "“Table” or “Board”: on the board you drag tasks between Open, In progress and Done.",
         "Filters such as Open, In progress, Today, 7 days, Overdue, Mine or Unassigned. Overdue tasks are red.",
-        "In the table, click a column header to sort and drag its edge to change the width.",
+        "In the table, click a column header to sort and drag its edge to change the width. On a phone, tasks appear as cards; sort them with “Sort”.",
         "“New task” at the top right. Tasks can be assigned to several people, who then get access automatically.",
         "Share lists (read or edit) and delete them. Deleted lists can be restored for 30 days.",
       ],

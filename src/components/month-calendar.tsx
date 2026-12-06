@@ -17,13 +17,11 @@ function parseDay(v: unknown) {
   return isNaN(d.getTime()) ? null : d;
 }
 
-/** Ansichten wie in Outlook: Tag (mit Uhrzeitleiste), 1 bis 4 Wochen oder Monat. */
+/** Ansichten: Tag (mit Uhrzeitleiste), Woche, 2 Wochen oder Monat. */
 export const VIEWS = [
   { value: "tag", label: "Tag", weeks: -1 },
   { value: "woche", label: "Woche", weeks: 1 },
   { value: "2wochen", label: "2 Wochen", weeks: 2 },
-  { value: "3wochen", label: "3 Wochen", weeks: 3 },
-  { value: "4wochen", label: "4 Wochen", weeks: 4 },
   { value: "monat", label: "Monat", weeks: 0 },
 ] as const;
 export type View = (typeof VIEWS)[number]["value"];
@@ -31,7 +29,9 @@ export type View = (typeof VIEWS)[number]["value"];
 /** Liest ?tag=, ?monat= und ?ansicht= und liefert den sichtbaren Zeitraum. */
 export function calendarRange(sp: Record<string, string | string[] | undefined>) {
   const selected = parseDay(sp.tag) ?? startOfDay(new Date());
-  const view = VIEWS.find((v) => v.value === sp.ansicht) ?? VIEWS[VIEWS.length - 1];
+  // Frühere 3-/4-Wochen-Ansichten (alte Links, Lesezeichen) landen bei 2 Wochen
+  const wanted = sp.ansicht === "3wochen" || sp.ansicht === "4wochen" ? "2wochen" : sp.ansicht;
+  const view = VIEWS.find((v) => v.value === wanted) ?? VIEWS[VIEWS.length - 1];
   if (view.weeks < 0)
     return { selected, month: startOfMonth(selected), gridStart: startOfDay(selected), gridEnd: endOfDay(selected), view: "tag" as View, weeks: -1 };
   if (view.weeks > 0) {
@@ -112,7 +112,7 @@ export async function MonthCalendar({
     href({ tag: tr.fmt(d, "yyyy-MM-dd"), monat: view === "monat" && isSameMonth(d, month) ? monthParam(month) : undefined });
   const isWeekView = weeks > 0;
   const isDayView = weeks < 0;
-  const maxChips = weeks === 1 ? 12 : weeks === 2 ? 6 : weeks > 0 ? 4 : 3;
+  const maxChips = weeks === 1 ? 12 : weeks === 2 ? 6 : 3;
   const prev = isDayView
     ? href({ tag: tr.fmt(subDays(selected, 1), "yyyy-MM-dd") })
     : isWeekView

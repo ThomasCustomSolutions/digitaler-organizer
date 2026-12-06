@@ -53,7 +53,7 @@ export default async function SettingsPage() {
   const feedUrl = profile.calendarToken ? `${proto}://${host}/api/ical/${profile.calendarToken}.ics` : null;
   return (
     <div className="max-w-2xl">
-      <PageHeader title={tr("Einstellungen")} description={user.loginName} />
+      <PageHeader title={tr("Einstellungen")} description={`${tr("Profil, Darstellung und Zugänge")} · ${user.loginName}`} />
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader title={tr("Darstellung")} />

@@ -2,6 +2,18 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.23.0",
+      "date": "2026-12-06",
+      "title": { "de": "Aufräumen in der Oberfläche", "en": "Interface tidy-up" },
+      "items": [
+        { "de": "Aufgaben auf dem Handy: statt einer zu breiten Tabelle erscheinen die Aufgaben als Karten mit Status, Priorität, Fälligkeit und Zuständigen. Sortieren über „Sortieren“ oben.", "en": "Tasks on phones: instead of a table that is too wide, tasks appear as cards with status, priority, due date and assignees. Sort them with “Sort” at the top." },
+        { "de": "Aufgaben am PC: Der Knopf vor dem Listennamen blendet die Listen links aus und wieder ein. Die Einstellung bleibt gespeichert.", "en": "Tasks on a computer: the button in front of the list name hides and shows the lists on the left. The setting is remembered." },
+        { "de": "Popups dunkeln den Hintergrund stärker ab und blenden weich ein.", "en": "Pop-ups darken the background more and fade in smoothly." },
+        { "de": "Einheitliche kurze Unterzeile unter jedem Seitentitel.", "en": "A consistent short subtitle under every page title." },
+        { "de": "Kalender: Die Ansichten 3 und 4 Wochen sind entfallen. Alte Links darauf öffnen die 2-Wochen-Ansicht.", "en": "Calendar: the 3- and 4-week views have been removed. Old links to them open the 2-week view." }
+      ]
+    },
+    {
       "version": "1.22.0",
       "date": "2026-12-06",
       "title": { "de": "Kachel „In Arbeit“ auf der Übersicht", "en": "“In progress” tile on the dashboard" },

@@ -72,7 +72,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
     <>
       <PageHeader
         title={tr("Kontakte")}
-        description={`${team.length + contacts.length} ${team.length + contacts.length === 1 ? tr("Eintrag") : tr("Einträge")}${query ? tr(" für „{query}“", { query }) : ""}`}
+        description={`${tr("Team und eigene Kontakte")} · ${team.length + contacts.length} ${team.length + contacts.length === 1 ? tr("Eintrag") : tr("Einträge")}${query ? tr(" für „{query}“", { query }) : ""}`}
         primary={
           can(user, "kontakte.anlegen") && (
             <Link href="/kontakte/neu" className={buttonClass()}>

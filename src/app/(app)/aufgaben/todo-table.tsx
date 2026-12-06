@@ -51,7 +51,7 @@ const COLUMNS: { key: Key; label: string; className?: string }[] = [
   { key: "list", label: "Liste", className: "hidden w-36 2xl:table-cell" },
   { key: "status", label: "Status", className: "w-32" },
   { key: "priority", label: "Priorität", className: "w-24" },
-  { key: "due", label: "Fällig", className: "w-36" },
+  { key: "due", label: "Fällig", className: "w-44" },
   {
     key: "assignee",
     label: "Zuständig",
@@ -69,7 +69,7 @@ const FALLBACK_PX: Record<Key, number> = {
   list: 144,
   status: 128,
   priority: 96,
-  due: 160,
+  due: 176,
   assignee: 160,
   createdAt: 96,
 };
@@ -168,8 +168,102 @@ export function TodoTable({
     });
   }
 
+  // Schmaler Platz (Handy, oder PC mit Listenbereich und kleinem Fenster): Karten statt Tabelle.
+  // Umschalten per Container-Abfrage auf die tatsächlich verfügbare Breite, nicht die Fensterbreite.
   return (
-    <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+    <div className="@container">
+      <div className="@min-[720px]:hidden">
+        <label className="mb-2 flex items-center justify-end gap-2 text-xs text-muted">
+          {tr("Sortieren:")}
+          <select
+            value={`${sort.key}:${sort.dir}`}
+            onChange={(e) => {
+              const [key, dir] = e.target.value.split(":");
+              setSort({ key: key as Key, dir: Number(dir) as 1 | -1 });
+            }}
+            className="select-field h-8 appearance-none rounded-md border border-border bg-surface pr-7 pl-2 text-xs! text-text"
+          >
+            {columns.map((c) => (
+              <option key={c.key} value={`${c.key}:${sort.key === c.key ? sort.dir : 1}`}>
+                {tr(c.label)}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setSort({ key: sort.key, dir: -sort.dir as 1 | -1 })}
+            aria-label={sort.dir === 1 ? tr("Absteigend sortieren") : tr("Aufsteigend sortieren")}
+            title={sort.dir === 1 ? tr("Absteigend sortieren") : tr("Aufsteigend sortieren")}
+            className="grid size-8 place-items-center rounded-md border border-border bg-surface text-text"
+          >
+            {sort.dir === 1 ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
+          </button>
+        </label>
+        <ul className="flex flex-col gap-2">
+          {rows.map((t) => {
+            const done = t.status === "ERLEDIGT";
+            const late = t.overdue && !done;
+            const locked = readOnly || !!t.readOnly;
+            return (
+              <li
+                key={t.id}
+                data-overdue={late || undefined}
+                className={cn(
+                  "flex items-start gap-3 rounded-xl border border-border bg-surface p-3",
+                  done && "bg-success-soft/40",
+                  late && "bg-danger-soft/40 shadow-[inset_3px_0_0_var(--danger)]",
+                )}
+              >
+                <DoneToggle
+                  done={done}
+                  disabled={locked}
+                  onToggle={() => change(t.id, done ? "OFFEN" : "ERLEDIGT")}
+                  className="mt-0.5"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-1.5">
+                    {late && <OverdueMark className="mt-0.5" />}
+                    <Link prefetch={false}
+                      href={`/aufgaben/${t.id}${linkQuery}`}
+                      className={cn(
+                        "block min-w-0 font-medium break-words hyphens-auto [overflow-wrap:anywhere] hover:text-accent",
+                        done && "text-muted line-through",
+                      )}
+                    >
+                      {t.title}
+                    </Link>
+                  </div>
+                  {showList && t.listName && (
+                    <Link prefetch={false} href={`/aufgaben?liste=${t.listId}`} className="mt-0.5 block text-xs text-muted hover:text-accent">
+                      {t.listName}
+                    </Link>
+                  )}
+                  {t.notes && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{t.notes}</p>}
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Badge tone={priorityTone[t.priority]}>{tr(priorityLabel[t.priority])}</Badge>
+                    {t.dueLabel && <DueDate todo={t} done={done} className="text-xs" />}
+                    {t.assignees.length > 0 && <Assignees names={t.assignees} className="text-xs" />}
+                  </div>
+                </div>
+                <select
+                  value={t.status}
+                  disabled={locked}
+                  onChange={(e) => change(t.id, e.target.value as Status)}
+                  aria-label={tr("Status von „{title}“", { title: t.title })}
+                  className="select-field h-8 shrink-0 appearance-none rounded-md border border-border bg-surface pr-7 pl-2 text-xs!"
+                >
+                  {Object.entries(statusLabel).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {tr(v)}
+                    </option>
+                  ))}
+                </select>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    <div className="hidden overflow-x-auto @min-[720px]:block">
       <table
         style={custom ? { width: 1 } : undefined}
         className={cn(
@@ -347,6 +441,10 @@ export function TodoTable({
           })}
         </tbody>
       </table>
+      <p className="mt-2 text-xs text-muted">
+        {tr("Spaltenkopf anklicken zum Sortieren, Rand ziehen für die Breite (Doppelklick setzt zurück)")}
+      </p>
+    </div>
     </div>
   );
 }

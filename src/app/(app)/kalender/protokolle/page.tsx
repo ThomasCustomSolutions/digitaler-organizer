@@ -57,7 +57,7 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
     <DetailShell backHref="/kalender" backLabel={tr("Kalender")}>
       <PageHeader
         title={tr("Meeting-Protokolle")}
-        description={tr("Vergangene Meetings mit „Protokoll nötig“. {open} {v1}.", { open, v1: open === 1 ? tr("Protokoll fehlt") : tr("Protokolle fehlen") })}
+        description={tr("Meetings mit „Protokoll nötig“ · {open} {v1}", { open, v1: open === 1 ? tr("Protokoll fehlt") : tr("Protokolle fehlen") })}
       />
       <div className="mb-4 flex flex-wrap gap-2">
         <nav className="flex gap-1 rounded-lg bg-surface-2 p-0.5" aria-label={tr("Status")}>

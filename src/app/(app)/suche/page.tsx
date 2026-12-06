@@ -108,7 +108,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
     <div className="max-w-3xl">
       <PageHeader
         title={tr("Suche")}
-        description={r ? tr("{total} Treffer für „{q}“", { total, q }) : tr("Suchbegriff oben in das Suchfeld eingeben.")}
+        description={r ? tr("{total} Treffer für „{q}“", { total, q }) : tr("Suchbegriff oben eingeben")}
       />
       {area && (
         <p className="-mt-3 mb-5 flex flex-wrap items-center gap-2 text-sm text-muted">

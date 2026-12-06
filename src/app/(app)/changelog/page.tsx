@@ -17,7 +17,7 @@ export default async function ChangelogPage() {
     <>
       <PageHeader
         title={tr("Changelog")}
-        description={tr("Was sich in jeder Version geändert hat. Aktuell: Version {v}", { v: APP_VERSION })}
+        description={tr("Neuerungen je Version · aktuell {v}", { v: APP_VERSION })}
       />
       <ol className="relative space-y-4">
         {changelog.map((v) => (

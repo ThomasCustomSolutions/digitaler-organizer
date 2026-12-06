@@ -27,7 +27,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
     <>
       <PageHeader
         title={tr("Nutzerverwaltung")}
-        description={tr("Konten anlegen, Rollen und Rechte vergeben, Zugänge sperren. Nur für Administratoren.")}
+        description={tr("Konten, Rollen und Rechte verwalten")}
         primary={
           <TriggerButton event="neuer-nutzer">
             <Plus className="size-4" /> {tr("Neuer Nutzer")}

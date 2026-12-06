@@ -74,7 +74,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
       onClick={(e) => {
         // Markiert den Klick als erledigt, damit z. B. die Detailansicht nicht zusätzlich „zurück“ geht
         e.preventDefault();

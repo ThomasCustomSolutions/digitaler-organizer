@@ -30,11 +30,9 @@ export default async function Dashboard() {
             <h1 className="text-2xl font-semibold tracking-tight">
               {greeting(now, tr)}, {user.firstName}
             </h1>
-            {simple && (
-              <p className="mt-1 text-sm text-muted">
-                {can(user, "kalender.sehen") ? tr("Hier siehst du deine nächsten Termine.") : tr("Du siehst die öffentlichen Termine.")}
-              </p>
-            )}
+            <p className="mt-1 text-sm text-muted">
+              {!simple ? tr("Dein Tag auf einen Blick") : can(user, "kalender.sehen") ? tr("Deine nächsten Termine") : tr("Öffentliche Termine")}
+            </p>
           </div>
         }
       />

@@ -73,7 +73,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
     <>
       <PageHeader
         title={tr("Kalender")}
-        description={can(user, "kalender.sehen") ? undefined : tr("Du siehst alle öffentlichen Termine.")}
+        description={can(user, "kalender.sehen") ? tr("Termine, Räume und Protokolle") : tr("Öffentliche Termine")}
         primary={
           canCreate && (
             <Link href={`/kalender/neu?datum=${tr.fmt(range.selected, "yyyy-MM-dd")}`} className={buttonClass()}>

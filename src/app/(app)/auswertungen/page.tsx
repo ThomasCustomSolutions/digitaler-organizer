@@ -35,7 +35,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
     <>
       <PageHeader
         title={tr("Auswertungen")}
-        description={tr("Deine Aufgaben und Termine im Verlauf.")}
+        description={tr("Aufgaben und Termine im Verlauf")}
         action={
           <nav className="flex rounded-lg border border-border bg-surface p-0.5" aria-label={tr("Zeitraum")}>
             {(Object.keys(PERIODS) as PeriodKey[]).map((k) => (

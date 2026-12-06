@@ -48,7 +48,7 @@ export default async function RoomsPage({ searchParams }: PageProps<"/kalender/r
     <DetailShell backHref="/kalender" backLabel={tr("Kalender")}>
       <PageHeader
         title={tr("Räume")}
-        description={tr("Belegung pro Tag. Beim Termin schlägt der Kalender freie Räume vor.")}
+        description={tr("Belegung pro Tag")}
       />
       {isAdmin && (
         <div className="mb-6">
