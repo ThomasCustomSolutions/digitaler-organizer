@@ -91,7 +91,7 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
               <li key={r.key} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="w-28 shrink-0 text-sm text-muted">{tr.fmt(r.start, "EEE d.M.yy")}</div>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/kalender/${r.id}`} className="font-medium hover:underline">
+                  <Link prefetch={false} href={`/kalender/${r.id}`} className="font-medium hover:underline">
                     {r.title}
                   </Link>
                   <p className="text-xs text-muted">

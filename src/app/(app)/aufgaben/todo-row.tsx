@@ -56,7 +56,7 @@ export function TodoRow({
         {done && <Check className="size-3.5" strokeWidth={3} />}
       </button>
       <div className="min-w-0 flex-1">
-        <Link
+        <Link prefetch={false}
           href={`/aufgaben/${todo.id}`}
           className={cn(
             "block font-medium hyphens-auto break-words hover:text-accent",

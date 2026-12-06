@@ -233,7 +233,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
           <ul className="divide-y divide-border">
             {docs.map((d) => (
               <li key={d.id}>
-                <Link href={`/dokumente/${d.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
+                <Link prefetch={false} href={`/dokumente/${d.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
                   <FileIcon mimeType={d.mimeType} className="size-4 shrink-0 text-muted" />
                   <span className="min-w-0 flex-1 truncate text-sm">{d.name}</span>
                   <span className="shrink-0 text-xs text-muted">{tr.fromNow(d.createdAt, now)}</span>
@@ -277,7 +277,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
             {rows.map(({ key, name, tel, email, href }) => (
               <li key={key} className="flex items-center gap-2 px-4 py-2">
                 <Avatar name={name} />
-                <Link href={href} className="ml-1 min-w-0 flex-1 truncate text-sm font-medium hover:text-accent">
+                <Link prefetch={false} href={href} className="ml-1 min-w-0 flex-1 truncate text-sm font-medium hover:text-accent">
                   {name}
                 </Link>
                 {email && (

@@ -318,7 +318,7 @@ function Card({
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <Link
+          <Link prefetch={false}
             href={`/aufgaben/${todo.id}`}
             className={cn(
               "block flex-1 text-sm font-medium break-words hyphens-auto hover:text-accent",

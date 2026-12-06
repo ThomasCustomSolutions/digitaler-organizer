@@ -116,7 +116,7 @@ export default async function RoomsPage({ searchParams }: PageProps<"/kalender/r
                   <div className="flex-1">
                     <div className="relative h-7 overflow-hidden rounded-md bg-success-soft" title={tr("Grün = frei")}>
                       {list.map((b) => (
-                        <Link
+                        <Link prefetch={false}
                           key={`${b.eventId}-${b.start.getTime()}`}
                           href={`/kalender/${b.eventId}`}
                           className={cn(

@@ -175,8 +175,38 @@ textarea {
 /* ---- Augenkrebs-Effekte ---- */
 [data-theme="augenkrebs"] body {
   font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive;
-  background: linear-gradient(90deg, #ff00e6, #ffea00, #00ffd5, #7a00ff, #ff00e6);
-  background-size: 400% 400%;
+  background: transparent;
+}
+/* Wandernder Regenbogen-Hintergrund als eigene, feste Ebene. Bewegt wird sie per
+   transform, das erledigt die Grafikkarte allein: Beim Scrollen und während der
+   Animation muss die Seite darüber nicht ständig neu gezeichnet werden (vorher
+   wurde background-position animiert, das zeichnete jede Sekunde ~60× alles neu).
+   Die Ebene ist nur halb so breit wie der Bildschirm und wird 16-fach gestreckt:
+   Ein Farbdurchlauf ist so 4 Bildschirmbreiten lang wie vorher, belegt aber wenig Speicher. */
+[data-theme="augenkrebs"] body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 50vw;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    #ff00e6,
+    #ffea00 12.5%,
+    #00ffd5 25%,
+    #7a00ff 37.5%,
+    #ff00e6 50%,
+    #ffea00 62.5%,
+    #00ffd5 75%,
+    #7a00ff 87.5%,
+    #ff00e6
+  );
+  transform-origin: 0 0;
+  transform: translateX(-400vw) scaleX(16);
+  will-change: transform;
   animation: augenkrebs-bg 6s linear infinite;
 }
 [data-theme="augenkrebs"] h1 {
@@ -209,7 +239,7 @@ textarea {
 
 @keyframes augenkrebs-bg {
   to {
-    background-position: 400% 0;
+    transform: translateX(0) scaleX(16);
   }
 }
 @keyframes augenkrebs-rainbow {
@@ -220,19 +250,29 @@ textarea {
 
 /* Wer Bewegung reduziert haben möchte, bekommt nur die Farben */
 @media (prefers-reduced-motion: reduce) {
-  [data-theme="augenkrebs"] body,
+  [data-theme="augenkrebs"] body::before,
   [data-theme="augenkrebs"] h1 {
     animation: none;
   }
 }
 
 /* ---------- Cockpit: Leuchteffekte und Schrift wie auf der Karte ---------- */
+/* Leuchten als feste Ebene hinter der Seite statt background-attachment: fixed.
+   „fixed“ zwingt Handy-Browser, bei jedem Scroll-Schritt die ganze Seite neu zu
+   zeichnen (Hauptgrund fürs Ruckeln). Die eigene Ebene bleibt einfach stehen. */
 [data-theme="cockpit"] body {
+  background: transparent;
+}
+[data-theme="cockpit"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(60rem 40rem at 10% -10%, rgb(40 90 255 / 0.22), transparent 70%),
     radial-gradient(50rem 30rem at 110% 110%, rgb(255 150 40 / 0.1), transparent 70%),
     var(--bg);
-  background-attachment: fixed;
 }
 [data-theme="cockpit"] h1,
 [data-theme="cockpit"] h2 {

@@ -61,7 +61,7 @@ export async function DayCard({ user, now, size = "l" }: { user: Actor; now: Dat
             {next && (
               <p>
                 {tr("Als Nächstes um {time} Uhr:", { time: tr.fmt(next.start, "HH:mm") })}{" "}
-                <Link href={`/kalender/${next.id}?zurueck=uebersicht`} className="text-text hover:underline">
+                <Link prefetch={false} href={`/kalender/${next.id}?zurueck=uebersicht`} className="text-text hover:underline">
                   {next.title}
                 </Link>
                 {next.location && ` (${next.location})`}
@@ -71,7 +71,7 @@ export async function DayCard({ user, now, size = "l" }: { user: Actor; now: Dat
             {birthdays.map((b) => (
               <p key={b.contactId}>
                 🎂{" "}
-                <Link href={b.href} className="text-text hover:underline">
+                <Link prefetch={false} href={b.href} className="text-text hover:underline">
                   {b.name}
                 </Link>{" "}
                 {tr("hat heute Geburtstag")}{b.age !== null && tr(" und wird {age}", { age: b.age })}.

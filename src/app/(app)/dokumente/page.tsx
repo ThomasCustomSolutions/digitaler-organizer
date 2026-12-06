@@ -155,7 +155,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
             <ul className="divide-y divide-border">
               {docs.map((d) => (
                 <DraggableDoc key={d.id} id={d.id} enabled={!templates && can(user, "dokumente.anlegen")}>
-                  <Link href={`/dokumente/${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                  <Link prefetch={false} href={`/dokumente/${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                     <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted">
                       <FileIcon mimeType={d.mimeType} />
                     </span>

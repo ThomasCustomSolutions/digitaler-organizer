@@ -89,7 +89,7 @@ export function BottomNav({ sections }: { sections: Sections }) {
   const items =
     visible.length < 5 ? [...visible, { href: "/einstellungen", label: tr("Einstellungen"), icon: Settings }] : visible;
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map(({ href, label, icon: Icon }) => (
           <li key={href}>

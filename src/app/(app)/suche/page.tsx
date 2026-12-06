@@ -152,7 +152,7 @@ function Section({
 function Row({ href, title, badge, children }: { href: string; title: string; badge?: string; children?: ReactNode }) {
   return (
     <li>
-      <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+      <Link prefetch={false} href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{title}</p>
           {children && <p className="truncate text-xs text-muted">{children}</p>}

@@ -176,7 +176,7 @@ export async function MonthCalendar({
             const dayEvents = eventsOn(day);
             const isSelected = isSameDay(day, selected);
             return (
-              <Link
+              <Link prefetch={false}
                 key={day.toISOString()}
                 href={dayHref(day)}
                 className={cn(
@@ -333,7 +333,7 @@ export async function MonthCalendar({
               return (
                 <li key={e.key}>
                   {linkEvents ? (
-                    <Link href={e.href ?? `/kalender/${e.id}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
+                    <Link prefetch={false} href={e.href ?? `/kalender/${e.id}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
                       {content}
                     </Link>
                   ) : (

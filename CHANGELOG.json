@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.15.0",
+      "date": "2026-12-06",
+      "title": { "de": "Flüssiger auf dem Handy", "en": "Smoother on phones" },
+      "items": [
+        { "de": "Scrollen auf dem Handy läuft deutlich flüssiger, vor allem in den Themes „Cockpit“ und „Augenkrebs“: Der Hintergrund muss beim Scrollen nicht mehr ständig neu gezeichnet werden.", "en": "Scrolling on phones is much smoother, especially in the “Cockpit” and “Eye cancer” themes: the background no longer has to be redrawn while scrolling." },
+        { "de": "Kopf- und Menüleiste auf dem Handy ohne Unschärfe-Effekt, das spart Rechenleistung.", "en": "Header and menu bar on phones without the blur effect, which saves processing power." },
+        { "de": "Lange Listen (Aufgaben, Kontakte, Kalender, Dokumente) laden beim Scrollen nicht mehr jeden Eintrag im Hintergrund vor.", "en": "Long lists (tasks, contacts, calendar, documents) no longer preload every entry in the background while scrolling." }
+      ]
+    },
+    {
       "version": "1.14.0",
       "date": "2026-12-05",
       "title": { "de": "Aufgaben, Kontakte und Nutzerverwaltung", "en": "Tasks, contacts and user management" },

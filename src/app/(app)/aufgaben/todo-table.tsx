@@ -249,7 +249,7 @@ export function TodoTable({
                   />
                 </td>
                 <td className="border-b border-border px-3 py-2.5">
-                  <Link
+                  <Link prefetch={false}
                     href={`/aufgaben/${t.id}`}
                     className={cn(
                       "block font-medium break-words hyphens-auto [overflow-wrap:anywhere] hover:text-accent",

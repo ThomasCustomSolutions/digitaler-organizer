@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:justify-end md:px-8">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border bg-bg px-4 pt-[env(safe-area-inset-top)] md:bg-bg/90 md:backdrop-blur md:justify-end md:px-8">
           <Link href="/" className="flex items-center gap-2 font-semibold md:hidden">
             <span className="grid size-7 place-items-center rounded-lg bg-accent text-accent-text">
               <CalendarCheck className="size-4" />

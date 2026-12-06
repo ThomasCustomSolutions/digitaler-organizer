@@ -46,7 +46,7 @@ export async function LinkedEvents({
         <ul className="divide-y divide-border">
           {list.map((e) => (
             <li key={e.id}>
-              <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+              <Link prefetch={false} href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                 <div className="min-w-0 flex-1">
                   <p className={e.end < now && !e.recurrence ? "truncate text-muted" : "truncate font-medium"}>
                     {e.title}

@@ -51,7 +51,7 @@ export function UpcomingEvent({ e, serverNow, detailed }: { e: UpcomingEventData
 
   return (
     <li>
-      <Link
+      <Link prefetch={false}
         href={`/kalender/${e.id}?zurueck=uebersicht`}
         className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2"
       >

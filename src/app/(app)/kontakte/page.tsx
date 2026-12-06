@@ -95,7 +95,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
           <ul className="divide-y divide-border">
             {team.map((m) => (
               <li key={m.id}>
-                <Link href={`/kontakte/team/${m.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                <Link prefetch={false} href={`/kontakte/team/${m.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                   <Avatar name={m.name} className="size-10 text-sm" />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate font-medium">
@@ -128,7 +128,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
               const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
               return (
                 <li key={c.id}>
-                  <Link href={`/kontakte/${c.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                  <Link prefetch={false} href={`/kontakte/${c.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                     <Avatar name={name} className="size-10 text-sm" />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 truncate font-medium">

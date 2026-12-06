@@ -153,7 +153,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
                       <Badge tone={tone(e.action)}>{tr(ACTIONS[e.action as Action] ?? e.action)}</Badge>
                       <span className="min-w-0 flex-1 basis-48 break-words">
                         {href ? (
-                          <Link href={href} className="hover:text-accent hover:underline">
+                          <Link prefetch={false} href={href} className="hover:text-accent hover:underline">
                             {e.title}
                           </Link>
                         ) : (
