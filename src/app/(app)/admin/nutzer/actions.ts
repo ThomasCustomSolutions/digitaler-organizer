@@ -13,6 +13,7 @@ import { placeholderEmail, USERNAME_RE } from "@/lib/login-name";
 import { fillDemoData } from "@/server/demo-data";
 import { requireAdmin } from "@/lib/session";
 import { logActivity } from "@/server/activity";
+import { collectPurge, executePurge } from "@/server/purge";
 import { fullName } from "@/lib/person";
 import { saveProfile } from "@/server/profile";
 import type { FormState } from "@/app/(auth)/actions";
@@ -194,14 +195,6 @@ export async function dismissPasswordRequest(userId: string) {
   revalidatePath("/admin/nutzer");
 }
 
-export async function removeUser(userId: string) {
-  const admin = await guardSelf(userId);
-  const name = await nameOf(userId);
-  await auth.api.removeUser({ body: { userId }, headers: await headers() });
-  await logActivity({ actor: admin, action: "geloescht", area: "nutzer", title: name, targetId: userId });
-  revalidatePath("/admin/nutzer");
-}
-
 /** Füllt das eigene Konto mit Beispielen (Termine, Aufgaben, Kontakte, Dokumente). */
 export async function loadDemoData() {
   const admin = await requireAdmin();
@@ -210,4 +203,30 @@ export async function loadDemoData() {
     await logActivity({ actor: admin, action: "demo", area: "nutzer", title: "Beispieldaten im eigenen Konto" });
   revalidatePath("/", "layout");
   redirect(`/admin/nutzer?demo=${created ? "ok" : "vorhanden"}`);
+}
+
+/**
+ * Entfernt Konten samt ihren Daten und Spuren (Vorschau unter /admin/nutzer/bereinigen).
+ * Gelöscht wird nur, was in der Vorschau angehakt war; die Liste wird dafür frisch gesammelt.
+ */
+export async function purgeUsers(formData: FormData) {
+  const admin = await requireAdmin();
+  const ids = formData.getAll("id").map(String).filter((id) => id !== admin.id);
+  if (!ids.length) redirect("/admin/nutzer/bereinigen");
+  if (formData.get("backup") !== "on") redirect(`/admin/nutzer/bereinigen?ids=${ids.join(",")}&fehler=sicherung`);
+  const data = await collectPurge(ids, admin.id);
+  const result = await executePurge(
+    data,
+    admin.id,
+    new Set(formData.getAll("del").map(String)),
+    new Set(formData.getAll("account").map(String)),
+  );
+  await logActivity({
+    actor: admin,
+    action: "bereinigt",
+    area: "nutzer",
+    title: `${result.accounts} Konten, ${result.entries} Einträge, ${result.logs} Protokolleinträge`,
+  });
+  revalidatePath("/", "layout");
+  redirect(`/admin/nutzer/bereinigen?fertig=${result.accounts}-${result.entries}-${result.logs}`);
 }

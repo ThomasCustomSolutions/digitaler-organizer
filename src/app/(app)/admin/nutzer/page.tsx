@@ -1,14 +1,14 @@
 import { getT } from "@/server/i18n";
 import Link from "next/link";
-import { Ban, KeyRound, Plus, Sparkles, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
+import { Ban, Eraser, KeyRound, Plus, Sparkles, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
 import { TriggerButton } from "@/components/trigger-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
-import { Badge, Button, buttonClass, Card, PageHeader } from "@/components/ui";
+import { Badge, Button, buttonClass, Card, cn, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { hasRealEmail } from "@/lib/login-name";
-import { dismissPasswordRequest, loadDemoData, removeUser, toggleBan } from "./actions";
+import { dismissPasswordRequest, loadDemoData, toggleBan } from "./actions";
 import { CreateUserForm, ResetPasswordForm, RoleSelect } from "./forms";
 import { UserFilter, type UserRow } from "./user-filter";
 import { USER_FILTERS, type UserFilterKey } from "@/lib/user-filters";
@@ -127,17 +127,13 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                         {u.banned ? <UserCheck className="size-4" /> : <Ban className="size-4" />}
                       </Button>
                     </form>
-                    <form action={removeUser.bind(null, u.id)}>
-                      <ConfirmButton
-                        confirm={tr("Diesen Nutzer mit allen seinen Einträgen endgültig löschen?")}
-                        variant="ghost"
-                        size="sm"
-                        title={tr("Löschen (inkl. aller Einträge)")}
-                        className="text-danger"
-                      >
-                        <Trash2 className="size-4" />
-                      </ConfirmButton>
-                    </form>
+                    <Link
+                      href={`/admin/nutzer/bereinigen?ids=${u.id}`}
+                      className={cn(buttonClass("ghost", "sm"), "text-danger")}
+                      title={tr("Löschen (Vorschau mit allen Einträgen und Spuren)")}
+                    >
+                      <Trash2 className="size-4" />
+                    </Link>
                   </div>
                 )}
               </div>
@@ -154,6 +150,16 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
         })}
       />
       <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <p className="font-medium">{tr("Konten bereinigen")}</p>
+          <p className="text-sm text-muted">
+            {tr("Testkonten samt Einträgen und Spuren entfernen (auch im Aktivitätsprotokoll). Mit Vorschau und Sicherung vor dem Löschen.")}</p>
+        </div>
+        <Link href="/admin/nutzer/bereinigen" className={buttonClass("secondary")}>
+          <Eraser className="size-4" /> {tr("Konten bereinigen")}
+        </Link>
+      </Card>
+      <Card className="mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <p className="font-medium">{tr("Demodaten")}</p>
           <p className="text-sm text-muted">

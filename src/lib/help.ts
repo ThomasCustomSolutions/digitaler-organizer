@@ -20,6 +20,7 @@ export type HelpKey =
   | "suche"
   | "nutzer"
   | "nutzerDetail"
+  | "nutzerBereinigen"
   | "aktivitaet"
   | "oeffentlich";
 
@@ -42,6 +43,7 @@ const ROUTES: [RegExp, HelpKey][] = [
   [/^\/einstellungen$/, "einstellungen"],
   [/^\/changelog$/, "changelog"],
   [/^\/suche$/, "suche"],
+  [/^\/admin\/nutzer\/bereinigen$/, "nutzerBereinigen"],
   [/^\/admin\/nutzer\/[^/]+$/, "nutzerDetail"],
   [/^\/admin\/nutzer$/, "nutzer"],
   [/^\/admin\/protokoll$/, "aktivitaet"],

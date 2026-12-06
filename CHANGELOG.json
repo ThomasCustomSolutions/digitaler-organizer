@@ -2,6 +2,17 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.27.0",
+      "date": "2026-12-07",
+      "title": { "de": "Konten bereinigen", "en": "Clean up accounts" },
+      "items": [
+        { "de": "Nutzerverwaltung: „Konten bereinigen“ entfernt Konten samt Terminen, Kontakten, Aufgaben, Dokumenten, Freigaben, Zuweisungen, API-Schlüsseln, Sitzungen und den passenden Einträgen im Aktivitätsprotokoll.", "en": "User management: “Clean up accounts” removes accounts together with their events, contacts, tasks, documents, shares, assignments, API keys, sessions and the matching activity log entries." },
+        { "de": "Vorher gibt es eine Vorschau zum An- und Abhaken, auch für Einträge anderer, die diese Konten bearbeitet haben. Was bleiben soll, geht an dich über.", "en": "A preview comes first where you tick and untick entries, including other people's entries these accounts edited. What you keep is transferred to you." },
+        { "de": "Vor dem Löschen lässt sich eine Sicherung als JSON-Datei herunterladen (mit Dateiinhalten).", "en": "Before deleting you can download a backup as a JSON file (including file contents)." },
+        { "de": "Das Papierkorb-Symbol bei einem Konto öffnet jetzt diese Vorschau, statt sofort zu löschen.", "en": "The bin icon next to an account now opens this preview instead of deleting right away." }
+      ]
+    },
+    {
       "version": "1.26.0",
       "date": "2026-12-07",
       "title": { "de": "Nutzerverwaltung, Übersicht mit Auswertungen", "en": "User management, dashboard with reports" },
