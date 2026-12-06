@@ -20,7 +20,7 @@ export async function NewsCard({ userId, limit = 8 }: { userId: string; limit?: 
         title={tr("Nachrichten")}
         icon={<Newspaper className="size-4 text-accent" />}
         action={
-          <Link href="/einstellungen" className="text-sm text-accent hover:underline">
+          <Link href="/einstellungen?bereich=uebersicht" className="text-sm text-accent hover:underline">
             {tr("Themen wählen")}</Link>
         }
       />

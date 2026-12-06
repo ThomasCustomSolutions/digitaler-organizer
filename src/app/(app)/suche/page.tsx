@@ -93,7 +93,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
           <Section key="d" title={tr("Dokumente")} icon={<FileText className="size-4 text-accent" />} count={r.documents.length}>
             {r.documents.map((d) => (
               <Row key={d.id} href={`/dokumente/${d.id}`} title={d.name}>
-                {d.isTemplate ? tr("Vorlage") : d.folder?.name || tr("Meine Ablage")}
+                {d.isTemplate ? tr("Vorlage") : d.forAll ? tr("Für alle") : d.folder?.name || tr("Meine Dokumente")}
                 {d.tags.length > 0 && ` · ${d.tags.map((t) => `#${t}`).join(" ")}`}
               </Row>
             ))}
@@ -125,7 +125,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
 
       {r && total === 0 && <EmptyState title={tr("Nichts gefunden")} text={tr("Versuche einen anderen oder kürzeren Begriff.")} />}
 
-      {r && <div className="grid gap-5">{ordered.map(([, node]) => node)}</div>}
+      {r && <div className="grid grid-cols-1 gap-5">{ordered.map(([, node]) => node)}</div>}
     </div>
   );
 }

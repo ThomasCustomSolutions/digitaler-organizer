@@ -37,7 +37,7 @@ export function FolderSelect({
           aria-label={tr("Ordner")}
           className="min-w-0 flex-1"
         >
-          <option value="">{tr("Meine Ablage (oberste Ebene)")}</option>
+          <option value="">{tr("Meine Dokumente (oberste Ebene)")}</option>
           {folders.map((f) => (
             <option key={f.id} value={f.id} title={f.path}>
               {"   ".repeat(f.depth + 1)}

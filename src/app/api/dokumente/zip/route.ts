@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     const { byId } = buildTree(rows);
     if (ordner === "ablage") {
       where = { ownerId: actor.id, isTemplate: false };
-      zipName = "Meine Ablage";
+      zipName = "Meine Dokumente";
     } else {
       const node = byId.get(ordner);
       if (!node) return new Response("Nicht gefunden", { status: 404 });

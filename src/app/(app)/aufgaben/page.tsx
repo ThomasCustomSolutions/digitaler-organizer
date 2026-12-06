@@ -17,6 +17,7 @@ import { KanbanBoard } from "./kanban-board";
 import { TodoTable } from "./todo-table";
 import { NewTodo } from "./new-todo-dialog";
 import { NewListForm } from "./new-list-form";
+import { ListTitle } from "./list-title";
 import { TriggerButton } from "@/components/trigger-button";
 import { cookies } from "next/headers";
 import { ListPanelLayout, ListPanelToggle } from "./list-panel";
@@ -202,6 +203,10 @@ export default async function TodosPage({
     `/aufgaben?liste=${listParam}${board ? "&ansicht=board" : ""}${f === "alle" ? "" : `&filter=${f}`}`;
   const viewHref = (b: boolean) =>
     `/aufgaben?liste=${listParam}&ansicht=${b ? "board" : "liste"}${filter === "alle" ? "" : `&filter=${filter}`}`;
+  // Rücksprung aus den Aufgabendetails: genau diese Ansicht (Liste, Tabelle/Board, Filter)
+  const linkQuery = `?zurueck=${encodeURIComponent(
+    `/aufgaben?liste=${listParam}&ansicht=${board ? "board" : "liste"}${filter === "alle" ? "" : `&filter=${filter}`}`,
+  )}`;
   // Filter bleibt beim Wechsel der Liste erhalten (z. B. „Überfällig“ von der Übersicht aus)
   const listHref = (id: string) =>
     `/aufgaben?liste=${id}${board ? "&ansicht=board" : ""}${filter === "alle" ? "" : `&filter=${filter}`}`;
@@ -270,7 +275,7 @@ export default async function TodosPage({
         initialCollapsed={listsCollapsed}
         lists={
           <>
-          <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0">
+          <nav className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0">
             {/* Gesamtübersicht über alle Listen, die der Nutzer sehen darf */}
             <Link
               href={listHref(ALL)}
@@ -392,7 +397,16 @@ export default async function TodosPage({
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <ListPanelToggle />
-                <h2 className="text-lg font-semibold">{current ? current.name : tr("Alle Listen")}</h2>
+                {current ? (
+                  <ListTitle
+                    key={current.id + current.name}
+                    listId={current.id}
+                    name={current.name}
+                    canRename={permission === "owner" && canCreate}
+                  />
+                ) : (
+                  <h2 className="text-lg font-semibold">{tr("Alle Listen")}</h2>
+                )}
                 {!current && (
                   <span className="text-sm text-muted">
                     {tr("Aufgaben aus {n} Listen, die du sehen darfst", { n: lists.length })}
@@ -496,7 +510,7 @@ export default async function TodosPage({
 
           <nav
             aria-label={tr("Filter")}
-            className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+            className="relative -mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
           >
             {(Object.keys(FILTERS) as FilterKey[]).map((f) => {
               const count = views.filter(matches[f]).length;
@@ -538,14 +552,14 @@ export default async function TodosPage({
               />
             </Card>
           ) : board ? (
-            <KanbanBoard todos={shown} readOnly={readOnly} linkQuery={allView ? "?zurueck=alle" : ""} />
+            <KanbanBoard todos={shown} readOnly={readOnly} linkQuery={linkQuery} />
           ) : (
             <>
               <TodoTable
                 todos={shown}
                 readOnly={readOnly}
                 showList={allView}
-                linkQuery={allView ? "?zurueck=alle" : ""}
+                linkQuery={linkQuery}
                 savedWidths={(prefs?.todoColumns as Record<string, number> | null) ?? null}
               />
               <p className="mt-2 text-xs text-muted">

@@ -3,20 +3,21 @@
 import { useT } from "@/components/i18n-provider";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, Folder, Inbox, LayoutTemplate, Users } from "lucide-react";
+import { ChevronRight, Folder, Globe, Inbox, LayoutTemplate, Users } from "lucide-react";
 import { Modal } from "@/components/modal";
 import { Button, Input, cn } from "@/components/ui";
 import type { LinkOption } from "@/components/link-picker";
 
-type Node = { key: string; name: string; icon?: "ablage" | "geteilt" | "vorlagen"; children: Map<string, Node>; files: LinkOption[] };
+type Node = { key: string; name: string; icon?: "ablage" | "alle" | "geteilt" | "vorlagen"; children: Map<string, Node>; files: LinkOption[] };
 
 const node = (key: string, name: string, icon?: Node["icon"]): Node => ({ key, name, icon, children: new Map(), files: [] });
 
-/** Baum aus den Optionen: Meine Ablage (mit Ordnern), Mit mir geteilt (je Person), Vorlagen. */
+/** Baum aus den Optionen: Meine Dokumente (mit Ordnern), Für alle, Mit mir geteilt (je Person), Vorlagen. */
 function buildTree(options: LinkOption[], tr: (s: string) => string) {
   const root = node("", "");
   const top = {
-    mine: node("mine", tr("Meine Ablage"), "ablage"),
+    mine: node("mine", tr("Meine Dokumente"), "ablage"),
+    alle: node("alle", tr("Für alle"), "alle"),
     shared: node("shared", tr("Mit mir geteilt"), "geteilt"),
     vorlagen: node("vorlagen", tr("Vorlagen"), "vorlagen"),
   };
@@ -72,7 +73,7 @@ export function DocumentBrowser({
       return n;
     });
   const Icon = ({ n }: { n: Node }) =>
-    n.icon === "ablage" ? <Inbox className="size-4" /> : n.icon === "geteilt" ? <Users className="size-4" /> : n.icon === "vorlagen" ? <LayoutTemplate className="size-4" /> : <Folder className="size-4" />;
+    n.icon === "ablage" ? <Inbox className="size-4" /> : n.icon === "alle" ? <Globe className="size-4" /> : n.icon === "geteilt" ? <Users className="size-4" /> : n.icon === "vorlagen" ? <LayoutTemplate className="size-4" /> : <Folder className="size-4" />;
 
   return createPortal(
     <Modal label={tr("Dokumente aus Ordnern wählen")} onClose={onClose} className="flex max-h-[85dvh] max-w-xl flex-col">

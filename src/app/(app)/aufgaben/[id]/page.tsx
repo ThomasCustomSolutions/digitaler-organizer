@@ -11,6 +11,7 @@ import { toDateInput } from "@/lib/format";
 import { deleteTodo } from "../actions";
 import { TodoForm } from "./todo-form";
 import { DetailShell } from "@/components/detail-shell";
+import { todoBackFrom } from "@/lib/back";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -21,8 +22,10 @@ export default async function TodoPage({ params, searchParams }: PageProps<"/auf
   const tr = await getT();
   const user = await requirePermission("aufgaben.sehen");
   const { id } = await params;
-  // Aus der Gesamtübersicht „Alle Listen“ geöffnet: dorthin zurück
-  const fromAll = (await searchParams).zurueck === "alle";
+  // Rücksprung genau in die Ansicht, aus der die Aufgabe geöffnet wurde (Liste, Ansicht, Filter).
+  // Ältere Links mit ?zurueck=alle führen zur Gesamtübersicht.
+  const rawBack = (await searchParams).zurueck;
+  const back = rawBack === "alle" ? "/aufgaben?liste=alle" : todoBackFrom(rawBack);
 
   const todo = await db.todo.findFirst({
     where: { id, list: canSee(user, "aufgaben") },
@@ -47,7 +50,7 @@ export default async function TodoPage({ params, searchParams }: PageProps<"/auf
     })
   ).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const members = [todo.list.ownerId, ...todo.list.shares.map((s) => s.userId)];
-  const backHref = fromAll ? "/aufgaben?liste=alle" : `/aufgaben?liste=${todo.listId}`;
+  const backHref = back ?? `/aufgaben?liste=${todo.listId}`;
 
   const documents = await todoDocumentLinks(user, todo.id);
 
@@ -58,7 +61,7 @@ export default async function TodoPage({ params, searchParams }: PageProps<"/auf
         description={readOnly ? tr("Du hast nur Leserechte für diese Liste.") : undefined}
         action={
           !readOnly && (
-            <form action={deleteTodo.bind(null, todo.id)}>
+            <form action={deleteTodo.bind(null, todo.id, back)}>
               <ConfirmButton confirm={tr("Diese Aufgabe löschen?")} variant="danger" size="sm">
                 <Trash2 className="size-4" /> {tr("Löschen")}</ConfirmButton>
             </form>
@@ -72,7 +75,7 @@ export default async function TodoPage({ params, searchParams }: PageProps<"/auf
         members={members}
         canGrant={can(user, "teilen")}
         backHref={backHref}
-        fromAll={fromAll}
+        back={back}
         documents={documents && (!readOnly || documents.selected.length || documents.locked.length) ? documents : null}
         canUploadDocument={can(user, "dokumente.anlegen")}
         todo={{

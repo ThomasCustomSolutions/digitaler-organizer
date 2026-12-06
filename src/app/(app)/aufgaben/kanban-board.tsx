@@ -150,7 +150,7 @@ export function KanbanBoard({
   );
 
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
+    <div className="relative -mx-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
       <div className="grid min-w-[660px] grid-cols-3 gap-3">
         {COLUMNS.map((s) => {
           const col = items.filter((t) => t.status === s);

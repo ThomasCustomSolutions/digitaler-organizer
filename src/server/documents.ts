@@ -11,7 +11,7 @@ import { logActivity } from "@/server/activity";
 export async function saveUpload(
   user: Actor,
   file: File,
-  opts: { folderId?: string | null; tags?: string[]; isTemplate?: boolean; mimeType?: string } = {},
+  opts: { folderId?: string | null; tags?: string[]; isTemplate?: boolean; forAll?: boolean; mimeType?: string } = {},
 ) {
   const mimeType = opts.mimeType ?? allowedMimeType(file.name);
   if (!mimeType) throw new Error("Dateityp nicht erlaubt");
@@ -19,8 +19,9 @@ export async function saveUpload(
   const doc = await db.document.create({
     data: {
       name: file.name.slice(0, 255),
-      // Ordner gehören immer dem Besitzer der Datei; Vorlagen liegen in keinem Ordner
-      folderId: opts.isTemplate ? null : (opts.folderId ?? null),
+      // Ordner gehören immer dem Besitzer der Datei; Vorlagen und „Für alle“ liegen in keinem Ordner
+      folderId: opts.isTemplate || opts.forAll ? null : (opts.folderId ?? null),
+      forAll: !opts.isTemplate && !!opts.forAll,
       tags: opts.tags ?? [],
       isTemplate: opts.isTemplate ?? false,
       mimeType,

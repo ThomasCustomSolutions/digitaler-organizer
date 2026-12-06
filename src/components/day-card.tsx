@@ -1,7 +1,7 @@
 import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { addDays, endOfDay, startOfDay } from "date-fns";
-import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Snowflake, Sun, Sunrise } from "lucide-react";
+import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Droplets, Snowflake, Sun, Sunrise } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { notHidden } from "@/server/hidden-events";
@@ -109,41 +109,83 @@ export async function WeatherCard({ userId, size = "m" }: { userId: string; size
   }
   const cur = describeWeather(w.code);
   const CurIcon = ICONS[cur.icon];
+  // Tage nach Datum benennen (nicht nach Position), falls ein Anbieter einen Tag auslässt
+  const todayKey = tr.fmt(new Date(), "yyyy-MM-dd");
+  const tomorrowKey = tr.fmt(addDays(new Date(), 1), "yyyy-MM-dd");
+  const forecast = w.days.filter((d) => d.date >= todayKey).slice(0, days);
+  const today = w.days.find((d) => d.date === todayKey);
+  const stale = !isFresh(w);
+  const source = w.source === "brightsky" ? tr("DWD (Bright Sky)") : "Open-Meteo";
+  const details = [
+    today && { label: tr("Heute"), value: `${today.min}° / ${today.max}°` },
+    w.wind != null && { label: tr("Wind"), value: `${w.wind} km/h` },
+    w.humidity != null && { label: tr("Luftfeuchte"), value: `${w.humidity} %` },
+  ].filter(Boolean) as { label: string; value: string }[];
+
   return (
-    <Card className="flex h-full flex-wrap items-center gap-x-6 gap-y-3 p-4">
-      <Link href="/einstellungen" className="flex items-center gap-3" title={tr("Ort in den Einstellungen ändern")}>
-        <CurIcon className="size-9 text-accent" />
-        <div>
-          <p className="text-2xl leading-none font-semibold">{w.temp}°</p>
-          <p className="text-xs text-muted">
-            {u.weatherCity}, {tr(cur.label)}
-          </p>
-          {!isFresh(w) && (
-            <p className="text-xs text-muted" title={tr("Der Wetterdienst ist gerade nicht erreichbar, angezeigt werden die letzten Daten.")}>
-              {tr("Stand")} {tr.fmt(new Date(w.at), new Date(w.at).toDateString() === new Date().toDateString() ? "HH:mm" : "d.M. HH:mm")}
+    <Card className="flex h-full flex-col gap-4 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <Link href="/einstellungen?bereich=uebersicht" className="flex min-w-0 items-center gap-3" title={tr("Ort in den Einstellungen ändern")}>
+          <CurIcon className="size-10 shrink-0 text-accent" />
+          <div className="min-w-0">
+            <p className="text-3xl leading-none font-semibold tabular-nums">{w.temp}°</p>
+            <p className="mt-1 truncate text-sm text-muted">
+              {u.weatherCity} · {tr(cur.label)}
             </p>
-          )}
-        </div>
-      </Link>
-      {days > 0 && (
-      <ul className="flex gap-4 text-center text-xs">
-        {w.days.slice(0, days).map((d, i) => {
-          const info = describeWeather(d.code);
-          const Icon = ICONS[info.icon];
-          const label = i === 0 ? tr("Heute") : i === 1 ? tr("Morgen") : tr.fmt(addDays(new Date(), i), "EEE");
-          return (
-            <li key={d.date} title={tr(info.label)}>
-              <p className="text-muted">{label}</p>
-              <Icon className="mx-auto my-1 size-5" />
-              <p>
-                {d.min}° / <span className="font-medium">{d.max}°</span>
-              </p>
-              {d.rain != null && <p className="text-muted">{d.rain} {tr("% Regen")}</p>}
-            </li>
-          );
-        })}
-      </ul>
+          </div>
+        </Link>
+        {details.length > 0 && (
+          <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-xs">
+            {details.map((d) => (
+              <div key={d.label} className="contents">
+                <dt className="text-muted">{d.label}</dt>
+                <dd className="text-right font-medium tabular-nums">{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+
+      {forecast.length > 0 && (
+        <ul
+          className="grid gap-2 text-center text-xs"
+          style={{ gridTemplateColumns: `repeat(${forecast.length}, minmax(0, 1fr))` }}
+        >
+          {forecast.map((d) => {
+            const info = describeWeather(d.code);
+            const Icon = ICONS[info.icon];
+            const label = d.date === todayKey ? tr("Heute") : d.date === tomorrowKey ? tr("Morgen") : tr.fmt(new Date(`${d.date}T12:00:00`), "EEE");
+            // Regen: Wahrscheinlichkeit, sonst Menge (DWD liefert nicht immer beides)
+            const rain = d.rain != null ? `${d.rain} %` : d.precip != null ? `${tr.num(d.precip)} mm` : null;
+            return (
+              <li key={d.date} title={tr(info.label)} className="flex flex-col items-center gap-1 rounded-lg bg-surface-2 px-1 py-2">
+                <span className="font-medium">{label}</span>
+                <Icon className="size-5 text-accent" aria-label={tr(info.label)} />
+                <span className="tabular-nums">
+                  <span className="font-semibold">{d.max}°</span> <span className="text-muted">{d.min}°</span>
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-muted tabular-nums" title={tr("Niederschlag")}>
+                  <Droplets className="size-3" aria-hidden />
+                  {rain ?? "–"}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
+
+      <p
+        className="mt-auto text-[11px] text-muted"
+        title={stale ? tr("Der Wetterdienst ist gerade nicht erreichbar, angezeigt werden die letzten Daten.") : undefined}
+      >
+        {tr("Quelle: {source}", { source })}
+        {stale && (
+          <>
+            {" · "}
+            {tr("Stand")} {tr.fmt(new Date(w.at), new Date(w.at).toDateString() === new Date().toDateString() ? "HH:mm" : "d.M. HH:mm")}
+          </>
+        )}
+      </p>
     </Card>
   );
 }

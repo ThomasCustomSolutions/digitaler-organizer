@@ -7,14 +7,26 @@ import { FileUp, Upload, X } from "lucide-react";
 import { uploadDocuments } from "./actions";
 import { Card, ErrorText, Field, Input, cn } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { FolderSelect, type FolderOption } from "@/components/folder-select";
+import type { FolderOption } from "@/components/folder-select";
+import { PlaceSelect } from "./place-select";
 import { ACCEPT, ALLOWED_HINT, MAX_UPLOAD_MB, checkFiles } from "@/lib/file-types";
 
 /**
  * Hochladen per Ziehen und Ablegen oder Dateiauswahl. Nach der Auswahl erscheinen
  * Ordner und Schlagwörter. In den Vorlagen gibt es keinen Ordner.
  */
-export function UploadForm({ folders, currentFolder, template = false }: { folders: FolderOption[]; currentFolder: string; template?: boolean }) {
+export function UploadForm({
+  folders,
+  currentFolder,
+  template = false,
+  forAll = false,
+}: {
+  folders: FolderOption[];
+  currentFolder: string;
+  template?: boolean;
+  /** Vorauswahl „Für alle“ (wenn gerade diese Ablage offen ist) */
+  forAll?: boolean;
+}) {
   const tr = useT();
   const [state, action] = useActionState(uploadDocuments, undefined);
   const [files, setFiles] = useState<File[]>([]);
@@ -96,13 +108,8 @@ export function UploadForm({ folders, currentFolder, template = false }: { folde
                 </li>
               ))}
             </ul>
-            {!template && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium">{tr("Ordner")}</span>
-                <FolderSelect folders={folders} defaultValue={currentFolder} />
-              </div>
-            )}
-            <Field label={tr("Schlagwörter")} hint={tr("Mit Komma trennen, z. B. rechnung, auto")} className={template ? "sm:col-span-2" : undefined}>
+            {!template && <PlaceSelect folders={folders} defaultFolder={currentFolder} defaultForAll={forAll} />}
+            <Field label={tr("Schlagwörter")} hint={tr("Mit Komma trennen, z. B. rechnung, auto")} className="sm:col-span-2">
               <Input name="tags" />
             </Field>
             <div className="sm:col-span-2">

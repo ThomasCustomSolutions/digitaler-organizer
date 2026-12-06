@@ -2,6 +2,21 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.24.0",
+      "date": "2026-12-06",
+      "title": { "de": "Aufgaben, Dokumente, Wetter und Einstellungen", "en": "Tasks, documents, weather and settings" },
+      "items": [
+        { "de": "Aufgaben auf dem Handy: Die Board-Ansicht verschiebt die untere Navigationsleiste nicht mehr, die Seite bleibt bildschirmbreit.", "en": "Tasks on phones: the board view no longer pushes the bottom navigation bar aside, the page stays as wide as the screen." },
+        { "de": "Aufgaben: „Zurück“, Escape, Speichern und Löschen führen genau in die vorherige Ansicht zurück, also gleiche Liste, Tabelle oder Board und gleicher Filter.", "en": "Tasks: “Back”, Escape, saving and deleting return to exactly the previous view, i.e. same list, table or board and same filter." },
+        { "de": "Aufgabenlisten umbenennen: Stift neben dem Listennamen. Doppelte Namen werden abgelehnt.", "en": "Rename task lists with the pencil next to the list name. Duplicate names are rejected." },
+        { "de": "Dokumente: zwei Ablagen, „Meine Dokumente“ (privat, Standard) und „Für alle“ (alle Nutzer sehen die Datei, nur der Besitzer ändert sie). Auswahl beim Hochladen und in der Datei.", "en": "Documents: two storage areas, “My documents” (private, the default) and “For everyone” (all users see the file, only the owner changes it). Choose when uploading and in the file." },
+        { "de": "Markdown-Dateien wie Meeting-Protokolle erscheinen in der Vorschau formatiert, mit Überschriften, Listen, Checkboxen und Tabellen. „Quelltext“ zeigt den reinen Text.", "en": "Markdown files such as meeting minutes are shown formatted in the preview, with headings, lists, checkboxes and tables. “Source” shows the plain text." },
+        { "de": "Wetter neu aufgebaut: aktuelle Werte mit Wind und Luftfeuchte, Tageskacheln in voller Breite mit Höchst-/Tiefstwert und Regen (Wahrscheinlichkeit oder Menge, je nach Wetterdienst) und die Quelle unten.", "en": "Weather redesigned: current values with wind and humidity, full-width day tiles with high/low and rain (probability or amount, depending on the weather service) and the source at the bottom." },
+        { "de": "Einstellungen nach Kategorien geordnet: Konto, Darstellung (mit Sprache), Übersicht, Benachrichtigungen, Kalender sowie Daten und API. Am PC links, am Handy oben.", "en": "Settings sorted into categories: Account, Appearance (with language), Dashboard, Notifications, Calendar and Data and API. On the left on a computer, at the top on a phone." },
+        { "de": "Suche auf dem Handy: lange Treffer machen die Seite nicht mehr breiter als den Bildschirm.", "en": "Search on phones: long results no longer make the page wider than the screen." }
+      ]
+    },
+    {
       "version": "1.23.0",
       "date": "2026-12-06",
       "title": { "de": "Aufräumen in der Oberfläche", "en": "Interface tidy-up" },

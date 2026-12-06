@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronRight, FileText, FolderTree as TreeIcon, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
-import { canSee } from "@/server/access";
+import { canSeeDocument } from "@/server/access";
 import { buildTree, flatten, folderPaths, subtreeIds, type FolderNode } from "@/server/folders";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { UploadForm } from "./upload-form";
@@ -18,8 +18,8 @@ export async function generateMetadata() {
 
 /**
  * Dokumente im Ordnerbaum. ?ordner= ist die id eines eigenen Ordners, "ablage" (oberste
- * Ebene der eigenen Ablage), "geteilt" (Dateien anderer, die mit mir geteilt sind)
- * oder fehlt (alle Dateien flach). ?vorlagen zeigt die zentralen Vorlagen.
+ * Ebene von „Meine Dokumente“), "fueralle" (Ablage „Für alle“), "geteilt" (Dateien
+ * anderer, die mit mir geteilt sind) oder fehlt (alle Dateien flach). ?vorlagen zeigt die zentralen Vorlagen.
  */
 export default async function DocumentsPage({ searchParams }: PageProps<"/dokumente">) {
   const tr = await getT();
@@ -34,7 +34,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
   const [folderRows, all, templateCount] = await Promise.all([
     db.folder.findMany({ where: { ownerId: user.id }, select: { id: true, name: true, parentId: true, ownerId: true } }),
     // Alle sichtbaren Dokumente (nur Metadaten) für Zähler und Schlagwörter
-    db.document.findMany({ where: { AND: [canSee(user, "dokumente"), { isTemplate: false }] }, select: { folderId: true, tags: true, ownerId: true } }),
+    db.document.findMany({ where: { AND: [canSeeDocument(user), { isTemplate: false }] }, select: { folderId: true, tags: true, ownerId: true, forAll: true } }),
     db.document.count({ where: { isTemplate: true } }),
   ]);
   const { roots, byId } = buildTree(folderRows);
@@ -42,11 +42,11 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
   // Alte Links (?ordner= leer) zeigen die oberste Ebene
   const ordner = templates ? "vorlagen" : rawOrdner === "" ? "ablage" : rawOrdner;
   const current: FolderNode | null = ordner && byId.has(ordner) ? byId.get(ordner)! : null;
-  const view: "alle" | "ablage" | "geteilt" | "ordner" | "vorlagen" = templates
+  const view: "alle" | "ablage" | "fueralle" | "geteilt" | "ordner" | "vorlagen" = templates
     ? "vorlagen"
     : current
       ? "ordner"
-      : ordner === "ablage" || ordner === "geteilt"
+      : ordner === "ablage" || ordner === "geteilt" || ordner === "fueralle"
         ? ordner
         : "alle";
 
@@ -54,8 +54,10 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
   const direct = new Map<string, number>();
   let loose = 0;
   let shared = 0;
+  let forAllCount = 0;
   for (const d of all) {
-    if (d.ownerId !== user.id) shared++;
+    if (d.forAll) forAllCount++;
+    else if (d.ownerId !== user.id) shared++;
     else if (d.folderId) direct.set(d.folderId, (direct.get(d.folderId) ?? 0) + 1);
     else loose++;
   }
@@ -81,10 +83,11 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
       ? { isTemplate: true }
       : {
           AND: [
-            canSee(user, "dokumente"),
+            canSeeDocument(user),
             { isTemplate: false },
-            view === "ablage" ? (searching ? { ownerId: user.id } : { ownerId: user.id, folderId: null }) : {},
-            view === "geteilt" ? { ownerId: { not: user.id } } : {},
+            view === "ablage" ? (searching ? { ownerId: user.id, forAll: false } : { ownerId: user.id, folderId: null, forAll: false }) : {},
+            view === "fueralle" ? { forAll: true } : {},
+            view === "geteilt" ? { ownerId: { not: user.id }, forAll: false } : {},
             view === "ordner" ? { folderId: searching ? { in: subtreeIds(current!) } : current!.id } : {},
           ],
         };
@@ -120,6 +123,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
     alle: base({}),
     ablage: base({ ordner: "ablage" }),
     geteilt: base({ ordner: "geteilt" }),
+    fueralle: base({ ordner: "fueralle" }),
     vorlagen: "/dokumente?vorlagen",
   };
   for (const id of byId.keys()) hrefFor[id] = base({ ordner: id });
@@ -141,10 +145,11 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
     tags: d.tags,
     owner: d.ownerId !== user.id && view !== "vorlagen" ? d.owner.name : null,
     own: d.ownerId === user.id && !d.isTemplate,
+    forAll: d.forAll,
   }));
 
   const title =
-    view === "vorlagen" ? tr("Vorlagen") : view === "ordner" ? current!.name : view === "ablage" ? tr("Meine Ablage") : view === "geteilt" ? tr("Mit mir geteilt") : tr("Dokumente");
+    view === "vorlagen" ? tr("Vorlagen") : view === "ordner" ? current!.name : view === "ablage" ? tr("Meine Dokumente") : view === "fueralle" ? tr("Für alle") : view === "geteilt" ? tr("Mit mir geteilt") : tr("Dokumente");
   const zipUrl =
     view === "ordner" ? `/api/dokumente/zip?ordner=${current!.id}` : view === "ablage" && (loose > 0 || roots.length > 0) ? "/api/dokumente/zip?ordner=ablage" : null;
 
@@ -157,7 +162,9 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
             ? tr("Zentrale Vorlagen für alle")
             : view === "ablage"
               ? tr("Deine eigenen Dateien und Ordner")
-              : view === "geteilt"
+              : view === "fueralle"
+                ? tr("Dateien für alle Nutzer")
+                : view === "geteilt"
                 ? tr("Dateien, die andere mit dir teilen")
                 : view === "ordner"
                   ? tr("Dateien in diesem Ordner")
@@ -173,7 +180,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
       />
 
       <div className="mb-5 flex flex-col gap-3">
-        {(templates ? canTemplates : canCreate) && <UploadForm folders={choices} currentFolder={current?.id ?? ""} template={templates} />}
+        {(templates ? canTemplates : canCreate) && <UploadForm folders={choices} currentFolder={current?.id ?? ""} template={templates} forAll={view === "fueralle"} />}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
@@ -185,11 +192,11 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
               <ChevronRight className="ml-auto size-4 transition-transform group-open:rotate-90" />
             </summary>
             <div className="border-t border-border p-2">
-              <FolderTree roots={tree} current={view === "ordner" ? current!.id : view === "alle" ? null : view} ancestors={ancestors} looseCount={loose} sharedCount={shared} templateCount={templateCount} hrefFor={hrefFor} canMove={false} />
+              <FolderTree roots={tree} current={view === "ordner" ? current!.id : view === "alle" ? null : view} ancestors={ancestors} looseCount={loose} forAllCount={forAllCount} sharedCount={shared} templateCount={templateCount} hrefFor={hrefFor} canMove={false} />
             </div>
           </details>
           <div className="hidden lg:block">
-            <FolderTree roots={tree} current={view === "ordner" ? current!.id : view === "alle" ? null : view} ancestors={ancestors} looseCount={loose} sharedCount={shared} templateCount={templateCount} hrefFor={hrefFor} canMove={canCreate} />
+            <FolderTree roots={tree} current={view === "ordner" ? current!.id : view === "alle" ? null : view} ancestors={ancestors} looseCount={loose} forAllCount={forAllCount} sharedCount={shared} templateCount={templateCount} hrefFor={hrefFor} canMove={canCreate} />
           </div>
           {tags.length > 0 && !templates && (
             <div className="hidden lg:block">
@@ -210,7 +217,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
             <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
               <nav aria-label={tr("Pfad")} className="flex w-full min-w-0 flex-wrap items-center gap-1 text-sm sm:w-auto sm:flex-1">
                 <Link href={hrefFor.ablage} className={view === "ablage" ? "font-semibold" : "text-muted hover:text-text"}>
-                  {tr("Meine Ablage")}
+                  {tr("Meine Dokumente")}
                 </Link>
                 {ancestors.map((id) => (
                   <span key={id} className="inline-flex min-w-0 items-center gap-1">
@@ -242,6 +249,8 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/dokume
                       : tr("Vorlagen werden von Admins gepflegt.")
                     : view === "ordner"
                       ? tr("Lade Dateien hoch oder ziehe welche hierher.")
+                      : view === "fueralle"
+                        ? tr("Hier liegt noch nichts. Wähle beim Hochladen die Ablage „Für alle“.")
                       : tr("Lade deine erste Datei hoch.")
               }
             />

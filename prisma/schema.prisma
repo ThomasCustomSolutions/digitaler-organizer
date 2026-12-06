@@ -368,6 +368,9 @@ model Document {
   folder      Folder?         @relation(fields: [folderId], references: [id], onDelete: SetNull)
   /// Zentrale Vorlage: für alle mit Dokumente-Leserecht sichtbar, pflegbar mit Recht "vorlagen"
   isTemplate  Boolean         @default(false)
+  /// Ablage „Für alle“: für alle mit Dokumente-Leserecht sichtbar (nur lesen), liegt in keinem Ordner.
+  /// false = „Meine Dokumente“ (privat, Standard)
+  forAll      Boolean         @default(false)
   tags        String[]
   mimeType    String
   size        Int
@@ -384,6 +387,7 @@ model Document {
 
   @@index([ownerId, folderId])
   @@index([isTemplate])
+  @@index([forAll])
 }
 
 /// Ordner im Dokumentenbaum. Jeder Nutzer hat seinen eigenen Baum (beliebig tief).

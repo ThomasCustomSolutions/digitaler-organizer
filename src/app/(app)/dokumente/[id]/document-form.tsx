@@ -6,7 +6,8 @@ import { useActionState } from "react";
 import { updateDocument } from "../actions";
 import { ErrorText, Field, Input, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { FolderSelect, type FolderOption } from "@/components/folder-select";
+import type { FolderOption } from "@/components/folder-select";
+import { PlaceSelect } from "../place-select";
 
 export function DocumentForm({
   id,
@@ -16,7 +17,7 @@ export function DocumentForm({
 }: {
   template?: boolean;
   id: string;
-  values: { name: string; description: string; folderId: string | null; tags: string };
+  values: { name: string; description: string; folderId: string | null; tags: string; forAll: boolean };
   /** null = Ordner nicht änderbar (fremde Datei) */
   folders: FolderOption[] | null;
 }) {
@@ -27,13 +28,8 @@ export function DocumentForm({
       <Field label={tr("Name")} className="sm:col-span-2">
         <Input name="name" defaultValue={values.name} required maxLength={255} />
       </Field>
-      {!template && folders && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">{tr("Ordner")}</span>
-          <FolderSelect folders={folders} defaultValue={values.folderId} />
-        </div>
-      )}
-      <Field label={tr("Schlagwörter")} hint={tr("Mit Komma trennen")} className={template || !folders ? "sm:col-span-2" : undefined}>
+      {!template && folders && <PlaceSelect folders={folders} defaultFolder={values.folderId} defaultForAll={values.forAll} />}
+      <Field label={tr("Schlagwörter")} hint={tr("Mit Komma trennen")} className="sm:col-span-2">
         <Input name="tags" defaultValue={values.tags} />
       </Field>
       <Field label={tr("Beschreibung")} className="sm:col-span-2">

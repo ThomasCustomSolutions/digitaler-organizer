@@ -28,7 +28,7 @@ export function GET(req: Request) {
 <div class="bar">
   <strong>${tr("Digitaler Organizer – REST-API")}</strong>
   <span class="sp"></span>
-  <a href="/einstellungen#api">${tr("API-Schlüssel verwalten")}</a>
+  <a href="/einstellungen?bereich=daten">${tr("API-Schlüssel verwalten")}</a>
   <a href="/api/v1/openapi.json?lang=${locale}">openapi.json</a>
   <a href="?lang=${locale === "de" ? "en" : "de"}">${locale === "de" ? "English" : "Deutsch"}</a>
 </div>

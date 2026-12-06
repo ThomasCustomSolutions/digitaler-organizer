@@ -31,13 +31,14 @@ type Props = {
   members: string[];
   canGrant: boolean;
   backHref: string;
-  fromAll: boolean;
+  /** Rücksprung-Adresse der Übersicht (Liste, Ansicht, Filter) */
+  back: string | null;
   readOnly: boolean;
   documents: { options: LinkOption[]; selected: LinkOption[]; locked: { owner: string; count: number }[] } | null;
   canUploadDocument: boolean;
 };
 
-export function TodoForm({ todo, lists, people, members, canGrant, backHref, fromAll, readOnly, documents, canUploadDocument }: Props) {
+export function TodoForm({ todo, lists, people, members, canGrant, backHref, back, readOnly, documents, canUploadDocument }: Props) {
   const tr = useT();
   const [state, action] = useActionState(updateTodo.bind(null, todo.id), undefined);
   return (
@@ -109,7 +110,7 @@ export function TodoForm({ todo, lists, people, members, canGrant, backHref, fro
             </div>
           )}
         </fieldset>
-        {fromAll && <input type="hidden" name="zurueck" value="alle" />}
+        {back && <input type="hidden" name="zurueck" value={back} />}
         <div className="sm:col-span-2">
           <ErrorText>{state?.error}</ErrorText>
         </div>

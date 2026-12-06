@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { Download, Folder, FolderInput, FolderPlus, Pencil, Tag, Trash2, Users, X } from "lucide-react";
+import { Download, Folder, FolderInput, Globe, FolderPlus, Pencil, Tag, Trash2, Users, X } from "lucide-react";
 import { FileIcon } from "@/components/file-icon";
 import { Modal } from "@/components/modal";
 import { Button, ErrorText, Field, Input, Select, buttonClass, cn } from "@/components/ui";
@@ -23,6 +23,8 @@ export type DocRow = {
   tags: string[];
   owner: string | null;
   own: boolean;
+  /** liegt in der Ablage „Für alle“ */
+  forAll?: boolean;
 };
 export type SubFolder = { id: string; name: string; total: number; href: string };
 
@@ -98,7 +100,7 @@ export function DocList({
                     aria-label={tr("Verschieben nach")}
                   >
                     <option value="">{tr("Verschieben nach …")}</option>
-                    <option value="__ablage__">{tr("Meine Ablage (oberste Ebene)")}</option>
+                    <option value="__ablage__">{tr("Meine Dokumente (oberste Ebene)")}</option>
                     {folders.map((f) => (
                       <option key={f.id} value={f.id}>
                         {"  ".repeat(f.depth)}
@@ -175,6 +177,11 @@ export function DocList({
                 <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                   <span>{d.size}</span>
                   <span>{d.date}</span>
+                  {showPath && d.forAll && (
+                    <span className="inline-flex items-center gap-1">
+                      <Globe className="size-3 shrink-0" /> {tr("Für alle")}
+                    </span>
+                  )}
                   {showPath && d.path && (
                     <span className="inline-flex min-w-0 items-center gap-1">
                       <Folder className="size-3 shrink-0" /> <span className="truncate">{d.path.replaceAll("/", " › ")}</span>
@@ -207,7 +214,7 @@ export function FolderActions({
   zipUrl,
   canEdit,
 }: {
-  /** null = oberste Ebene („Meine Ablage“) */
+  /** null = oberste Ebene („Meine Dokumente“) */
   folder: { id: string; name: string; parentId: string | null } | null;
   folders: FolderOption[];
   zipUrl: string | null;
@@ -315,7 +322,7 @@ export function FolderActions({
                 {dialog === "bearbeiten" && (
                   <Field label={tr("Liegt in")}>
                     <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-                      <option value="">{tr("Meine Ablage (oberste Ebene)")}</option>
+                      <option value="">{tr("Meine Dokumente (oberste Ebene)")}</option>
                       {targets.map((f) => (
                         <option key={f.id} value={f.id}>
                           {"  ".repeat(f.depth)}

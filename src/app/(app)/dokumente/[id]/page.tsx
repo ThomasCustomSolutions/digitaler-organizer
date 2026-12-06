@@ -2,7 +2,7 @@ import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
-import { Copy, Download, ExternalLink, Folder, LayoutTemplate, ListTodo, Pencil, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, Folder, Globe, LayoutTemplate, ListTodo, Pencil, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canSeeDocument, canShare, permissionOf, type Permission } from "@/server/access";
@@ -12,6 +12,7 @@ import { ShareDialog } from "@/components/share-dialog";
 import { FileIcon } from "@/components/file-icon";
 import { storage } from "@/server/storage";
 import { decodeText, isCsvFile, isTextFile, TextPreview } from "@/components/text-preview";
+import { isMarkdownFile } from "@/components/markdown";
 import { copyTemplate, deleteDocument } from "../actions";
 import { DocumentForm } from "./document-form";
 import { LinkedEvents } from "@/components/linked-events";
@@ -56,13 +57,23 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   // Text, Markdown und CSV lassen sich direkt bearbeiten (z. B. Protokolle)
   const editable = isText && permission !== "read" && /^text\/(plain|markdown|csv)$/.test(d.mimeType) && (preview ? !preview.truncated : true);
   const editing = editable && "bearbeiten" in sp;
-  const backHref = backFrom(sp.zurueck, d.isTemplate ? "/dokumente?vorlagen" : own ? `/dokumente?ordner=${d.folderId ?? "ablage"}` : "/dokumente?ordner=geteilt");
+  // Markdown (z. B. Protokolle) formatiert anzeigen, ?quelltext zeigt den reinen Text
+  const isMd = isText && isMarkdownFile(d.mimeType, d.name);
+  const showSource = "quelltext" in sp;
+  const withBack = (extra: string) => {
+    const q = [extra, sp.zurueck ? `zurueck=${encodeURIComponent(String(sp.zurueck))}` : ""].filter(Boolean).join("&");
+    return `/dokumente/${d.id}${q ? `?${q}` : ""}`;
+  };
+  const backHref = backFrom(
+    sp.zurueck,
+    d.isTemplate ? "/dokumente?vorlagen" : d.forAll ? "/dokumente?ordner=fueralle" : own ? `/dokumente?ordner=${d.folderId ?? "ablage"}` : "/dokumente?ordner=geteilt",
+  );
 
   return (
     <DetailShell backHref={backHref} className="max-w-3xl">
       <PageHeader
         title={d.name}
-        description={tr("{v0}{v1} · hochgeladen am {v2}{v3}", { v0: d.isTemplate ? tr("Vorlage · ") : "", v1: tr.bytes(d.size), v2: tr.fmt(d.createdAt, "d. MMMM yyyy"), v3: d.ownerId !== user.id ? ` von ${d.owner.name}` : "" })}
+        description={tr("{v0}{v1} · hochgeladen am {v2}{v3}", { v0: d.isTemplate ? tr("Vorlage · ") : d.forAll ? tr("Für alle · ") : "", v1: tr.bytes(d.size), v2: tr.fmt(d.createdAt, "d. MMMM yyyy"), v3: d.ownerId !== user.id ? ` von ${d.owner.name}` : "" })}
         action={
           <div className="flex flex-wrap gap-2">
             {editable && !editing && (
@@ -106,7 +117,31 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
           ) : editing ? (
             <TextEditor id={d.id} initial={preview?.text ?? ""} doneHref={`/dokumente/${d.id}${sp.zurueck ? `?zurueck=${encodeURIComponent(String(sp.zurueck))}` : ""}`} />
           ) : preview ? (
-            <TextPreview text={preview.text} truncated={preview.truncated} csv={isCsvFile(d.mimeType, d.name)} />
+            <>
+              {isMd && (
+                <div className="flex justify-end border-b border-border px-3 py-2">
+                  <div className="flex rounded-lg border border-border bg-surface p-0.5 text-sm" role="group" aria-label={tr("Darstellung")}>
+                    <Link
+                      href={withBack("")}
+                      replace
+                      aria-current={!showSource ? "page" : undefined}
+                      className={!showSource ? "rounded-md bg-accent-soft px-2 py-0.5 text-accent" : "rounded-md px-2 py-0.5 text-muted hover:text-text"}
+                    >
+                      {tr("Formatiert")}
+                    </Link>
+                    <Link
+                      href={withBack("quelltext")}
+                      replace
+                      aria-current={showSource ? "page" : undefined}
+                      className={showSource ? "rounded-md bg-accent-soft px-2 py-0.5 text-accent" : "rounded-md px-2 py-0.5 text-muted hover:text-text"}
+                    >
+                      {tr("Quelltext")}
+                    </Link>
+                  </div>
+                </div>
+              )}
+              <TextPreview text={preview.text} truncated={preview.truncated} csv={isCsvFile(d.mimeType, d.name)} markdown={isMd && !showSource} />
+            </>
           ) : null}
           {!isImage && !preview && !editing && (
             <div className={isPdf ? "flex items-center gap-3 p-5 md:hidden" : "flex items-center gap-3 p-5"}>
@@ -125,9 +160,12 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
                 {d.isTemplate ? (
                   <>
                     <LayoutTemplate className="size-4 text-muted" /> {tr("Zentrale Vorlage")}</>
+                ) : d.forAll ? (
+                  <>
+                    <Globe className="size-4 text-muted" /> {tr("Für alle")}</>
                 ) : (
                   <>
-                    <Folder className="size-4 text-muted" /> {folderPath ? folderPath.replaceAll("/", " › ") : d.ownerId === user.id ? tr("Meine Ablage") : tr("Ablage von {name}", { name: d.owner.name })}
+                    <Folder className="size-4 text-muted" /> {folderPath ? folderPath.replaceAll("/", " › ") : d.ownerId === user.id ? tr("Meine Dokumente") : tr("Ablage von {name}", { name: d.owner.name })}
                   </>
                 )}
               </div>
@@ -146,7 +184,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               id={d.id}
               folders={folders}
               template={d.isTemplate}
-              values={{ name: d.name, description: d.description ?? "", folderId: d.folderId, tags: d.tags.join(", ") }}
+              values={{ name: d.name, description: d.description ?? "", folderId: d.folderId, tags: d.tags.join(", "), forAll: d.forAll }}
             />
           )}
         </Card>}

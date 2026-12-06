@@ -24,13 +24,13 @@ export function canSee(a: Actor, m: Module) {
 }
 
 /**
- * Dokumente lesen: eigene/freigegebene (siehe canSee) und zentrale Vorlagen.
- * Vorlagen sieht jeder, der Dokumente sehen darf.
+ * Dokumente lesen: eigene/freigegebene (siehe canSee), zentrale Vorlagen und die
+ * Ablage „Für alle“. Vorlagen und „Für alle“ sieht jeder, der Dokumente sehen darf.
  */
 export function canSeeDocument(a: Actor) {
   if (!has(a, "dokumente", "sehen")) return NONE;
   if (has(a, "dokumente", "alle")) return {};
-  return { OR: [{ ownerId: a.id }, { shares: { some: { userId: a.id } } }, { isTemplate: true }] };
+  return { OR: [{ ownerId: a.id }, { shares: { some: { userId: a.id } } }, { isTemplate: true }, { forAll: true }] };
 }
 
 /** Termine: öffentliche Termine sind immer sichtbar. */

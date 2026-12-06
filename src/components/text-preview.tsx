@@ -1,4 +1,5 @@
 import { getT } from "@/server/i18n";
+import { Markdown } from "@/components/markdown";
 const MAX_BYTES = 200_000;
 const MAX_ROWS = 200;
 
@@ -62,11 +63,22 @@ function parseCsv(text: string) {
   return rows.filter((r) => r.some((v) => v.trim()));
 }
 
-export async function TextPreview({ text, csv, truncated }: { text: string; csv: boolean; truncated: boolean }) {
+export async function TextPreview({
+  text,
+  csv,
+  truncated,
+  markdown = false,
+}: {
+  text: string;
+  csv: boolean;
+  truncated: boolean;
+  /** Markdown formatiert anzeigen (Überschriften, Listen, Tabellen …) */
+  markdown?: boolean;
+}) {
   const tr = await getT();
   const rows = csv ? parseCsv(text) : null;
   return (
-    <div className="max-h-[60vh] overflow-auto">
+    <div className={markdown ? undefined : "max-h-[60vh] overflow-auto"}>
       {rows && rows.length > 0 ? (
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-surface-2">
@@ -90,6 +102,10 @@ export async function TextPreview({ text, csv, truncated }: { text: string; csv:
             ))}
           </tbody>
         </table>
+      ) : markdown && text.trim() ? (
+        <div className="p-5 text-sm sm:p-6 sm:text-base">
+          <Markdown text={text} />
+        </div>
       ) : (
         <pre className="p-4 font-mono text-sm break-words whitespace-pre-wrap">{text || tr("(leere Datei)")}</pre>
       )}

@@ -3,6 +3,7 @@
 import { getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { todoBackFrom } from "@/lib/back";
 import { z } from "zod";
 import { priorityEnum, statusEnum, todoSchema } from "@/server/validation";
 import { db } from "@/lib/db";
@@ -50,22 +51,38 @@ export async function createList(_: FormState, formData: FormData): Promise<Form
   redirect(`/aufgaben?liste=${list.id}`);
 }
 
-export async function renameList(listId: string, formData: FormData) {
+/** Liste umbenennen (Besitzer bzw. „Alle verwalten“). Doppelte Namen beim selben Besitzer werden abgelehnt. */
+export async function renameList(listId: string, _: FormState, formData: FormData): Promise<FormState> {
   const tr = await getT();
   const user = await requirePermission("aufgaben.anlegen");
-  const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
-  const owner = await db.todoList.findUnique({ where: { id: listId }, select: { ownerId: true } });
-  if (owner && (await listDuplicateError(tr, owner.ownerId, name, listId))) return;
-  const res = await db.todoList.updateMany({ where: { id: listId, ...canDelete(user, "aufgaben") }, data: { name } });
-  if (res.count)
-    await logActivity({
-      actor: user,
-      action: "geaendert",
-      area: "aufgaben",
-      title: `Liste „${name}“`,
-      targetId: listId,
-    });
+  const parsed = z.string().trim().min(1, "Bitte einen Namen eingeben.").max(80).safeParse(formData.get("name"));
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  const name = parsed.data;
+  const list = await db.todoList.findFirst({
+    where: { id: listId, ...canDelete(user, "aufgaben") },
+    select: { ownerId: true, name: true },
+  });
+  if (!list) return { error: tr("Keine Berechtigung.") };
+  if (list.name === name) return { message: "ok" };
+  const dup = await findListDuplicate(list.ownerId, name, listId);
+  if (dup)
+    return {
+      error:
+        list.ownerId === user.id
+          ? tr("Du hast schon eine Liste „{name}“.", { name: dup.name })
+          : tr("Es gibt schon eine Liste „{name}“ mit demselben Besitzer.", { name: dup.name }),
+    };
+  await db.todoList.update({ where: { id: listId }, data: { name } });
+  await logActivity({
+    actor: user,
+    action: "geaendert",
+    area: "aufgaben",
+    title: `Liste „${list.name}“ → „${name}“`,
+    targetId: listId,
+  });
   revalidatePath("/aufgaben");
+  revalidatePath("/");
+  return { message: "ok" };
 }
 
 /** Wie lange gelöschte Listen wiederhergestellt werden können */
@@ -317,18 +334,24 @@ export async function updateTodo(todoId: string, _: FormState, formData: FormDat
   await logActivity({ actor: user, action: "geaendert", area: "aufgaben", title: d.title, targetId: todoId });
   revalidatePath("/aufgaben");
   revalidatePath("/");
-  const back = formData.get("zurueck");
-  redirect(back === "alle" ? "/aufgaben?liste=alle" : `/aufgaben?liste=${d.listId}`);
+  // Zurück in die Ansicht, aus der die Aufgabe geöffnet wurde (Liste, Ansicht, Filter).
+  // Wurde die Aufgabe in eine andere Liste verschoben, geht es zur neuen Liste.
+  const back = todoBackFrom(formData.get("zurueck"));
+  redirect(
+    back && d.listId !== todo.listId
+      ? back.replace(`liste=${todo.listId}`, `liste=${d.listId}`)
+      : (back ?? `/aufgaben?liste=${d.listId}`),
+  );
 }
 
-export async function deleteTodo(todoId: string) {
+export async function deleteTodo(todoId: string, back?: string | null) {
   const user = await requirePermission("aufgaben.anlegen");
   const todo = await db.todo.findFirst({ where: { id: todoId, list: canEdit(user, "aufgaben") } });
   if (todo) {
     await db.todo.delete({ where: { id: todoId } });
     await logActivity({ actor: user, action: "geloescht", area: "aufgaben", title: todo.title, targetId: todoId });
   }
-  redirect(`/aufgaben${todo ? `?liste=${todo.listId}` : ""}`);
+  redirect(todoBackFrom(back) ?? `/aufgaben${todo ? `?liste=${todo.listId}` : ""}`);
 }
 
 const columnKeys = ["title", "status", "priority", "due", "assignee", "createdAt"] as const;

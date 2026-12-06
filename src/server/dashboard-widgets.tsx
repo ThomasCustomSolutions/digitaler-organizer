@@ -6,7 +6,7 @@ import { AlertTriangle, CalendarDays, CheckSquare, FileText, Mail, Phone, Plus, 
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { notHidden } from "@/server/hidden-events";
-import { canSee, canSeeEvent, permissionOf } from "@/server/access";
+import { canSee, canSeeEvent, canSeeDocument, permissionOf } from "@/server/access";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { FileIcon } from "@/components/file-icon";
@@ -86,7 +86,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
         })
       : [],
     on("dokumente")
-      ? db.document.findMany({ where: canSee(user, "dokumente"), orderBy: { createdAt: "desc" }, take: n("dokumente") })
+      ? db.document.findMany({ where: { AND: [canSeeDocument(user), { isTemplate: false }] }, orderBy: { createdAt: "desc" }, take: n("dokumente") })
       : [],
     show.aufgaben && on("zahlen") ? db.todo.count({ where: { status: "IN_ARBEIT", list: canSee(user, "aufgaben") } }) : 0,
     on("favoriten")

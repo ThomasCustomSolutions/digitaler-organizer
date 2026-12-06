@@ -10,10 +10,22 @@ import { db } from "@/lib/db";
  * Hintergrund: Render teilt sich ausgehende IP-Adressen mit vielen anderen Apps. Open-Meteo
  * drosselt diese IPs zeitweise mit HTTP 429 („Too Many Requests“), dann springt Bright Sky ein.
  */
-export type DayForecast = { date: string; code: number; min: number; max: number; rain: number | null };
+export type DayForecast = {
+  date: string;
+  code: number;
+  min: number;
+  max: number;
+  /** Regenwahrscheinlichkeit in % (bei Bright Sky nicht immer vorhanden) */
+  rain: number | null;
+  /** Niederschlagsmenge in mm (ältere gespeicherte Daten haben das Feld nicht) */
+  precip?: number | null;
+};
 export type Weather = {
   temp: number;
   code: number;
+  /** Wind in km/h und Luftfeuchte in %, falls vom Anbieter geliefert */
+  wind?: number | null;
+  humidity?: number | null;
   days: DayForecast[];
   /** Zeitpunkt des Abrufs (ms) – für „Stand …“, wenn nur alte Daten da sind */
   at: number;
@@ -122,8 +134,8 @@ async function fromOpenMeteo(lat: number, lon: number): Promise<Weather> {
   url.search = new URLSearchParams({
     latitude: String(lat),
     longitude: String(lon),
-    current: "temperature_2m,weather_code",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    current: "temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
     timezone: process.env.TZ || "Europe/Berlin",
     forecast_days: "5",
   }).toString();
@@ -138,17 +150,36 @@ async function fromOpenMeteo(lat: number, lon: number): Promise<Weather> {
   return {
     temp: Math.round(j.current.temperature_2m),
     code: j.current.weather_code,
+    wind: num(j.current.wind_speed_10m),
+    humidity: num(j.current.relative_humidity_2m),
     days: (d.time as string[]).map((date, i) => ({
       date,
       code: d.weather_code[i],
       min: Math.round(d.temperature_2m_min[i]),
       max: Math.round(d.temperature_2m_max[i]),
       rain: d.precipitation_probability_max?.[i] ?? null,
+      precip: num(d.precipitation_sum?.[i], 1),
     })),
     at: Date.now(),
     source: "open-meteo",
   };
 }
+
+/** Zahl gerundet (auf `digits` Nachkommastellen) oder null */
+function num(v: unknown, digits = 0): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  const f = 10 ** digits;
+  return Math.round(v * f) / f;
+}
+
+type BrightSkyCurrent = {
+  temperature: number | null;
+  icon: string | null;
+  relative_humidity?: number | null;
+  wind_speed_10?: number | null;
+  wind_speed_30?: number | null;
+  wind_speed_60?: number | null;
+};
 
 type BrightSkyHour = {
   timestamp: string;
@@ -198,7 +229,7 @@ export function brightSkyCode(icon: string | null | undefined): number {
 
 /** Stündliche Vorhersage zu Tageswerten zusammenfassen (Symbol aus den Stunden 7–20 Uhr). */
 export function brightSkyToWeather(
-  current: { temperature: number | null; icon: string | null },
+  current: BrightSkyCurrent,
   hours: BrightSkyHour[],
   at: number,
 ): Weather {
@@ -235,12 +266,15 @@ export function brightSkyToWeather(
       min: Math.round(Math.min(...temps)),
       max: Math.round(Math.max(...temps)),
       rain: probs.length ? Math.max(...probs) : null,
+      precip: Math.round(sum * 10) / 10,
     });
   }
   if (current?.temperature == null) throw new Error("keine aktuellen Werte");
   return {
     temp: Math.round(current.temperature),
     code: brightSkyCode(current.icon),
+    wind: num(current.wind_speed_10 ?? current.wind_speed_30 ?? current.wind_speed_60),
+    humidity: num(current.relative_humidity),
     days: days.slice(0, 5),
     at,
     source: "brightsky",

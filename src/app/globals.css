@@ -286,3 +286,29 @@ html.theme-fade *::after {
     animation: none;
   }
 }
+
+/* Markdown-Vorschau (Dokumente, z. B. Protokolle) */
+.markdown {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.markdown > * + * { margin-top: 0.75em; }
+.markdown h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+.markdown h2 { font-size: 1.2rem; font-weight: 600; margin-top: 1.4em; padding-bottom: 0.25em; border-bottom: 1px solid var(--border); }
+.markdown h3 { font-size: 1.05rem; font-weight: 600; margin-top: 1.2em; }
+.markdown h4, .markdown h5, .markdown h6 { font-weight: 600; margin-top: 1em; }
+.markdown ul { list-style: disc; padding-left: 1.4em; }
+.markdown ol { list-style: decimal; padding-left: 1.6em; }
+.markdown li + li, .markdown li > ul, .markdown li > ol { margin-top: 0.25em; }
+.markdown li.task { list-style: none; margin-left: -1.3em; }
+.markdown li.task > input { margin-right: 0.45em; vertical-align: -0.1em; }
+.markdown a { color: var(--accent); text-decoration: underline; }
+.markdown code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; background: var(--surface-2); border-radius: 0.3rem; padding: 0.1em 0.35em; }
+.markdown pre { background: var(--surface-2); border-radius: 0.5rem; padding: 0.75rem 1rem; overflow-x: auto; }
+.markdown pre code { background: none; padding: 0; }
+.markdown blockquote { border-left: 3px solid var(--border); padding-left: 0.9em; color: var(--muted); }
+.markdown hr { border: 0; border-top: 1px solid var(--border); margin: 1.25em 0; }
+.markdown-table { overflow-x: auto; }
+.markdown table { border-collapse: collapse; font-size: 0.875rem; min-width: 50%; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 0.35rem 0.7rem; text-align: left; }
+.markdown th { background: var(--surface-2); font-weight: 600; }

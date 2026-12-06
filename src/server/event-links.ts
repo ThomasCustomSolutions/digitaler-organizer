@@ -16,7 +16,7 @@ type ContactLike = {
   phone?: string | null;
   mobile?: string | null;
 };
-type DocLike = { id: string; name: string; folderId: string | null; isTemplate?: boolean; ownerId?: string; owner?: { name: string } };
+type DocLike = { id: string; name: string; folderId: string | null; isTemplate?: boolean; forAll?: boolean; ownerId?: string; owner?: { name: string } };
 
 export const contactOption = (c: ContactLike): LinkOption => ({
   id: c.id,
@@ -33,10 +33,10 @@ export const documentOption = (d: DocLike, paths: Map<string, string> = new Map(
   return {
     id: d.id,
     label: d.name,
-    sub: d.isTemplate ? "Vorlage" : path || null,
+    sub: d.isTemplate ? "Vorlage" : d.forAll ? "Für alle" : path || null,
     path: d.isTemplate ? null : path,
     // Gruppe für die Ordner-Ansicht: eigene Ablage, Ablage anderer (geteilt) oder Vorlagen
-    group: d.isTemplate ? "vorlagen" : !d.ownerId || d.ownerId === meId ? "mine" : "shared",
+    group: d.isTemplate ? "vorlagen" : d.forAll ? "alle" : !d.ownerId || d.ownerId === meId ? "mine" : "shared",
     groupName: d.owner?.name,
   };
 };
@@ -58,7 +58,7 @@ const contactSelect = {
   phone: true,
   mobile: true,
 } as const;
-const docSelect = { id: true, name: true, folderId: true, isTemplate: true, ownerId: true, owner: { select: { name: true } } } as const;
+const docSelect = { id: true, name: true, folderId: true, isTemplate: true, forAll: true, ownerId: true, owner: { select: { name: true } } } as const;
 
 /** Auswahl für den Termin-Dialog: alle Kontakte und Dokumente, die der Nutzer sehen darf. */
 export async function linkOptions(user: Actor) {

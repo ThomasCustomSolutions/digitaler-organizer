@@ -33,12 +33,14 @@ export async function uploadDocuments(_: FormState, formData: FormData): Promise
 
   const isTemplate = formData.get("vorlage") === "1";
   if (isTemplate && !can(user, "vorlagen")) return { error: tr("Keine Berechtigung für Vorlagen.") };
-  const folderId = isTemplate ? null : await folderFromForm(user.id, formData);
+  // Ablage: „Meine Dokumente“ (privat, Standard) oder „Für alle“
+  const forAll = !isTemplate && formData.get("ablage") === "alle";
+  const folderId = isTemplate || forAll ? null : await folderFromForm(user.id, formData);
   const tags = parseTags(formData.get("tags"));
 
-  for (const file of files) await saveUpload(user, file, { folderId, tags, isTemplate });
+  for (const file of files) await saveUpload(user, file, { folderId, tags, isTemplate, forAll });
   revalidatePath("/dokumente");
-  redirect(isTemplate ? "/dokumente?vorlagen" : `/dokumente?ordner=${folderId ?? "ablage"}`);
+  redirect(isTemplate ? "/dokumente?vorlagen" : forAll ? "/dokumente?ordner=fueralle" : `/dokumente?ordner=${folderId ?? "ablage"}`);
 }
 
 /** Hochladen direkt aus einem Termin oder einer Aufgabe. Gibt die neue Auswahl-Option zurück. */
@@ -67,14 +69,17 @@ export async function updateDocument(id: string, _: FormState, formData: FormDat
   const parsed = metaSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const docOwner = await db.document.findUnique({ where: { id }, select: { ownerId: true, isTemplate: true } });
-  // Ordner nur für eigene Dateien (der Baum gehört dem Besitzer)
-  const moveFolder = formData.has("folderId") && docOwner?.ownerId === user.id && !docOwner.isTemplate;
+  // Ordner und Ablage nur für eigene Dateien (der Baum gehört dem Besitzer)
+  const own = docOwner?.ownerId === user.id && !docOwner.isTemplate;
+  const forAll = own && formData.has("ablage") ? formData.get("ablage") === "alle" : null;
+  const moveFolder = own && formData.has("folderId") && !forAll;
   const res = await db.document.updateMany({
     where: { AND: [{ id }, editWhere(user)] },
     data: {
       name: parsed.data.name,
       description: parsed.data.description || null,
       ...(moveFolder && { folderId: await folderFromForm(user.id, formData) }),
+      ...(forAll !== null && { forAll, ...(forAll && { folderId: null }) }),
       tags: parseTags(formData.get("tags")),
     },
   });
@@ -92,7 +97,8 @@ export async function moveDocuments(ids: string[], folderId: string | null): Pro
   if (folderId && !target) return { error: tr("Ordner nicht gefunden.") };
   const res = await db.document.updateMany({
     where: { id: { in: ids.slice(0, 500) }, isTemplate: false, ownerId: user.id },
-    data: { folderId: target },
+    // In einen eigenen Ordner gezogen = wieder „Meine Dokumente“ (privat)
+    data: { folderId: target, forAll: false },
   });
   if (res.count === 0) return { error: tr("Nur eigene Dateien können in deine Ordner verschoben werden.") };
   revalidatePath("/dokumente");
@@ -220,5 +226,5 @@ export async function deleteDocument(id: string) {
     await logActivity({ actor: user, action: "geloescht", area: "dokumente", title: doc.name, targetId: id });
   }
   revalidatePath("/dokumente");
-  redirect(doc?.isTemplate ? "/dokumente?vorlagen" : `/dokumente?ordner=${doc?.folderId ?? "ablage"}`);
+  redirect(doc?.isTemplate ? "/dokumente?vorlagen" : doc?.forAll ? "/dokumente?ordner=fueralle" : `/dokumente?ordner=${doc?.folderId ?? "ablage"}`);
 }

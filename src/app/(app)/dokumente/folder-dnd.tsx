@@ -4,7 +4,7 @@ import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { ChevronRight, Folder, FolderOpen, Inbox, Users, FolderTree as TreeIcon, LayoutTemplate } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen, Globe, Inbox, Users, FolderTree as TreeIcon, LayoutTemplate } from "lucide-react";
 import { cn } from "@/components/ui";
 import { moveDocuments } from "./actions";
 
@@ -78,16 +78,18 @@ export function FolderTree({
   current,
   ancestors,
   looseCount,
+  forAllCount,
   sharedCount,
   templateCount,
   hrefFor,
   canMove,
 }: {
   roots: TreeNode[];
-  /** id des offenen Ordners, "ablage", "geteilt", "vorlagen" oder null (alle) */
+  /** id des offenen Ordners, "ablage", "fueralle", "geteilt", "vorlagen" oder null (alle) */
   current: string | null;
   ancestors: string[];
   looseCount: number;
+  forAllCount: number;
   sharedCount: number;
   templateCount: number;
   hrefFor: Record<string, string>;
@@ -154,7 +156,7 @@ export function FolderTree({
 
   const ablage = (
     <Link prefetch={false} href={hrefFor.ablage} className={row(current === "ablage")}>
-      <Inbox className="size-4 shrink-0" /> {tr("Meine Ablage")}
+      <Inbox className="size-4 shrink-0" /> {tr("Meine Dokumente")}
       {looseCount > 0 && <span className="ml-auto text-xs font-normal text-muted tabular-nums">{looseCount}</span>}
     </Link>
   );
@@ -165,6 +167,10 @@ export function FolderTree({
       </Link>
       {canMove ? <FolderDrop folderId={null}>{ablage}</FolderDrop> : ablage}
       <ul className="flex flex-col gap-0.5">{roots.map((r) => node(r, 1))}</ul>
+      <Link prefetch={false} href={hrefFor.fueralle} className={cn(row(current === "fueralle"), "mt-1")}>
+        <Globe className="size-4 shrink-0" /> {tr("Für alle")}
+        {forAllCount > 0 && <span className="ml-auto text-xs font-normal text-muted tabular-nums">{forAllCount}</span>}
+      </Link>
       {sharedCount > 0 && (
         <Link prefetch={false} href={hrefFor.geteilt} className={cn(row(current === "geteilt"), "mt-1")}>
           <Users className="size-4 shrink-0" /> {tr("Mit mir geteilt")}
