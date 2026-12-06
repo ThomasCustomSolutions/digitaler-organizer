@@ -8,6 +8,7 @@ import { useMinuteRefresh } from "@/components/live-clock";
 import { Button, cn } from "@/components/ui";
 import { SIZES, widgetLabel, type LayoutItem, type Size, type Widget } from "@/lib/dashboard";
 import { hideDashboardWidget, saveDashboardLayout } from "@/app/(app)/einstellungen/actions";
+import { DashboardCustomizer } from "@/components/dashboard-customizer";
 
 /** Breite je Größe: Handy 1 Spalte, Tablet 2, PC 6 (klein = 1/3, mittel = 1/2, groß = ganze Breite). */
 const SPAN: Record<Size, string> = {
@@ -27,13 +28,16 @@ export function DashboardGrid({
   items,
   layout,
   heading,
-  customizer,
+  hidden,
+  available,
 }: {
   items: Item[];
   /** Vollständiges gespeichertes Layout, damit ausgeblendete Bereiche ihren Platz behalten */
   layout: LayoutItem[];
   heading: ReactNode;
-  customizer: ReactNode;
+  /** Ausgeblendete und verfügbare Bereiche (für „Anpassen“) */
+  hidden: Widget[];
+  available: Widget[];
 }) {
   const tr = useT();
   const router = useRouter();
@@ -47,7 +51,9 @@ export function DashboardGrid({
   const [over, setOver] = useState<Widget | null>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const grips = useRef(new Map<Widget, HTMLButtonElement>());
+  // Per X ausgeblendet, Server-Antwort steht evtl. noch aus
   const [removed, setRemoved] = useState<Widget[]>([]);
+  const pending = useRef(new Set<Widget>());
 
   // Daten jede Minute neu laden (nur bei sichtbarem Tab, nicht beim Anordnen)
   const refresh = useCallback(() => router.refresh(), [router]);
@@ -56,6 +62,13 @@ export function DashboardGrid({
   // Neue Daten vom Server (z. B. nach dem Speichern oder Ein-/Ausblenden) übernehmen
   const sig = items.map((i) => `${i.key}:${i.size}`).join(",");
   const [prevSig, setPrevSig] = useState(sig);
+  // Neue Serverdaten: nur noch Bereiche lokal verstecken, deren Speichern noch läuft.
+  // Sonst blieben z. B. über „Anpassen“ wieder eingeblendete Bereiche unsichtbar.
+  const [prevItems, setPrevItems] = useState(items);
+  if (items !== prevItems) {
+    setPrevItems(items);
+    setRemoved((r) => r.filter((k) => pending.current.has(k)));
+  }
   if (sig !== prevSig) {
     setPrevSig(sig);
     setOrder(items.map((i) => i.key));
@@ -145,9 +158,17 @@ export function DashboardGrid({
 
   function remove(key: Widget) {
     setRemoved((r) => [...r, key]);
+    pending.current.add(key);
     setAnnounce(tr("{v0} ausgeblendet. Über „Anpassen“ holst du ihn zurück.", { v0: tr(widgetLabel(key)) }));
     startTransition(async () => {
-      await hideDashboardWidget(key);
+      try {
+        await hideDashboardWidget(key);
+      } catch {
+        // Speichern fehlgeschlagen: Bereich wieder zeigen
+        setRemoved((r) => r.filter((k) => k !== key));
+      } finally {
+        pending.current.delete(key);
+      }
       router.refresh();
     });
   }
@@ -170,7 +191,8 @@ export function DashboardGrid({
           >
             {editing ? <Check className="size-4" /> : <LayoutGrid className="size-4" />} {editing ? tr("Fertig") : tr("Anordnen")}
           </Button>
-          {customizer}
+          {/* Per X ausgeblendete Bereiche gelten sofort als ausgeblendet, auch bevor der Server geantwortet hat */}
+          <DashboardCustomizer hidden={[...new Set([...hidden, ...removed])]} available={available} />
         </div>
       </div>
 

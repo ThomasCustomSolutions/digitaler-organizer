@@ -2,6 +2,15 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.18.1",
+      "date": "2026-12-06",
+      "title": { "de": "Ausblenden per X repariert", "en": "Hiding with X fixed" },
+      "items": [
+        { "de": "Per X ausgeblendete Bereiche sind unter „Anpassen“ sofort nicht mehr angehakt, auch wenn das Speichern noch läuft.", "en": "Sections hidden with X are unchecked under “Customize” right away, even while saving is still in progress." },
+        { "de": "Über „Anpassen“ wieder eingeblendete Bereiche erscheinen sofort, ohne die Seite neu zu laden.", "en": "Sections shown again via “Customize” appear immediately, without reloading the page." }
+      ]
+    },
+    {
       "version": "1.18.0",
       "date": "2026-12-06",
       "title": { "de": "Aufgaben für mehrere, Gesamtübersicht und aufgeräumte Übersicht", "en": "Tasks for several people, all-lists view and tidier dashboard" },

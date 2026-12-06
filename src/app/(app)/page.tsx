@@ -1,6 +1,5 @@
 import { getT } from "@/server/i18n";
 import { can, requireUser } from "@/lib/session";
-import { DashboardCustomizer } from "@/components/dashboard-customizer";
 import { DashboardGrid } from "@/components/dashboard-grid";
 import { loadDashboard } from "@/server/dashboard-widgets";
 import { greeting } from "@/lib/dashboard";
@@ -23,7 +22,8 @@ export default async function Dashboard() {
       <DashboardGrid
         items={widgets}
         layout={layout}
-        customizer={<DashboardCustomizer hidden={hidden} available={available} />}
+        hidden={hidden}
+        available={available}
         heading={
           <div>
             <LiveClock serverNow={now.getTime()} className="text-sm text-muted" />
