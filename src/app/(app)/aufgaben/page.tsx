@@ -32,6 +32,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const FILTERS = {
   alle: { label: "Alle", hint: "Alle Aufgaben" },
   offen: { label: "Offen", hint: "Noch nicht erledigt (offen oder in Arbeit)" },
+  arbeit: { label: "In Arbeit", hint: "Gerade in Bearbeitung" },
   heute: { label: "Heute", hint: "Heute fällig" },
   woche: { label: "7 Tage", hint: "In den nächsten 7 Tagen fällig, nicht erledigt" },
   ueberfaellig: { label: "Überfällig", hint: "Fälligkeit verpasst, nicht erledigt" },
@@ -182,6 +183,7 @@ export default async function TodosPage({
   const matches: Record<FilterKey, (v: (typeof views)[number]) => boolean> = {
     alle: () => true,
     offen: (v) => v.status !== "ERLEDIGT",
+    arbeit: (v) => v.status === "IN_ARBEIT",
     heute: (v) => v.dueToday,
     woche: (v) =>
       !!v.due &&

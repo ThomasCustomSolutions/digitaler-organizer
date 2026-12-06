@@ -1043,6 +1043,7 @@ export const en: Record<string, string> = {
   "In den nächsten 7 Tagen fällig, nicht erledigt": "Due in the next 7 days, not done",
   "Fälligkeit verpasst, nicht erledigt": "Past due, not done",
   "Niemandem zugewiesen": "Not assigned to anyone",
+  "Gerade in Bearbeitung": "Currently being worked on",
   "Zuständige (Nutzer-IDs). Wer die Liste nicht sehen kann, bekommt automatisch eine Freigabe. In CSV durch Komma getrennt; einzelnes assigneeId geht weiterhin.": "Assignees (user IDs). Anyone who can't see the list gets access automatically. Comma-separated in CSV; a single assigneeId still works.",
   "Zuständige (Namen)": "Assignees (names)",
   "Veraltet: eine einzelne zuständige Person (Nutzer-ID). Bitte assigneeIds verwenden.": "Deprecated: a single assignee (user ID). Please use assigneeIds.",

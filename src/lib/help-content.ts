@@ -16,7 +16,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       points: [
         "„Dein Tag“, Wetter, nächste Termine, offene Aufgaben, Favoriten, zuletzt abgelegte Dokumente und Nachrichten.",
         "Termine, die gerade laufen, zeigen „Jetzt“. Rot heißt: beginnt in weniger als 15 Minuten.",
-        "Die Kacheln „Offene“ und „Überfällige Aufgaben“ öffnen direkt die passende Aufgabenliste.",
+        "Die Kacheln „Offene Aufgaben“, „Überfällige Aufgaben“ und „In Arbeit“ öffnen direkt die passende Aufgabenliste über alle Listen.",
         "„Anpassen“: Bereiche ein- und ausblenden. „Anordnen“: Bereiche am Griff verschieben, Größe K/M/G wählen, rotes X blendet aus.",
         "„Big Screen“ zeigt die Übersicht im Vollbild, z. B. für einen Bildschirm im Büro.",
         "Die Seite aktualisiert sich jede Minute von selbst.",
@@ -28,7 +28,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       points: [
         "“Your day”, weather, upcoming events, open tasks, favourites, recently filed documents and news.",
         "Events in progress show “Now”. Red means: starts in less than 15 minutes.",
-        "The “Open” and “Overdue tasks” tiles open the matching task list right away.",
+        "The “Open tasks”, “Overdue tasks” and “In progress” tiles open the matching task list across all lists right away.",
         "“Customize”: show or hide sections. “Arrange”: move sections by their handle, choose size S/M/L, the red X hides a section.",
         "“Big screen” shows the dashboard full screen, e.g. for a screen in the office.",
         "The page refreshes itself every minute.",
@@ -162,7 +162,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       points: [
         "Oben die Liste wählen oder „Alle Listen“ für alle Aufgaben, die du sehen darfst.",
         "„Tabelle“ oder „Board“: Im Board ziehst du Aufgaben zwischen Offen, In Arbeit und Erledigt.",
-        "Filter wie Offen, Heute, 7 Tage, Überfällig, Meine oder Nicht zugewiesen. Überfällige Aufgaben sind rot.",
+        "Filter wie Offen, In Arbeit, Heute, 7 Tage, Überfällig, Meine oder Nicht zugewiesen. Überfällige Aufgaben sind rot.",
         "In der Tabelle sortiert ein Klick auf den Spaltenkopf, am Rand ziehst du die Breite.",
         "„Neue Aufgabe“ oben rechts. Aufgaben lassen sich mehreren Personen zuweisen, sie bekommen dann automatisch Zugriff.",
         "Listen teilen (lesen oder bearbeiten) und löschen. Gelöschte Listen lassen sich 30 Tage lang wiederherstellen.",
@@ -174,7 +174,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       points: [
         "Choose a list at the top, or “All lists” for every task you can see.",
         "“Table” or “Board”: on the board you drag tasks between Open, In progress and Done.",
-        "Filters such as Open, Today, 7 days, Overdue, Mine or Unassigned. Overdue tasks are red.",
+        "Filters such as Open, In progress, Today, 7 days, Overdue, Mine or Unassigned. Overdue tasks are red.",
         "In the table, click a column header to sort and drag its edge to change the width.",
         "“New task” at the top right. Tasks can be assigned to several people, who then get access automatically.",
         "Share lists (read or edit) and delete them. Deleted lists can be restored for 30 days.",

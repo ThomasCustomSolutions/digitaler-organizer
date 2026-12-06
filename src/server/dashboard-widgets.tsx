@@ -2,7 +2,7 @@ import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { addDays, endOfDay, isBefore, startOfDay, startOfToday } from "date-fns";
-import { AlertTriangle, CalendarDays, CheckSquare, FileText, Mail, Phone, Plus, Star, Upload, UserPlus } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckSquare, FileText, Mail, Phone, Plus, Star, Timer, Upload, UserPlus } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { notHidden } from "@/server/hidden-events";
@@ -70,7 +70,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
   const horizon = simple ? addDays(now, 90) : addDays(today, 15);
   const notHiddenWhere = await notHidden(user.id);
 
-  const [todayRaw, upcomingRaw, openCount, overdueCount, todos, docs, docCount, favorites, favTeam] = await Promise.all([
+  const [todayRaw, upcomingRaw, openCount, overdueCount, todos, docs, inProgressCount, favorites, favTeam] = await Promise.all([
     on("zahlen")
       ? db.event.findMany({ where: { AND: [canSeeEvent(user), notHiddenWhere, overlapsRange(startOfDay(now), endOfDay(now))] } })
       : [],
@@ -88,7 +88,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     on("dokumente")
       ? db.document.findMany({ where: canSee(user, "dokumente"), orderBy: { createdAt: "desc" }, take: n("dokumente") })
       : [],
-    show.dokumente && on("zahlen") ? db.document.count({ where: canSee(user, "dokumente") }) : 0,
+    show.aufgaben && on("zahlen") ? db.todo.count({ where: { status: "IN_ARBEIT", list: canSee(user, "aufgaben") } }) : 0,
     on("favoriten")
       ? db.contact.findMany({
           where: { ...canSee(user, "kontakte"), favorite: true },
@@ -121,7 +121,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
       { label: tr("Termine heute"), value: expandEvents(todayRaw, startOfDay(now), endOfDay(now)).length, icon: CalendarDays, href: "/kalender", tone: "accent", on: true },
       { label: tr("Offene Aufgaben"), value: openCount, icon: CheckSquare, href: "/aufgaben?liste=alle&filter=offen", tone: "accent", on: show.aufgaben },
       { label: tr("Überfällige Aufgaben"), value: overdueCount, icon: AlertTriangle, href: "/aufgaben?liste=alle&filter=ueberfaellig", tone: overdueCount ? "danger" : "muted", on: show.aufgaben },
-      { label: tr("Dokumente"), value: docCount, icon: FileText, href: "/dokumente", tone: "accent", on: show.dokumente },
+      { label: tr("In Arbeit"), value: inProgressCount, icon: Timer, href: "/aufgaben?liste=alle&filter=arbeit", tone: "accent", on: show.aufgaben },
     ].filter((x) => x.on);
     nodes.zahlen = (
       <div className="grid h-full grid-cols-2 gap-3 @2xl:grid-cols-4">

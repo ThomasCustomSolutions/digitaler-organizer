@@ -2,6 +2,15 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.22.0",
+      "date": "2026-12-06",
+      "title": { "de": "Kachel „In Arbeit“ auf der Übersicht", "en": "“In progress” tile on the dashboard" },
+      "items": [
+        { "de": "Auf der Übersicht ersetzt die Kachel „In Arbeit“ die Kachel „Dokumente“. Sie zählt alle Aufgaben mit Status „In Arbeit“, die du sehen darfst.", "en": "On the dashboard, the “In progress” tile replaces the “Documents” tile. It counts all tasks with status “In progress” that you can see." },
+        { "de": "Ein Klick öffnet „Alle Listen“ mit dem neuen Filter „In Arbeit“, den es jetzt auch direkt bei den Aufgaben gibt.", "en": "A click opens “All lists” with the new “In progress” filter, which is now also available directly on the tasks page." }
+      ]
+    },
+    {
       "version": "1.21.0",
       "date": "2026-12-06",
       "title": { "de": "Filterbaukasten für Kontakte", "en": "Filter builder for contacts" },
