@@ -61,7 +61,7 @@ export function openApiSpec(tr: Tr, serverUrl: string) {
                 type: "object",
                 properties: {
                   files: { type: "array", items: { type: "string", format: "binary" } },
-                  folder: { type: "string" },
+                  folder: { type: "string", description: tr("Ordner-Pfad, Ebenen mit / getrennt (z. B. Finanzen/2026). Fehlende Ordner werden angelegt.") },
                   tags: { type: "string", description: tr("Schlagworte, durch Komma getrennt") },
                 },
               },

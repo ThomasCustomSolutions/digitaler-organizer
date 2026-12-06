@@ -16,7 +16,9 @@ export interface Storage {
 
 const dbStorage: Storage = {
   async put(_key, documentId, data) {
-    await db.documentFile.create({ data: { documentId, data: new Uint8Array(data) } });
+    // upsert: Text-Dokumente können in der App überschrieben werden
+    const bytes = new Uint8Array(data);
+    await db.documentFile.upsert({ where: { documentId }, create: { documentId, data: bytes }, update: { data: bytes } });
   },
   async get(_key, documentId) {
     const f = await db.documentFile.findUnique({ where: { documentId } });

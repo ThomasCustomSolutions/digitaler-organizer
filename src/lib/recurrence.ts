@@ -12,6 +12,7 @@ export const RECURRENCES = [
   { value: "monatlich", label: "Monatlich (gleicher Tag)" },
   { value: "monatlich_wochentag", label: "Monatlich (z. B. jeder 1. Montag)" },
   { value: "monatlich_letzter", label: "Monatlich (z. B. letzter Freitag)" },
+  { value: "monatlich_letzter_tag", label: "Monatlich (letzter Tag im Monat)" },
   { value: "quartalsweise", label: "Quartalsweise (alle 3 Monate)" },
   { value: "halbjaehrlich", label: "Halbjährlich" },
   { value: "jaehrlich", label: "Jährlich" },
@@ -25,6 +26,10 @@ export const isRecurrence = (v: unknown): v is Recurrence =>
 const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 const ORDINAL = ["1.", "2.", "3.", "4.", "5."];
 
+/** Alle Varianten von „Monatlich“ (Auswahl im kleinen Popup) */
+export const MONTHLY = ["monatlich", "monatlich_wochentag", "monatlich_letzter", "monatlich_letzter_tag"] as const;
+export const isMonthly = (v: string) => (MONTHLY as readonly string[]).includes(v);
+
 /** Lesbare Beschreibung, mit Startdatum genauer (z. B. „Jeden 1. Montag im Monat“). */
 export function recurrenceLabel(r: string | null, start?: Date, tr: Tr = makeT("de")) {
   if (!r || !isRecurrence(r)) return null;
@@ -35,6 +40,7 @@ export function recurrenceLabel(r: string | null, start?: Date, tr: Tr = makeT("
     });
   if (start && r === "monatlich_letzter") return tr("Jeden letzten {day} im Monat", { day: tr(WEEKDAYS[getDay(start)]) });
   if (start && r === "monatlich") return tr("Monatlich am {n}.", { n: start.getDate() });
+  if (r === "monatlich_letzter_tag") return tr("Monatlich am letzten Tag");
   return tr(RECURRENCES.find((x) => x.value === r)!.label);
 }
 
@@ -69,6 +75,16 @@ function* starts(start: Date, r: Recurrence): Generator<Date> {
   const f = simple[r];
   if (f) {
     for (let n = 0; n < MAX; n++) yield f(start, n);
+    return;
+  }
+  if (r === "monatlich_letzter_tag") {
+    yield start;
+    for (let n = 1; n < MAX; n++) {
+      const m = addMonths(startOfMonth(start), n);
+      const d = new Date(m.getFullYear(), m.getMonth(), getDaysInMonth(m));
+      d.setHours(start.getHours(), start.getMinutes(), start.getSeconds(), 0);
+      yield d;
+    }
     return;
   }
   if (r === "werktags") {

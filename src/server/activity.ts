@@ -18,6 +18,7 @@ export const ACTIONS = {
   status: "Status geändert",
   freigegeben: "Freigaben geändert",
   hochgeladen: "hochgeladen",
+  heruntergeladen: "als ZIP heruntergeladen",
   anmeldung: "angemeldet",
   anmeldung_fehlgeschlagen: "Anmeldung fehlgeschlagen",
   abgemeldet: "abgemeldet",

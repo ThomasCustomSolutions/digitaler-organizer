@@ -86,19 +86,3 @@ export async function findRoomDuplicate(name: string, exceptId?: string) {
   });
   return rows.find((r) => sameKey(r.name) === key) ?? null;
 }
-
-/**
- * Ordnernamen vereinheitlichen: Gibt es beim Besitzer schon „Steuern“, landet
- * „steuern“ im selben Ordner statt in einem zweiten, fast gleichen.
- */
-export async function existingFolderName(ownerId: string, folder: string) {
-  if (!folder) return folder;
-  const key = sameKey(folder);
-  const rows = await db.document.findMany({
-    where: { ownerId, folder: { equals: folder, mode: "insensitive" } },
-    select: { folder: true },
-    orderBy: { createdAt: "asc" },
-    take: 1,
-  });
-  return rows.find((r) => sameKey(r.folder) === key)?.folder ?? folder;
-}

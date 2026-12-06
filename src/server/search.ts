@@ -48,10 +48,11 @@ export async function searchAll(user: Actor, q: string, take = 20) {
             AND: [
               canSeeDocument(user),
               ...terms.map((t) => ({
-                OR: [{ name: ci(t) }, { description: ci(t) }, { folder: ci(t) }, { tags: { has: t.toLowerCase() } }],
+                OR: [{ name: ci(t) }, { description: ci(t) }, { folder: { name: ci(t) } }, { tags: { has: t.toLowerCase() } }],
               })),
             ],
           },
+          include: { folder: { select: { name: true } } },
           orderBy: { createdAt: "desc" },
           take,
         })

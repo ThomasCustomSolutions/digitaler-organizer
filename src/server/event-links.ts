@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { canSee, canSeeDocument } from "@/server/access";
 import type { LinkOption } from "@/components/link-picker";
+import { folderPaths } from "@/server/folders";
 
 type ContactLike = {
   id: string;
@@ -15,7 +16,7 @@ type ContactLike = {
   phone?: string | null;
   mobile?: string | null;
 };
-type DocLike = { id: string; name: string; folder: string; isTemplate?: boolean };
+type DocLike = { id: string; name: string; folderId: string | null; isTemplate?: boolean; ownerId?: string; owner?: { name: string } };
 
 export const contactOption = (c: ContactLike): LinkOption => ({
   id: c.id,
@@ -23,12 +24,28 @@ export const contactOption = (c: ContactLike): LinkOption => ({
   sub: [c.company, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || null,
   // Zusätzlich durchsuchbar (PLZ, Ort, E-Mail, Telefon), wird nicht angezeigt
   search: [c.email, c.phone, c.mobile].filter(Boolean).join(" "),
+  email: c.email ?? null,
+  phone: c.mobile || c.phone || null,
 });
-export const documentOption = (d: DocLike): LinkOption => ({
-  id: d.id,
-  label: d.name,
-  sub: d.isTemplate ? "Vorlage" : d.folder || null,
-});
+/** Dokument als Auswahl-Option; `path` ist der Ordnerpfad (für die Baumansicht beim Anhängen). */
+export const documentOption = (d: DocLike, paths: Map<string, string> = new Map(), meId?: string): LinkOption => {
+  const path = d.folderId ? (paths.get(d.folderId) ?? "") : "";
+  return {
+    id: d.id,
+    label: d.name,
+    sub: d.isTemplate ? "Vorlage" : path || null,
+    path: d.isTemplate ? null : path,
+    // Gruppe für die Ordner-Ansicht: eigene Ablage, Ablage anderer (geteilt) oder Vorlagen
+    group: d.isTemplate ? "vorlagen" : !d.ownerId || d.ownerId === meId ? "mine" : "shared",
+    groupName: d.owner?.name,
+  };
+};
+
+/** Mehrere Dokumente mit ihren Ordnerpfaden als Optionen. */
+export async function documentOptions(docs: DocLike[], meId?: string) {
+  const paths = await folderPaths(docs.map((d) => d.folderId));
+  return docs.map((d) => documentOption(d, paths, meId));
+}
 
 const contactSelect = {
   id: true,
@@ -41,7 +58,7 @@ const contactSelect = {
   phone: true,
   mobile: true,
 } as const;
-const docSelect = { id: true, name: true, folder: true, isTemplate: true } as const;
+const docSelect = { id: true, name: true, folderId: true, isTemplate: true, ownerId: true, owner: { select: { name: true } } } as const;
 
 /** Auswahl für den Termin-Dialog: alle Kontakte und Dokumente, die der Nutzer sehen darf. */
 export async function linkOptions(user: Actor) {
@@ -57,7 +74,7 @@ export async function linkOptions(user: Actor) {
       ? db.document.findMany({ where: canSeeDocument(user), select: docSelect, orderBy: { name: "asc" } })
       : null,
   ]);
-  return { contacts: contacts?.map(contactOption) ?? null, documents: documents?.map(documentOption) ?? null };
+  return { contacts: contacts?.map(contactOption) ?? null, documents: documents ? await documentOptions(documents, user.id) : null };
 }
 
 /** Verknüpfte Einträge eines Termins, aber nur die, die dieser Nutzer sehen darf. */
@@ -80,7 +97,7 @@ export async function visibleLinks(user: Actor, eventId: string) {
   ]);
   return {
     contacts: contacts.map(contactOption),
-    documents: documents.map(documentOption),
+    documents: await documentOptions(documents, user.id),
     lockedDocuments: await lockedDocuments(user, { events: { some: { id: eventId } } }, documents.length),
   };
 }
@@ -110,8 +127,8 @@ export async function todoDocumentLinks(user: Actor, todoId: string) {
     db.document.findMany({ where: { AND: [canSeeDocument(user), link] }, select: docSelect, orderBy: { name: "asc" } }),
   ]);
   return {
-    options: options.map(documentOption),
-    selected: selected.map(documentOption),
+    options: await documentOptions(options, user.id),
+    selected: await documentOptions(selected, user.id),
     locked: await lockedDocuments(user, link, selected.length),
   };
 }

@@ -6,7 +6,7 @@ import { useActionState } from "react";
 import { updateDocument } from "../actions";
 import { ErrorText, Field, Input, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { FolderSelect } from "@/components/folder-select";
+import { FolderSelect, type FolderOption } from "@/components/folder-select";
 
 export function DocumentForm({
   id,
@@ -16,8 +16,9 @@ export function DocumentForm({
 }: {
   template?: boolean;
   id: string;
-  values: { name: string; description: string; folder: string; tags: string };
-  folders: string[];
+  values: { name: string; description: string; folderId: string | null; tags: string };
+  /** null = Ordner nicht änderbar (fremde Datei) */
+  folders: FolderOption[] | null;
 }) {
   const tr = useT();
   const [state, action] = useActionState(updateDocument.bind(null, id), undefined);
@@ -26,12 +27,13 @@ export function DocumentForm({
       <Field label={tr("Name")} className="sm:col-span-2">
         <Input name="name" defaultValue={values.name} required maxLength={255} />
       </Field>
-      {!template && (
-        <Field label={tr("Ordner")}>
-          <FolderSelect folders={folders} defaultValue={values.folder} />
-        </Field>
+      {!template && folders && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">{tr("Ordner")}</span>
+          <FolderSelect folders={folders} defaultValue={values.folderId} />
+        </div>
       )}
-      <Field label={tr("Schlagwörter")} hint={tr("Mit Komma trennen")} className={template ? "sm:col-span-2" : undefined}>
+      <Field label={tr("Schlagwörter")} hint={tr("Mit Komma trennen")} className={template || !folders ? "sm:col-span-2" : undefined}>
         <Input name="tags" defaultValue={values.tags} />
       </Field>
       <Field label={tr("Beschreibung")} className="sm:col-span-2">

@@ -8,14 +8,14 @@ import { z } from "zod";
 import { parseTags } from "@/server/validation";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
-import { canEdit, canSeeDocument } from "@/server/access";
+import { canSeeDocument } from "@/server/access";
 import { storage } from "@/server/storage";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
-import { deleteWhere, editWhere, normalizeFolder, saveUpload } from "@/server/documents";
+import { deleteWhere, editWhere, saveUpload } from "@/server/documents";
 import { checkFiles } from "@/lib/file-types";
-import { existingFolderName } from "@/server/duplicates";
-import { documentOption } from "@/server/event-links";
+import { documentOptions } from "@/server/event-links";
+import { cleanFolderName, folderChoices, folderFromForm, folderTree, ownFolderId, siblingNamed, subtreeIds } from "@/server/folders";
 import type { LinkOption } from "@/components/link-picker";
 
 
@@ -33,12 +33,12 @@ export async function uploadDocuments(_: FormState, formData: FormData): Promise
 
   const isTemplate = formData.get("vorlage") === "1";
   if (isTemplate && !can(user, "vorlagen")) return { error: tr("Keine Berechtigung für Vorlagen.") };
-  const folder = isTemplate ? "" : normalizeFolder(formData.get("folder"));
+  const folderId = isTemplate ? null : await folderFromForm(user.id, formData);
   const tags = parseTags(formData.get("tags"));
 
-  for (const file of files) await saveUpload(user, file, { folder, tags, isTemplate });
+  for (const file of files) await saveUpload(user, file, { folderId, tags, isTemplate });
   revalidatePath("/dokumente");
-  redirect(isTemplate ? "/dokumente?vorlagen" : `/dokumente${folder ? `?ordner=${encodeURIComponent(folder)}` : ""}`);
+  redirect(isTemplate ? "/dokumente?vorlagen" : `/dokumente?ordner=${folderId ?? "ablage"}`);
 }
 
 /** Hochladen direkt aus einem Termin oder einer Aufgabe. Gibt die neue Auswahl-Option zurück. */
@@ -49,11 +49,11 @@ export async function uploadAttachment(formData: FormData): Promise<{ error: str
   if (files.length === 0) return { error: tr("Bitte eine Datei auswählen.") };
   const err = checkFiles(files, tr);
   if (err) return { error: err };
-  const folder = normalizeFolder(formData.get("folder"));
-  const options: LinkOption[] = [];
-  for (const file of files) options.push(documentOption(await saveUpload(user, file, { folder })));
+  const folderId = await folderFromForm(user.id, formData);
+  const docs = [];
+  for (const file of files) docs.push(await saveUpload(user, file, { folderId }));
   revalidatePath("/dokumente");
-  return { options };
+  return { options: await documentOptions(docs, user.id) };
 }
 
 const metaSchema = z.object({
@@ -66,14 +66,15 @@ export async function updateDocument(id: string, _: FormState, formData: FormDat
   const user = await requirePermission("dokumente.sehen");
   const parsed = metaSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
-  const docOwner = await db.document.findUnique({ where: { id }, select: { ownerId: true } });
-  const folder = await existingFolderName(docOwner?.ownerId ?? user.id, normalizeFolder(formData.get("folder")));
+  const docOwner = await db.document.findUnique({ where: { id }, select: { ownerId: true, isTemplate: true } });
+  // Ordner nur für eigene Dateien (der Baum gehört dem Besitzer)
+  const moveFolder = formData.has("folderId") && docOwner?.ownerId === user.id && !docOwner.isTemplate;
   const res = await db.document.updateMany({
     where: { AND: [{ id }, editWhere(user)] },
     data: {
       name: parsed.data.name,
       description: parsed.data.description || null,
-      ...(formData.has("folder") && { folder }),
+      ...(moveFolder && { folderId: await folderFromForm(user.id, formData) }),
       tags: parseTags(formData.get("tags")),
     },
   });
@@ -83,17 +84,106 @@ export async function updateDocument(id: string, _: FormState, formData: FormDat
   return { message: tr("Gespeichert.") };
 }
 
-/** Dokument per Ziehen in einen anderen Ordner legen. */
-export async function moveDocument(id: string, folder: string): Promise<{ error?: string }> {
+/** Eigene Dokumente in einen eigenen Ordner legen (Ziehen oder Mehrfachauswahl). folderId null = oberste Ebene. */
+export async function moveDocuments(ids: string[], folderId: string | null): Promise<{ error?: string; moved?: number }> {
   const tr = await getT();
   const user = await requirePermission("dokumente.anlegen");
+  const target = folderId ? await ownFolderId(user.id, folderId) : null;
+  if (folderId && !target) return { error: tr("Ordner nicht gefunden.") };
   const res = await db.document.updateMany({
-    where: { AND: [{ id, isTemplate: false }, canEdit(user, "dokumente")] },
-    data: { folder: normalizeFolder(folder) },
+    where: { id: { in: ids.slice(0, 500) }, isTemplate: false, ownerId: user.id },
+    data: { folderId: target },
   });
-  if (res.count === 0) return { error: tr("Keine Berechtigung, dieses Dokument zu verschieben.") };
+  if (res.count === 0) return { error: tr("Nur eigene Dateien können in deine Ordner verschoben werden.") };
+  revalidatePath("/dokumente");
+  return { moved: res.count };
+}
+
+/** Neuer Ordner (optional als Unterordner). Gleicher Name auf derselben Ebene ist nicht erlaubt. */
+export async function createFolder(parentId: string | null, name: string): Promise<{ error?: string; id?: string }> {
+  const tr = await getT();
+  const user = await requirePermission("dokumente.anlegen");
+  const clean = cleanFolderName(name);
+  if (!clean) return { error: tr("Bitte einen Namen eingeben.") };
+  const parent = parentId ? await ownFolderId(user.id, parentId) : null;
+  if (parentId && !parent) return { error: tr("Ordner nicht gefunden.") };
+  if (await siblingNamed(user.id, parent, clean)) return { error: tr("Hier gibt es schon einen Ordner „{name}“.", { name: clean }) };
+  const f = await db.folder.create({ data: { name: clean, parentId: parent, ownerId: user.id } });
+  await logActivity({ actor: user, action: "angelegt", area: "dokumente", title: tr("Ordner {name}", { name: clean }), targetId: f.id });
+  revalidatePath("/dokumente");
+  return { id: f.id };
+}
+
+/** Ordner umbenennen und/oder in einen anderen Ordner verschieben (nicht in sich selbst). */
+export async function updateFolder(id: string, name: string, parentId: string | null): Promise<{ error?: string }> {
+  const tr = await getT();
+  const user = await requirePermission("dokumente.anlegen");
+  const clean = cleanFolderName(name);
+  if (!clean) return { error: tr("Bitte einen Namen eingeben.") };
+  const { byId } = await folderTree(user.id);
+  const node = byId.get(id);
+  if (!node) return { error: tr("Ordner nicht gefunden.") };
+  const parent = parentId && byId.has(parentId) ? parentId : null;
+  if (parent && subtreeIds(node).includes(parent)) return { error: tr("Ein Ordner kann nicht in sich selbst verschoben werden.") };
+  if (await siblingNamed(user.id, parent, clean, id)) return { error: tr("Hier gibt es schon einen Ordner „{name}“.", { name: clean }) };
+  await db.folder.update({ where: { id }, data: { name: clean, parentId: parent } });
   revalidatePath("/dokumente");
   return {};
+}
+
+/**
+ * Ordner löschen: Dateien und Unterordner wandern eine Ebene nach oben, es geht
+ * nichts verloren. Gleichnamige Unterordner werden dabei zusammengeführt.
+ */
+export async function deleteFolder(id: string): Promise<{ error?: string; parentId?: string | null }> {
+  const tr = await getT();
+  const user = await requirePermission("dokumente.anlegen");
+  const f = await db.folder.findFirst({ where: { id, ownerId: user.id } });
+  if (!f) return { error: tr("Ordner nicht gefunden.") };
+  await db.$transaction(async (tx) => {
+    await tx.document.updateMany({ where: { folderId: id }, data: { folderId: f.parentId } });
+    const children = await tx.folder.findMany({ where: { parentId: id } });
+    for (const c of children) {
+      const twin = (await tx.folder.findMany({ where: { ownerId: user.id, parentId: f.parentId, id: { not: id } } })).find(
+        (x) => x.name.toLocaleLowerCase("de") === c.name.toLocaleLowerCase("de"),
+      );
+      if (!twin) await tx.folder.update({ where: { id: c.id }, data: { parentId: f.parentId } });
+      else {
+        // Inhalt in den vorhandenen Ordner gleichen Namens
+        await tx.document.updateMany({ where: { folderId: c.id }, data: { folderId: twin.id } });
+        await tx.folder.updateMany({ where: { parentId: c.id }, data: { parentId: twin.id } });
+        await tx.folder.delete({ where: { id: c.id } });
+      }
+    }
+    await tx.folder.delete({ where: { id } });
+  });
+  await logActivity({ actor: user, action: "geloescht", area: "dokumente", title: tr("Ordner {name}", { name: f.name }), targetId: id });
+  revalidatePath("/dokumente");
+  return { parentId: f.parentId };
+}
+
+/** Ordner des Nutzers für Auswahlfelder (z. B. im Popup „Datei hochladen“ am Termin). */
+export async function myFolders() {
+  const user = await requirePermission("dokumente.sehen");
+  return folderChoices(user.id);
+}
+
+const MAX_TEXT = 500_000;
+
+/** Text-Dokument (txt, md, csv) direkt in der App bearbeiten, z. B. ein Protokoll. */
+export async function saveDocumentText(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
+  const user = await requirePermission("dokumente.anlegen");
+  const text = String(formData.get("content") ?? "").replace(/\r\n/g, "\n");
+  if (text.length > MAX_TEXT) return { error: tr("Der Text ist zu lang.") };
+  const d = await db.document.findFirst({ where: { AND: [{ id }, editWhere(user)] } });
+  if (!d || !/^text\/(plain|markdown|csv)$/.test(d.mimeType)) return { error: tr("Keine Berechtigung.") };
+  const data = Buffer.from(text, "utf8");
+  await storage.put(d.storageKey, d.id, data, d.mimeType);
+  await db.document.update({ where: { id }, data: { size: data.length } });
+  await logActivity({ actor: user, action: "geaendert", area: "dokumente", title: d.name, targetId: id });
+  revalidatePath(`/dokumente/${id}`);
+  return { message: tr("Gespeichert.") };
 }
 
 /** Vorlage als eigene Kopie in „Meine Dokumente“ ablegen. */
@@ -130,5 +220,5 @@ export async function deleteDocument(id: string) {
     await logActivity({ actor: user, action: "geloescht", area: "dokumente", title: doc.name, targetId: id });
   }
   revalidatePath("/dokumente");
-  redirect(doc?.isTemplate ? "/dokumente?vorlagen" : "/dokumente");
+  redirect(doc?.isTemplate ? "/dokumente?vorlagen" : `/dokumente?ordner=${doc?.folderId ?? "ablage"}`);
 }

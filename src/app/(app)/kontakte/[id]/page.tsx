@@ -14,7 +14,10 @@ import { Avatar } from "@/components/user-menu";
 import { toDateInput } from "@/lib/format";
 import { ContactForm } from "../contact-form";
 import { LinkedEvents } from "@/components/linked-events";
-import { deleteContact, updateContact } from "../actions";
+import { deleteContact, toggleContactFavorite, updateContact } from "../actions";
+import { DetailShell } from "@/components/detail-shell";
+import { ContactButtons } from "@/components/contact-buttons";
+import { backFrom } from "@/lib/back";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -25,7 +28,8 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   const tr = await getT();
   const user = await requirePermission("kontakte.sehen");
   const { id } = await params;
-  const { bearbeiten } = await searchParams;
+  const { bearbeiten, zurueck } = await searchParams;
+  const listHref = backFrom(zurueck, "/kontakte");
 
   const c = await db.contact.findFirst({
     where: { id, ...canSee(user, "kontakte") },
@@ -39,7 +43,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
 
   if (bearbeiten !== undefined && permission !== "read") {
     return (
-      <div className="max-w-2xl">
+      <DetailShell backHref={`/kontakte/${c.id}`} className="max-w-2xl">
         <PageHeader title={tr("Kontakt bearbeiten")} />
         <ContactForm
           action={updateContact.bind(null, c.id)}
@@ -60,18 +64,27 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
             favorite: c.favorite,
           }}
         />
-      </div>
+      </DetailShell>
     );
   }
 
   const otherUsers = share ? await listOtherUsers(c.ownerId) : [];
 
   return (
-    <div className="max-w-2xl">
+    <DetailShell backHref={listHref} className="max-w-2xl">
       <PageHeader
         title={tr("Kontakt")}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ContactButtons email={c.email} phone={c.phone} mobile={c.mobile} both />
+            {permission !== "read" && (
+              <form action={toggleContactFavorite.bind(null, c.id)}>
+                <button className={buttonClass("secondary", "sm")} aria-pressed={c.favorite} title={c.favorite ? tr("Nicht mehr Favorit") : tr("Als Favorit markieren")}>
+                  <Star className={c.favorite ? "size-4 fill-warning text-warning" : "size-4"} />
+                  {c.favorite ? tr("Favorit") : tr("Als Favorit")}
+                </button>
+              </form>
+            )}
             {share && (
               <ShareDialog type="contact" id={c.id} path={`/kontakte/${c.id}`} users={otherUsers} shares={c.shares} />
             )}
@@ -116,6 +129,6 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
       <div className="mt-5">
         <LinkedEvents user={user} link={{ contacts: { some: { id: c.id } } }} newHref={`/kalender/neu?kontakt=${c.id}`} />
       </div>
-    </div>
+    </DetailShell>
   );
 }

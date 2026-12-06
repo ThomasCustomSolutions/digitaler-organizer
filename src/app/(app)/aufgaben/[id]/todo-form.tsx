@@ -92,6 +92,7 @@ export function TodoForm({ todo, lists, people, members, canGrant, backHref, fro
               <LinkPicker
                 name="documentIds"
                 hrefBase="/dokumente"
+                browse
                 placeholder={tr("Dokument suchen und anhängen …")}
                 options={documents.options}
                 selected={documents.selected}

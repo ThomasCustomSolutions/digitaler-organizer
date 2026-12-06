@@ -53,6 +53,8 @@ model User {
   todoView      String    @default("liste")
   /// Spaltenbreiten der Aufgabentabelle in Pixeln, z. B. { "title": 420 } (fehlend = Standard)
   todoColumns   Json?
+  /// Eigene Schnellfilter für Kontakte: [{ id, name, params: { q, ort, firma, ansicht } }]
+  contactFilters Json?
   /// Termine (IDs), die dieser Nutzer im Kalender ausgeblendet hat
   hiddenEvents  String[]  @default([])
   /// Einmal-Passwort vom Admin: beim nächsten Login muss ein eigenes gewählt werden
@@ -86,6 +88,7 @@ model User {
   todoAssignments   TodoAssignee[]
   createdTodos      Todo[]             @relation("TodoCreator")
   documents         Document[]
+  folders           Folder[]
   documentShares    DocumentShare[]
   pushSubscriptions PushSubscription[]
   apiKeys           ApiKey[]
@@ -164,7 +167,7 @@ model Event {
   /// Zeitpunkt, zu dem erinnert werden soll (start - reminderMinutes)
   reminderAt        DateTime?
   reminderSentAt    DateTime?
-  /// Kategorie mit Farbe (siehe src/lib/categories.ts). null = Standard
+  /// Kategorie mit Farbe: online, kunde, praesenz, urlaub, privat (siehe src/lib/categories.ts). null = Standard
   category          String?
   /// Link zum Online-Meeting (Teams, Zoom, …)
   meetingUrl        String?
@@ -195,6 +198,9 @@ model EventMinutes {
   occurrence DateTime
   doneAt     DateTime @default(now())
   doneBy     String
+  /// Über „Protokoll anlegen“ erstelltes Dokument (null = nur als erledigt markiert)
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
 
   @@id([eventId, occurrence])
 }
@@ -357,8 +363,9 @@ model Document {
   id          String          @id @default(cuid())
   name        String
   description String?
-  /// Ordnername (eine Ebene), z. B. "Steuern 2026". Leer = ohne Ordner
-  folder      String          @default("")
+  /// Ordner im Ordnerbaum des Besitzers. null = oberste Ebene (ohne Ordner)
+  folderId    String?
+  folder      Folder?         @relation(fields: [folderId], references: [id], onDelete: SetNull)
   /// Zentrale Vorlage: für alle mit Dokumente-Leserecht sichtbar, pflegbar mit Recht "vorlagen"
   isTemplate  Boolean         @default(false)
   tags        String[]
@@ -371,11 +378,29 @@ model Document {
   file        DocumentFile?
   events      Event[]         @relation("EventDocuments")
   todos       Todo[]          @relation("TodoDocuments")
+  minutes     EventMinutes[]
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  @@index([ownerId, folder])
+  @@index([ownerId, folderId])
   @@index([isTemplate])
+}
+
+/// Ordner im Dokumentenbaum. Jeder Nutzer hat seinen eigenen Baum (beliebig tief).
+/// Namen sind je Ebene eindeutig (ohne Groß-/Kleinschreibung, geprüft in der App).
+model Folder {
+  id        String     @id @default(cuid())
+  name      String
+  parentId  String?
+  parent    Folder?    @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]   @relation("FolderTree")
+  ownerId   String
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  documents Document[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([ownerId, parentId])
 }
 
 /// Dateiinhalt, getrennt gespeichert, damit Listen die Bytes nicht laden.

@@ -16,7 +16,16 @@ import { EventExport } from "@/components/event-export";
 import { webCalendarLinks } from "@/server/ical";
 import { EventForm } from "../event-form";
 import { DetailShell } from "@/components/detail-shell";
-import { deleteEvent, setEventHidden, updateEvent } from "../actions";
+import { createMinutesDocument, deleteEvent, setEventHidden, updateEvent } from "../actions";
+import { backFrom } from "@/lib/back";
+import { occurrencesBetween } from "@/lib/recurrence";
+import { searchTeam } from "@/server/team";
+import { ContactButtons } from "@/components/contact-buttons";
+import { RoleBadge, eventRole } from "@/components/event-role";
+import { Card } from "@/components/ui";
+import { Crown, FilePlus2, FileText, UserCheck } from "lucide-react";
+import Link from "next/link";
+import { subDays, addDays } from "date-fns";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -27,11 +36,12 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
   const tr = await getT();
   const user = await requireUser();
   const { id } = await params;
+  const sp = await searchParams;
   // Von der Übersicht geöffnet: Schließen führt dorthin zurück
-  const fromDashboard = (await searchParams).zurueck === "uebersicht";
+  const fromDashboard = sp.zurueck === "uebersicht";
   const e = await db.event.findFirst({
     where: { AND: [{ id }, canSeeEvent(user)] },
-    include: { shares: true, owner: { select: { name: true } } },
+    include: { shares: true, owner: { select: { name: true } }, minutes: true },
   });
   if (!e) notFound();
 
@@ -53,7 +63,30 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
   const section = (opts: typeof linked.contacts | null, sel: typeof linked.contacts) =>
     opts === null || (readOnly && sel.length === 0) ? null : { options: opts, selected: sel };
 
-  const backHref = fromDashboard ? "/" : `/kalender?tag=${tr.fmt(e.start, "yyyy-MM-dd")}`;
+  // Vorkommen (bei Serien): ?am=ISO aus Kalender/Protokoll-Liste, sonst das letzte bis morgen bzw. das erste
+  const now = new Date();
+  const amParam = typeof sp.am === "string" ? new Date(sp.am) : null;
+  const occ = (() => {
+    if (!e.recurrence) return { start: e.start, end: e.end };
+    if (amParam && !isNaN(amParam.getTime())) {
+      const hit = occurrencesBetween(e, new Date(amParam.getTime() - 60_000), new Date(amParam.getTime() + 60_000)).find((o) => o.start.getTime() === amParam.getTime());
+      if (hit) return hit;
+    }
+    const recent = occurrencesBetween(e, subDays(now, 400), addDays(now, 1)).filter((o) => o.start <= addDays(now, 1));
+    return recent.at(-1) ?? { start: e.start, end: e.end };
+  })();
+  const backHref = fromDashboard ? "/" : backFrom(sp.zurueck, `/kalender?tag=${tr.fmt(occ.start, "yyyy-MM-dd")}`);
+  const role = eventRole(e, user.id);
+  // Teilnehmer: Organisator und eingeladene Nutzer mit ihren sichtbaren Kontaktdaten
+  const team = await searchTeam(user, []);
+  const person = (uid: string) => team.find((m) => m.id === uid);
+  const people = [
+    { id: e.ownerId, name: e.owner.name, organizer: true },
+    ...e.shares.map((s) => ({ id: s.userId, name: person(s.userId)?.name ?? "?", organizer: false })),
+  ];
+  const minutes = e.minutes.find((m) => m.occurrence.getTime() === occ.start.getTime());
+  const minutesDoc = minutes?.documentId ? await db.document.findUnique({ where: { id: minutes.documentId }, select: { id: true, name: true } }) : null;
+  const canMinutes = e.needsMinutes && can(user, "dokumente.anlegen") && (role !== null || can(user, "kalender.alle"));
 
   return (
     <DetailShell backHref={backHref} className="max-w-2xl">
@@ -61,6 +94,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
         title={permission === "read" ? tr("Termin") : tr("Termin bearbeiten")}
         action={
           <div className="flex items-center gap-2">
+            {role && <RoleBadge role={role} tr={tr} />}
             {e.ownerId !== user.id && (
               <Badge>
                 {tr("von {name}", { name: e.owner.name })} · {permission === "read" ? tr("nur lesen") : tr("kann bearbeiten")}
@@ -101,6 +135,57 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
           </div>
         }
       />
+      {(e.shares.length > 0 || e.needsMinutes) && (
+        <div className="mb-5 grid gap-4 sm:grid-cols-2">
+          {e.shares.length > 0 && (
+            <Card className={e.needsMinutes ? "p-4" : "p-4 sm:col-span-2"}>
+              <h2 className="mb-2 text-sm font-semibold">{tr("Beteiligte")}</h2>
+              <ul className="flex flex-col gap-2">
+                {people.map((p) => {
+                  const m = person(p.id);
+                  return (
+                    <li key={p.id} className="flex items-center gap-2 text-sm">
+                      {p.organizer ? <Crown className="size-4 shrink-0 text-accent" aria-label={tr("Organisator")} /> : <UserCheck className="size-4 shrink-0 text-success" aria-label={tr("Teilnehmer")} />}
+                      <Link href={`/kontakte/team/${p.id}?zurueck=${encodeURIComponent(`/kalender/${e.id}`)}`} className="min-w-0 flex-1 truncate hover:underline">
+                        {p.name}
+                        {p.id === user.id && <span className="text-muted"> {tr("(du)")}</span>}
+                        <span className="text-xs text-muted"> · {p.organizer ? tr("Organisator") : tr("Teilnehmer")}</span>
+                      </Link>
+                      {p.id !== user.id && m && <ContactButtons email={m.email} phone={m.phone} mobile={m.mobile} size="sm" />}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
+          {e.needsMinutes && (
+            <Card className={e.shares.length > 0 ? "p-4" : "p-4 sm:col-span-2"}>
+              <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+                <FileText className="size-4 text-muted" /> {tr("Protokoll")}
+                {e.recurrence && <span className="font-normal text-muted">· {tr.fmt(occ.start, "EEE d.M.yyyy")}</span>}
+              </h2>
+              {minutesDoc ? (
+                <Link href={`/dokumente/${minutesDoc.id}?zurueck=${encodeURIComponent(`/kalender/${e.id}`)}`} className={buttonClass("secondary", "sm") + " mt-2"}>
+                  <FileText className="size-4" /> {tr("Protokoll öffnen")}
+                </Link>
+              ) : (
+                <>
+                  <p className="mb-2 text-xs text-muted">
+                    {minutes ? tr("Als erledigt markiert, aber noch kein Dokument angelegt.") : tr("Für dieses Meeting ist ein Protokoll notwendig.")}
+                  </p>
+                  {canMinutes && (
+                    <form action={createMinutesDocument.bind(null, e.id, occ.start.toISOString())}>
+                      <button type="submit" className={buttonClass("primary", "sm")}>
+                        <FilePlus2 className="size-4" /> {tr("Protokoll anlegen")}
+                      </button>
+                    </form>
+                  )}
+                </>
+              )}
+            </Card>
+          )}
+        </div>
+      )}
       <EventForm
         action={updateEvent.bind(null, e.id)}
         readOnly={readOnly}

@@ -1,5 +1,4 @@
 import "server-only";
-import { existingFolderName } from "@/server/duplicates";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
@@ -8,29 +7,20 @@ import { storage } from "@/server/storage";
 import { allowedMimeType } from "@/lib/file-types";
 import { logActivity } from "@/server/activity";
 
-/** "Steuern / 2026" -> "Steuern 2026": Ordner haben nur noch eine Ebene. */
-export function normalizeFolder(v: unknown) {
-  return String(v ?? "")
-    .replace(/[/\\]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 80);
-}
-
 /** Speichert eine (vorher geprüfte) Datei als Dokument des Nutzers. */
 export async function saveUpload(
   user: Actor,
   file: File,
-  opts: { folder?: string; tags?: string[]; isTemplate?: boolean } = {},
+  opts: { folderId?: string | null; tags?: string[]; isTemplate?: boolean; mimeType?: string } = {},
 ) {
-  const mimeType = allowedMimeType(file.name);
+  const mimeType = opts.mimeType ?? allowedMimeType(file.name);
   if (!mimeType) throw new Error("Dateityp nicht erlaubt");
   const storageKey = `${user.id}/${randomUUID()}`;
   const doc = await db.document.create({
     data: {
       name: file.name.slice(0, 255),
-      // „steuern“ landet im vorhandenen Ordner „Steuern“ statt in einem zweiten
-      folder: await existingFolderName(user.id, opts.folder ?? ""),
+      // Ordner gehören immer dem Besitzer der Datei; Vorlagen liegen in keinem Ordner
+      folderId: opts.isTemplate ? null : (opts.folderId ?? null),
       tags: opts.tags ?? [],
       isTemplate: opts.isTemplate ?? false,
       mimeType,

@@ -45,8 +45,21 @@ const PRIORITY = { HOCH: "Hoch", MITTEL: "Mittel", NIEDRIG: "Niedrig" } as const
 
 export type Series = { label: string; long: string; values: number[] };
 
+/** Termin-Filter der Auswertung: eigene (Organisator), eingeladen (Teilnehmer), öffentliche. */
+export const EVENT_FILTERS = [
+  { key: "meine", label: "Meine" },
+  { key: "teilnehmer", label: "Teilnehmer" },
+  { key: "oeffentlich", label: "Öffentlich" },
+] as const;
+export type EventFilter = (typeof EVENT_FILTERS)[number]["key"];
+export function parseEventFilter(v: unknown): Set<EventFilter> {
+  const keys = typeof v === "string" ? v.split(",") : [];
+  const set = new Set(EVENT_FILTERS.map((f) => f.key).filter((k) => keys.includes(k)));
+  return set.size ? set : new Set<EventFilter>(["meine", "teilnehmer"]);
+}
+
 /** Auswertungen für einen Nutzer: nur seine eigenen Aufgaben und Termine. */
-export async function userStats(user: Actor, period: PeriodKey) {
+export async function userStats(user: Actor, period: PeriodKey, eventFilter: Set<EventFilter> = new Set(["meine", "teilnehmer"])) {
   const tr = await getT();
   const now = new Date();
   const bs = buckets(period, now, tr);
@@ -118,7 +131,14 @@ export async function userStats(user: Actor, period: PeriodKey) {
     await db.event.findMany({
       where: {
         AND: [
-          { OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id } } }] },
+          {
+            OR: [
+              ...(eventFilter.has("meine") ? [{ ownerId: user.id }] : []),
+              ...(eventFilter.has("teilnehmer") ? [{ ownerId: { not: user.id }, shares: { some: { userId: user.id } } }] : []),
+              // Öffentliche Termine anderer, bei denen ich nicht eingeladen bin
+              ...(eventFilter.has("oeffentlich") ? [{ isPublic: true, ownerId: { not: user.id }, shares: { none: { userId: user.id } } }] : []),
+            ],
+          },
           await notHidden(user.id),
           overlapsRange(from, to),
         ],
@@ -166,14 +186,23 @@ export async function adminStats(period: PeriodKey) {
     if (l.userId) active.add(l.userId);
   }
 
-  // Speicher nach Ordner (Vorlagen gesammelt)
-  const docs = await db.document.groupBy({ by: ["folder", "isTemplate"], _sum: { size: true }, _count: true });
+  // Speicher nach oberstem Ordner (Vorlagen gesammelt)
+  const [docs, folders] = await Promise.all([
+    db.document.findMany({ select: { size: true, isTemplate: true, folderId: true } }),
+    db.folder.findMany({ select: { id: true, name: true, parentId: true } }),
+  ]);
+  const fById = new Map(folders.map((f) => [f.id, f]));
+  const topName = (id: string | null) => {
+    let f = id ? fById.get(id) : undefined;
+    while (f?.parentId && fById.has(f.parentId)) f = fById.get(f.parentId);
+    return f?.name;
+  };
   const byTop = new Map<string, { size: number; count: number }>();
   for (const d of docs) {
-    const top = d.isTemplate ? tr("Vorlagen") : d.folder || tr("Ohne Ordner");
+    const top = d.isTemplate ? tr("Vorlagen") : topName(d.folderId) || tr("Ohne Ordner");
     const cur = byTop.get(top) ?? { size: 0, count: 0 };
-    cur.size += d._sum.size ?? 0;
-    cur.count += d._count;
+    cur.size += d.size;
+    cur.count += 1;
     byTop.set(top, cur);
   }
   const storage = [...byTop.entries()]

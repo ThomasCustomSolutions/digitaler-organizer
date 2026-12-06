@@ -7,7 +7,10 @@ import { useActionState, useState } from "react";
 import { buttonClass, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { REMINDER_UNITS, reminderOptions, splitReminder } from "@/lib/reminders";
-import { RECURRENCES, recurrenceLabel } from "@/lib/recurrence";
+import { RECURRENCES, isMonthly } from "@/lib/recurrence";
+import { Modal } from "@/components/modal";
+import { createPortal } from "react-dom";
+import { getDay, getDaysInMonth } from "date-fns";
 import { CATEGORIES } from "@/lib/categories";
 import { QuickContactDialog } from "@/components/quick-contact";
 import { AttachmentUploadDialog } from "@/components/attachment-upload";
@@ -152,24 +155,12 @@ export function EventForm({
           <Field label={tr("Erinnerung")} hint={tr("Kommt als Push-Nachricht, wenn sie in den Einstellungen aktiviert ist.")}>
             <ReminderInput initial={values.reminder} />
           </Field>
-          <Field label={tr("Wiederholung")}>
-            <Select name="recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
-              {RECURRENCES.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {tr(o.label)}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">{tr("Wiederholung")}</span>
+            <RecurrenceInput value={recurrence} onChange={setRecurrence} start={at(startDate, startTime)} disabled={readOnly} />
+          </div>
           {recurrence ? (
-            <Field
-              label={tr("Serie endet am")}
-              hint={`${recurrenceLabel(recurrence, at(startDate, startTime), tr) ?? ""}. ` + (
-                recurrence === "jaehrlich"
-                  ? tr("Leer lassen für eine Serie ohne Ende.")
-                  : tr("Leer lassen: Die Serie endet nach einem Jahr."))
-              }
-            >
+            <Field label={tr("Endet am")} hint={recurrence === "jaehrlich" ? tr("Leer = ohne Ende") : tr("Leer = nach einem Jahr")}>
               <DateInput name="recurrenceUntil" defaultValue={values.recurrenceUntil} />
             </Field>
           ) : (
@@ -185,7 +176,7 @@ export function EventForm({
               <option value="oeffentlich">{tr("Öffentlich")}</option>
             </Select>
           </Field>
-          <Field label={tr("Kategorie")} hint={tr("Farbe im Kalender, z. B. online blau, vor Ort rot.")}>
+          <Field label={tr("Kategorie")} hint={tr("Bestimmt die Farbe im Kalender.")}>
             <Select name="category" defaultValue={values.category}>
               <option value="">{tr("Keine")}</option>
               {CATEGORIES.map((c) => (
@@ -229,7 +220,7 @@ export function EventForm({
               defaultChecked={values.needsMinutes}
               className="size-4 accent-[var(--accent)]"
             />
-            {tr("Meeting: Protokoll nötig")}<span className="text-xs text-muted">{tr("(erscheint danach in der Protokoll-Liste)")}</span>
+            {tr("Protokoll notwendig")}<span className="text-xs text-muted">{tr("(danach Knopf „Protokoll anlegen“ am Termin)")}</span>
           </label>
           {links?.contacts && (
             <LinkField label={tr("Kontakte")} hint={readOnly ? undefined : tr("Teilnehmer oder Ansprechpartner zum Termin.")}>
@@ -259,6 +250,7 @@ export function EventForm({
               <LinkPicker
                 name="documentIds"
                 hrefBase="/dokumente"
+                browse
                 placeholder={tr("Dokument suchen und hinzufügen …")}
                 options={links.documents.options}
                 selected={links.documents.selected}
@@ -342,6 +334,102 @@ function ReminderInput({ initial }: { initial: string }) {
           <span className="text-sm text-muted">{tr("vorher")}</span>
         </div>
       )}
+    </div>
+  );
+}
+
+const ORDINAL_WORDS = ["ersten", "zweiten", "dritten", "vierten", "fünften"];
+const WEEKDAY_NAMES = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+/**
+ * Auswahl der Wiederholung. „Monatlich …“ öffnet ein kleines Popup mit den
+ * Varianten passend zum Startdatum (gleicher Tag, n-ter/letzter Wochentag, Monatsende).
+ * Gesendet wird das versteckte Feld `recurrence`.
+ */
+function RecurrenceInput({ value, onChange, start, disabled }: { value: string; onChange: (v: string) => void; start: Date; disabled?: boolean }) {
+  const tr = useT();
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState(isMonthly(value) ? value : "monatlich");
+  const ok = !isNaN(start.getTime());
+  const wd = ok ? tr(WEEKDAY_NAMES[getDay(start)]) : "";
+  const nth = ok ? Math.floor((start.getDate() - 1) / 7) : 0;
+  const isLastWeek = ok && start.getDate() + 7 > getDaysInMonth(start);
+  const variants = [
+    { value: "monatlich", label: ok ? tr("Am {n}. jedes Monats", { n: start.getDate() }) : tr("Gleicher Tag jeden Monat") },
+    { value: "monatlich_wochentag", label: tr("Jeden {n} {day}", { n: tr(ORDINAL_WORDS[nth]), day: wd }) },
+    { value: "monatlich_letzter", label: tr("Jeden letzten {day}", { day: wd }), hint: !isLastWeek ? tr("Der Starttag ist nicht der letzte {day} im Monat.", { day: wd }) : undefined },
+    { value: "monatlich_letzter_tag", label: tr("Am letzten Tag des Monats") },
+  ];
+  const current = variants.find((v) => v.value === value);
+  const options = RECURRENCES.filter((o) => !isMonthly(o.value));
+  const idx = options.findIndex((o) => o.value === "quartalsweise");
+  return (
+    <div className="flex flex-col gap-1">
+      <input type="hidden" name="recurrence" value={value} />
+      <div className="flex gap-2">
+        <Select
+          value={isMonthly(value) ? "__monatlich__" : value}
+          disabled={disabled}
+          aria-label={tr("Wiederholung")}
+          className="min-w-0 flex-1"
+          onChange={(e) => {
+            if (e.target.value === "__monatlich__") {
+              setPick(isMonthly(value) ? value : "monatlich");
+              setOpen(true);
+            } else onChange(e.target.value);
+          }}
+        >
+          {options.slice(0, idx).map((o) => (
+            <option key={o.value} value={o.value}>
+              {tr(o.label)}
+            </option>
+          ))}
+          <option value="__monatlich__">{current ? `${tr("Monatlich")}: ${current.label}` : tr("Monatlich …")}</option>
+          {options.slice(idx).map((o) => (
+            <option key={o.value} value={o.value}>
+              {tr(o.label)}
+            </option>
+          ))}
+        </Select>
+        {current && !disabled && (
+          <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-sm text-accent hover:underline">
+            {tr("ändern")}
+          </button>
+        )}
+      </div>
+      {open &&
+        createPortal(
+          <Modal label={tr("Monatlich wiederholen")} onClose={() => setOpen(false)} className="max-w-sm">
+            <h2 className="mb-3 text-lg font-semibold">{tr("Monatlich wiederholen")}</h2>
+            <div role="radiogroup" className="flex flex-col gap-1">
+              {variants.map((v) => (
+                <label key={v.value} className={`flex cursor-pointer items-start gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-2 ${pick === v.value ? "bg-accent-soft" : ""}`}>
+                  <input type="radio" name="monthly-variant" checked={pick === v.value} onChange={() => setPick(v.value)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+                  <span>
+                    {v.label}
+                    {v.hint && <span className="block text-xs text-muted">{v.hint}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                className={buttonClass()}
+                onClick={() => {
+                  onChange(pick);
+                  setOpen(false);
+                }}
+              >
+                {tr("Übernehmen")}
+              </button>
+              <button type="button" className={buttonClass("ghost")} onClick={() => setOpen(false)}>
+                {tr("Abbrechen")}
+              </button>
+            </div>
+          </Modal>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -12,6 +12,8 @@ import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
 import { contactLabel, findContactDuplicate } from "@/server/duplicates";
 import type { Tr } from "@/lib/i18n";
+import { randomUUID } from "node:crypto";
+import { cleanParams, parseFilters } from "@/lib/contact-filters";
 
 /** Fehlertext, wenn der Kontakt im Adressbuch des Besitzers schon existiert (sonst null). */
 async function contactDuplicateError(
@@ -145,4 +147,38 @@ function optionOf(c: { id: string; firstName: string; lastName: string; company:
     label: `${c.firstName} ${c.lastName}`.trim(),
     sub: [c.company, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || null,
   };
+}
+
+/** Aktuelle Filter der Kontaktliste als eigenen Schnellfilter speichern (z. B. „Alle aus Kiel“). */
+export async function saveContactFilter(name: string, params: Record<string, string>): Promise<{ error?: string; id?: string }> {
+  const tr = await getT();
+  const user = await requirePermission("kontakte.sehen");
+  const clean = name.replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!clean) return { error: tr("Bitte einen Namen eingeben.") };
+  const p = cleanParams(params);
+  if (Object.keys(p).length === 0) return { error: tr("Erst einen Filter wählen (z. B. Ort oder Firma), dann speichern.") };
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { contactFilters: true } });
+  const list = parseFilters(me?.contactFilters);
+  if (list.some((f) => f.name.toLowerCase() === clean.toLowerCase())) return { error: tr("Es gibt schon einen Schnellfilter „{name}“.", { name: clean }) };
+  const id = randomUUID().slice(0, 8);
+  await db.user.update({ where: { id: user.id }, data: { contactFilters: [...list, { id, name: clean, params: p }] } });
+  revalidatePath("/kontakte");
+  return { id };
+}
+
+export async function deleteContactFilter(id: string) {
+  const user = await requirePermission("kontakte.sehen");
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { contactFilters: true } });
+  await db.user.update({ where: { id: user.id }, data: { contactFilters: parseFilters(me?.contactFilters).filter((f) => f.id !== id) } });
+  revalidatePath("/kontakte");
+}
+
+/** Kontakt als Favorit markieren oder nicht (Stern in der Kontaktansicht). */
+export async function toggleContactFavorite(id: string) {
+  const user = await requirePermission("kontakte.anlegen");
+  const c = await db.contact.findFirst({ where: { AND: [{ id }, canEdit(user, "kontakte")] }, select: { favorite: true } });
+  if (!c) return;
+  await db.contact.update({ where: { id }, data: { favorite: !c.favorite } });
+  revalidatePath("/kontakte");
+  revalidatePath(`/kontakte/${id}`);
 }

@@ -1,7 +1,7 @@
 import { getT } from "@/server/i18n";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { DetailShell } from "@/components/detail-shell";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { effectivePermissions, ROLE_LABELS } from "@/lib/permissions";
@@ -28,9 +28,7 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
   const locked = isAdmin || u.id === me.id;
 
   return (
-    <div className="max-w-4xl">
-      <Link href="/admin/nutzer" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-        <ArrowLeft className="size-4" /> {tr("Nutzerverwaltung")}</Link>
+    <DetailShell backHref="/admin/nutzer" backLabel={tr("Nutzerverwaltung")} className="max-w-4xl">
       <PageHeader
         title={u.name}
         description={
@@ -76,6 +74,6 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
       <p className="mt-4 text-xs text-muted">
         {tr("Öffentliche Termine sieht jeder, auch ohne Anmeldung. „Alle verwalten“ erlaubt, Einträge anderer Nutzer zu sehen, zu ändern und zu löschen. Konten und Rechte verwalten können nur Administratoren.")}{" "}
         {tr("API-Zugriff haben standardmäßig nur Administratoren. Er gilt je Bereich und nur zusammen mit den Datenrechten oben: Wer Kontakte nicht sehen darf, bekommt sie auch über die API nicht.")}</p>
-    </div>
+    </DetailShell>
   );
 }

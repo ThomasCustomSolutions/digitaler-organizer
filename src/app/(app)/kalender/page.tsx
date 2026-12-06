@@ -8,6 +8,7 @@ import { buttonClass, PageHeader } from "@/components/ui";
 import { calendarRange, MonthCalendar, type CalendarEvent } from "@/components/month-calendar";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { birthdayEvents, birthdaysBetween } from "@/server/birthdays";
+import { eventRole } from "@/components/event-role";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -29,12 +30,16 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
     ...expandEvents(
       await db.event.findMany({
         where: { AND: [canSeeEvent(user), overlapsRange(range.gridStart, range.gridEnd)] },
-        include: { owner: { select: { name: true } }, room: { select: { name: true } } },
+        include: {
+          owner: { select: { name: true } },
+          room: { select: { name: true } },
+          shares: { where: { userId: user.id }, select: { userId: true } },
+        },
       }),
       range.gridStart,
       range.gridEnd,
     )
-      .map((e) => ({ ...e, hidden: hiddenIds.has(e.id) }))
+      .map((e) => ({ ...e, hidden: hiddenIds.has(e.id), role: eventRole(e, user.id) }))
       .filter((e) => showHidden || !e.hidden),
   ];
   const hiddenCount = hiddenIds.size;

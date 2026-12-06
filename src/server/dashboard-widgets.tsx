@@ -279,7 +279,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
         <CardHeader
           title={tr("Favoriten")}
           icon={<Star className="size-4 text-accent" />}
-          action={<Link href="/kontakte" className="text-sm text-accent hover:underline">{tr("Kontakte")}</Link>}
+          action={<Link href="/kontakte?ansicht=favoriten" className="text-sm text-accent hover:underline">{tr("Alle Favoriten")}</Link>}
         />
         {rows.length === 0 ? (
           <EmptyState title={tr("Keine Favoriten")} text={tr("Markiere Kontakte als Favorit, um sie hier zu sehen.")} />

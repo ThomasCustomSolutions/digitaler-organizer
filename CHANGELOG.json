@@ -2,6 +2,26 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.19.0",
+      "date": "2026-12-06",
+      "title": { "de": "Ordnerbaum, Tagesansicht, Protokolle und Kontakt-Schnellfilter", "en": "Folder tree, day view, minutes and contact quick filters" },
+      "items": [
+        { "de": "Dokumente liegen jetzt in einem echten Ordnerbaum mit Unterordnern: aufklappbar links, Pfad oben, Unterordner in der Liste. Ordner lassen sich anlegen, umbenennen, verschieben und löschen (Inhalt rutscht eine Ebene nach oben). Bisherige Ordner wurden übernommen.", "en": "Documents now live in a real folder tree with subfolders: expandable on the left, path at the top, subfolders in the list. Folders can be created, renamed, moved and deleted (contents move up one level). Existing folders were carried over." },
+        { "de": "Ordner wählen beim Hochladen, beim Hochladen aus einem Termin oder einer Aufgabe und neu: „Aus Ordnern wählen“ zum Anhängen vorhandener Dateien.", "en": "Choose a folder when uploading, when uploading from an event or task, and new: “Choose from folders” to attach existing files." },
+        { "de": "Mehrere Dateien markieren und als ZIP herunterladen oder in einen Ordner verschieben. Ganze Ordner gibt es auch als ZIP (mit Unterordnern).", "en": "Select several files and download them as ZIP or move them to a folder. Whole folders can be downloaded as ZIP too (with subfolders)." },
+        { "de": "Kalender: neue Tagesansicht mit Uhrzeitleiste links, überlappende Termine nebeneinander, rote Linie für jetzt, Klick auf eine Stunde legt dort einen Termin an.", "en": "Calendar: new day view with a time rail on the left, overlapping events side by side, a red line for now, click an hour to create an event there." },
+        { "de": "Kennzeichen Organisator (Krone) und Teilnehmer (Haken) an jedem Termin. In der Terminansicht stehen alle Beteiligten mit E-Mail- und Anruf-Knopf.", "en": "Organiser (crown) and participant (check) marks on every event. The event view lists everyone involved with email and call buttons." },
+        { "de": "Wiederholung „Monatlich …“ öffnet ein kleines Popup: gleicher Tag, n-ter oder letzter Wochentag, letzter Tag im Monat. Der überflüssige Text unter „Endet am“ ist weg.", "en": "Repeat “Monthly …” opens a small popup: same day, nth or last weekday, last day of the month. The superfluous text below “Ends on” is gone." },
+        { "de": "Kategorien verschlankt auf Online, Kunde, Präsenz, Urlaub, Privat. Bestehende Termine wurden zugeordnet (Vor Ort und Intern → Präsenz, Urlaub/frei → Urlaub).", "en": "Categories trimmed to Online, Customer, In person, Holiday, Private. Existing events were mapped (On site and Internal → In person, Holiday/off → Holiday)." },
+        { "de": "„Protokoll notwendig“: Knopf „Protokoll anlegen“ erstellt ein vorausgefülltes Protokoll (Datum, Ort, Beteiligte, Tagesordnung, Beschlüsse, Aufgaben) im Ordner Protokolle/Jahr, hängt es an und öffnet es zum Bearbeiten direkt in der App.", "en": "“Minutes required”: the “Create minutes” button creates prefilled minutes (date, place, people, agenda, decisions, tasks) in the folder Minutes/year, attaches them and opens them for editing right in the app." },
+        { "de": "Auswertungen: Termine filtern nach Meine, Teilnehmer und Öffentlich.", "en": "Statistics: filter events by Mine, Participant and Public." },
+        { "de": "Kontakte: neue Ansicht „Favoriten“, Filter nach Ort und Firma und eigene Schnellfilter speichern (z. B. „Alle aus Kiel“). Stern zum Favorisieren direkt in der Kontaktansicht.", "en": "Contacts: new “Favourites” view, filter by city and company and save your own quick filters (e.g. “Everyone in Kiel”). Star to favourite right in the contact view." },
+        { "de": "E-Mail- und Anruf-Knöpfe überall, wo Kontakte erscheinen: Kontaktliste, Kontakt- und Team-Ansicht, Suche, Termine.", "en": "Email and call buttons wherever contacts appear: contact list, contact and team view, search, events." },
+        { "de": "Einheitliche Bedienung: Jede Unterseite (Termin, Kontakt, Team, Dokument, Aufgabe, Räume, Protokolle, Nutzer) hat oben „Zurück“; Klick daneben oder Escape führt ebenfalls zurück.", "en": "Consistent navigation: every sub-page (event, contact, team, document, task, rooms, minutes, user) has “Back” at the top; clicking beside it or pressing Escape goes back too." },
+        { "de": "API: Dokumente mit Ordnerpfad (z. B. „Finanzen/2026“, fehlende Ordner werden angelegt), Termine mit Rolle (organizer/participant) und neuen Kategorien; alte Kategorie-Werte werden beim Import umgeschrieben.", "en": "API: documents with folder path (e.g. “Finance/2026”, missing folders are created), events with role (organizer/participant) and the new categories; old category values are converted on import." }
+      ]
+    },
+    {
       "version": "1.18.1",
       "date": "2026-12-06",
       "title": { "de": "Ausblenden per X repariert", "en": "Hiding with X fixed" },

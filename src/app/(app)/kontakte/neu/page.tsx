@@ -1,6 +1,7 @@
 import { getT } from "@/server/i18n";
 import { requirePermission } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
+import { DetailShell } from "@/components/detail-shell";
 import { ContactForm } from "../contact-form";
 import { createContact } from "../actions";
 
@@ -13,9 +14,9 @@ export default async function NewContactPage() {
   const tr = await getT();
   await requirePermission("kontakte.anlegen");
   return (
-    <div className="max-w-2xl">
+    <DetailShell backHref="/kontakte" className="max-w-2xl">
       <PageHeader title={tr("Neuer Kontakt")} />
       <ContactForm action={createContact} cancelHref="/kontakte" />
-    </div>
+    </DetailShell>
   );
 }

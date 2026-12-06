@@ -4,6 +4,7 @@ import { addDays, addHours, nextMonday, setHours, setMinutes, startOfDay } from 
 import { db } from "@/lib/db";
 import { nextReminderAt } from "@/lib/recurrence";
 import { storage } from "@/server/storage";
+import { ensureFolderPath } from "@/server/folders";
 import { findContactDuplicate, findListDuplicate, findTodoDuplicate } from "@/server/duplicates";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -189,7 +190,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
       reminderMinutes: 15,
       share: true,
       recurrence: "woechentlich",
-      category: "intern",
+      category: "praesenz",
       room: "Besprechungsraum 1",
       needsMinutes: true,
     },
@@ -211,7 +212,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
       description: "Zahlen des Quartals vorstellen.",
       reminderMinutes: 4320,
       recurrence: "quartalsweise",
-      category: "intern",
+      category: "praesenz",
       room: "Konferenzraum",
       needsMinutes: true,
     },
@@ -223,9 +224,9 @@ async function fillBase(ownerId: string): Promise<boolean> {
       description: "Vorstellung des Organizers, Fragen zur Rechteverwaltung klären.",
       reminderMinutes: 60,
       share: true,
-      category: "vor_ort",
+      category: "kunde",
     },
-    { title: "Zahnarzt", start: day(2, 8, 30), end: day(2, 9, 15), location: "Praxis Dr. Weiß", reminderMinutes: 1440 },
+    { title: "Zahnarzt", start: day(2, 8, 30), end: day(2, 9, 15), location: "Praxis Dr. Weiß", reminderMinutes: 1440, category: "privat" },
     {
       title: "Workshop: Prozesse digitalisieren",
       start: day(3, 13),
@@ -234,7 +235,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
       description: "Mit allen Abteilungen. Laptop mitbringen.",
       reminderMinutes: 1440,
       share: true,
-      category: "vor_ort",
+      category: "praesenz",
       room: "Schulungsraum",
     },
     {
@@ -272,7 +273,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
       isPublic: true,
       reminderMinutes: 2880,
     },
-    { title: "Urlaub", start: day(18), end: day(24, 23, 59), allDay: true, reminderMinutes: null, category: "frei" },
+    { title: "Urlaub", start: day(18), end: day(24, 23, 59), allDay: true, reminderMinutes: null, category: "urlaub" },
     {
       title: "Messe Digital Days",
       start: day(30, 9),
@@ -480,7 +481,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
   }[] = [
     {
       name: "Projektplan Organizer.pdf",
-      folder: "Organizer",
+      folder: "Projekte/Organizer",
       tags: ["projekt", "plan"],
       mimeType: "application/pdf",
       description: "Meilensteine bis zur Abgabe",
@@ -495,7 +496,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
     },
     {
       name: "Protokoll Jour fixe.md",
-      folder: "Protokolle",
+      folder: "Besprechungen/Protokolle",
       tags: ["protokoll", "team"],
       mimeType: "text/markdown",
       share: true,
@@ -505,7 +506,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
     },
     {
       name: "Rechnung 2026-117.pdf",
-      folder: "Finanzen 2026",
+      folder: "Finanzen/2026/Rechnungen",
       tags: ["rechnung"],
       mimeType: "application/pdf",
       data: makePdf("Rechnung 2026-117", [
@@ -517,7 +518,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
     },
     {
       name: "Reisekosten November.csv",
-      folder: "Finanzen 2026",
+      folder: "Finanzen/2026/Reisekosten",
       tags: ["reisekosten", "tabelle"],
       mimeType: "text/csv",
       data: Buffer.from(
@@ -559,7 +560,7 @@ async function fillBase(ownerId: string): Promise<boolean> {
       data: {
         name: d.name,
         description: d.description ?? null,
-        folder: d.folder,
+        folderId: d.template ? null : await ensureFolderPath(ownerId, d.folder),
         tags: d.tags,
         mimeType: d.mimeType,
         size: d.data.byteLength,

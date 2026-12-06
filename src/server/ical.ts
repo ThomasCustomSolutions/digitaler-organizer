@@ -11,6 +11,7 @@ const RRULE: Record<string, string> = {
   woechentlich: "FREQ=WEEKLY",
   zweiwoechentlich: "FREQ=WEEKLY;INTERVAL=2",
   monatlich: "FREQ=MONTHLY",
+  monatlich_letzter_tag: "FREQ=MONTHLY;BYMONTHDAY=-1",
   werktags: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
   quartalsweise: "FREQ=MONTHLY;INTERVAL=3",
   halbjaehrlich: "FREQ=MONTHLY;INTERVAL=6",

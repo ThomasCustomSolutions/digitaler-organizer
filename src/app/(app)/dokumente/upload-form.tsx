@@ -7,14 +7,14 @@ import { FileUp, Upload, X } from "lucide-react";
 import { uploadDocuments } from "./actions";
 import { Card, ErrorText, Field, Input, cn } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { FolderSelect } from "@/components/folder-select";
+import { FolderSelect, type FolderOption } from "@/components/folder-select";
 import { ACCEPT, ALLOWED_HINT, MAX_UPLOAD_MB, checkFiles } from "@/lib/file-types";
 
 /**
  * Hochladen per Ziehen und Ablegen oder Dateiauswahl. Nach der Auswahl erscheinen
  * Ordner und Schlagwörter. In den Vorlagen gibt es keinen Ordner.
  */
-export function UploadForm({ folders, currentFolder, template = false }: { folders: string[]; currentFolder: string; template?: boolean }) {
+export function UploadForm({ folders, currentFolder, template = false }: { folders: FolderOption[]; currentFolder: string; template?: boolean }) {
   const tr = useT();
   const [state, action] = useActionState(uploadDocuments, undefined);
   const [files, setFiles] = useState<File[]>([]);
@@ -97,9 +97,10 @@ export function UploadForm({ folders, currentFolder, template = false }: { folde
               ))}
             </ul>
             {!template && (
-              <Field label={tr("Ordner")}>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">{tr("Ordner")}</span>
                 <FolderSelect folders={folders} defaultValue={currentFolder} />
-              </Field>
+              </div>
             )}
             <Field label={tr("Schlagwörter")} hint={tr("Mit Komma trennen, z. B. rechnung, auto")} className={template ? "sm:col-span-2" : undefined}>
               <Input name="tags" />

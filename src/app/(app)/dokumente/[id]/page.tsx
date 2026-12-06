@@ -2,7 +2,7 @@ import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Copy, Download, ExternalLink, Folder, LayoutTemplate, ListTodo, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, Folder, LayoutTemplate, ListTodo, Pencil, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canSeeDocument, canShare, permissionOf, type Permission } from "@/server/access";
@@ -15,16 +15,21 @@ import { decodeText, isCsvFile, isTextFile, TextPreview } from "@/components/tex
 import { copyTemplate, deleteDocument } from "../actions";
 import { DocumentForm } from "./document-form";
 import { LinkedEvents } from "@/components/linked-events";
+import { DetailShell } from "@/components/detail-shell";
+import { backFrom } from "@/lib/back";
+import { folderChoices, folderPaths } from "@/server/folders";
+import { TextEditor } from "./text-editor";
 
 export async function generateMetadata() {
   const tr = await getT();
   return { title: tr("Dokument") };
 }
 
-export default async function DocumentPage({ params }: PageProps<"/dokumente/[id]">) {
+export default async function DocumentPage({ params, searchParams }: PageProps<"/dokumente/[id]">) {
   const tr = await getT();
   const user = await requirePermission("dokumente.sehen");
   const { id } = await params;
+  const sp = await searchParams;
   const d = await db.document.findFirst({
     where: { AND: [{ id }, canSeeDocument(user)] },
     include: {
@@ -39,29 +44,32 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
   const permission: Permission = d.isTemplate ? (can(user, "vorlagen") ? "owner" : "read") : permissionOf(d, user, "dokumente");
   const share = !d.isTemplate && canShare(d, user, "dokumente");
   const otherUsers = share ? await listOtherUsers(d.ownerId) : [];
-  const folders = [
-    ...new Set(
-      (await db.document.findMany({ where: { AND: [canSee(user, "dokumente"), { isTemplate: false }] }, select: { folder: true }, distinct: ["folder"] }))
-        .map((x) => x.folder)
-        .filter(Boolean),
-    ),
-  ];
+  const own = d.ownerId === user.id && !d.isTemplate;
+  const [folders, paths] = await Promise.all([own ? folderChoices(user.id) : null, folderPaths([d.folderId])]);
+  const folderPath = d.folderId ? (paths.get(d.folderId) ?? "") : "";
   const fileUrl = `/api/dokumente/${d.id}`;
   const isImage = /^image\/(png|jpe?g|gif|webp)$/.test(d.mimeType);
   const isPdf = d.mimeType === "application/pdf";
   const isText = !isImage && !isPdf && isTextFile(d.mimeType, d.name);
   const textContent = isText ? await storage.get(d.storageKey, d.id) : null;
   const preview = textContent ? decodeText(textContent) : null;
+  // Text, Markdown und CSV lassen sich direkt bearbeiten (z. B. Protokolle)
+  const editable = isText && permission !== "read" && /^text\/(plain|markdown|csv)$/.test(d.mimeType) && (preview ? !preview.truncated : true);
+  const editing = editable && "bearbeiten" in sp;
+  const backHref = backFrom(sp.zurueck, d.isTemplate ? "/dokumente?vorlagen" : own ? `/dokumente?ordner=${d.folderId ?? "ablage"}` : "/dokumente?ordner=geteilt");
 
   return (
-    <div className="max-w-3xl">
-      <Link href={d.isTemplate ? "/dokumente?vorlagen" : `/dokumente${d.folder ? `?ordner=${encodeURIComponent(d.folder)}` : ""}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-        <ArrowLeft className="size-4" /> {tr("Zurück")}</Link>
+    <DetailShell backHref={backHref} className="max-w-3xl">
       <PageHeader
         title={d.name}
         description={tr("{v0}{v1} · hochgeladen am {v2}{v3}", { v0: d.isTemplate ? tr("Vorlage · ") : "", v1: tr.bytes(d.size), v2: tr.fmt(d.createdAt, "d. MMMM yyyy"), v3: d.ownerId !== user.id ? ` von ${d.owner.name}` : "" })}
         action={
           <div className="flex flex-wrap gap-2">
+            {editable && !editing && (
+              <Link href={`/dokumente/${d.id}?bearbeiten${sp.zurueck ? `&zurueck=${encodeURIComponent(String(sp.zurueck))}` : ""}`} className={buttonClass("primary", "sm")}>
+                <Pencil className="size-4" /> {tr("Text bearbeiten")}
+              </Link>
+            )}
             {(isImage || isPdf || isText) && (
               <a href={fileUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
                 <ExternalLink className="size-4" /> {tr("Öffnen")}</a>
@@ -95,10 +103,12 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
             <img src={fileUrl} alt={d.name} className="max-h-[60vh] w-full bg-surface-2 object-contain" />
           ) : isPdf ? (
             <iframe src={fileUrl} title={d.name} className="hidden h-[60vh] w-full md:block" />
+          ) : editing ? (
+            <TextEditor id={d.id} initial={preview?.text ?? ""} doneHref={`/dokumente/${d.id}${sp.zurueck ? `?zurueck=${encodeURIComponent(String(sp.zurueck))}` : ""}`} />
           ) : preview ? (
             <TextPreview text={preview.text} truncated={preview.truncated} csv={isCsvFile(d.mimeType, d.name)} />
           ) : null}
-          {!isImage && !preview && (
+          {!isImage && !preview && !editing && (
             <div className={isPdf ? "flex items-center gap-3 p-5 md:hidden" : "flex items-center gap-3 p-5"}>
               <span className="grid size-12 place-items-center rounded-lg bg-surface-2 text-muted">
                 <FileIcon mimeType={d.mimeType} className="size-6" />
@@ -108,7 +118,7 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
           )}
         </Card>
 
-        <Card className="p-5">
+        {!editing && <Card className="p-5">
           {permission === "read" ? (
             <dl className="grid gap-3 text-sm">
               <div className="flex items-center gap-2">
@@ -117,7 +127,7 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
                     <LayoutTemplate className="size-4 text-muted" /> {tr("Zentrale Vorlage")}</>
                 ) : (
                   <>
-                    <Folder className="size-4 text-muted" /> {d.folder || tr("Ohne Ordner")}
+                    <Folder className="size-4 text-muted" /> {folderPath ? folderPath.replaceAll("/", " › ") : d.ownerId === user.id ? tr("Meine Ablage") : tr("Ablage von {name}", { name: d.owner.name })}
                   </>
                 )}
               </div>
@@ -136,10 +146,10 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
               id={d.id}
               folders={folders}
               template={d.isTemplate}
-              values={{ name: d.name, description: d.description ?? "", folder: d.folder, tags: d.tags.join(", ") }}
+              values={{ name: d.name, description: d.description ?? "", folderId: d.folderId, tags: d.tags.join(", ") }}
             />
           )}
-        </Card>
+        </Card>}
 
         {d.todos.length > 0 && (
           <Card className="p-5">
@@ -158,6 +168,6 @@ export default async function DocumentPage({ params }: PageProps<"/dokumente/[id
 
         <LinkedEvents user={user} link={{ documents: { some: { id: d.id } } }} newHref={`/kalender/neu?dokument=${d.id}`} />
       </div>
-    </div>
+    </DetailShell>
   );
 }

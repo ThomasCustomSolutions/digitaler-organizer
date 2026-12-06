@@ -133,8 +133,8 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     fs.writeFileSync(`${S}/Rechnung-Dezember.txt`, 'Rechnung 123');
     await page.goto(B + '/dokumente');
     await page.setInputFiles('input[name=files]', [`${S}/Rechnung-Dezember.txt`, path.join(__dirname, '../public/icons/icon-512.png')]);
-    await page.selectOption('select[name=folder]', '__neu__');
-    await page.fill('input[name=folder]', 'Finanzen 2026');
+    await page.getByTitle('Neuen Unterordner anlegen').click();
+    await page.fill('input[name=newFolder]', 'Finanzen 2026');
     await page.fill('input[name=tags]', 'Rechnung, wichtig');
     await page.locator('form button[type=submit]').click();
     await page.waitForURL('**/dokumente?ordner=*');
@@ -145,6 +145,77 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     const r = await page.request.get(B + '/api/dokumente/' + (await page.getByRole('link', { name: /Rechnung-Dezember/ }).getAttribute('href')).split('/').pop());
     if ((await r.text()) !== 'Rechnung 123') throw new Error('download content mismatch');
     await page.screenshot({ path: `${S}/dokumente.png` });
+  });
+  await step('folder tree + zip + move', async () => {
+    await page.goto(B + '/dokumente?ordner=ablage');
+    await page.getByRole('link', { name: /Finanzen 2026/ }).first().click();
+    await page.waitForURL(/ordner=c/);
+    // Unterordner anlegen
+    await page.getByRole('button', { name: 'Unterordner' }).click();
+    await page.getByRole('dialog').locator('input').fill('Belege');
+    await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('heading', { name: 'Belege' }).waitFor();
+    // Doppelter Name auf gleicher Ebene wird abgelehnt
+    await page.getByRole('link', { name: 'Finanzen 2026' }).first().click();
+    await page.getByRole('button', { name: 'Unterordner' }).click();
+    await page.getByRole('dialog').locator('input').fill('belege');
+    await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+    await page.getByText('Hier gibt es schon einen Ordner').waitFor();
+    await page.keyboard.press('Escape');
+    // Datei markieren und in den Unterordner verschieben
+    await page.getByLabel('Rechnung-Dezember.txt auswählen').check();
+    await page.getByLabel('Verschieben nach').selectOption({ label: '\u00a0\u00a0└ Belege' });
+    await page.getByRole('button', { name: 'Verschieben', exact: true }).click();
+    await page.getByRole('link', { name: /Belege/ }).first().waitFor();
+    // ZIP des Ordners enthält die Unterordner-Struktur
+    const folderId = new URL(page.url()).searchParams.get('ordner');
+    const z = await page.request.get(B + '/api/dokumente/zip?ordner=' + folderId);
+    const buf = await z.body();
+    if (z.status() !== 200 || !buf.includes(Buffer.from('Finanzen 2026/Belege/Rechnung-Dezember.txt'))) throw new Error('zip content wrong ' + z.status());
+    await page.screenshot({ path: `${S}/ordnerbaum.png` });
+  });
+  await step('contacts favourites + quick filter', async () => {
+    await page.goto(B + '/kontakte?ansicht=favoriten');
+    await page.getByText('Max Mustermann').waitFor();
+    if (await page.getByText('Erika Gabler').count()) throw new Error('non-favourite in favourites');
+    if (!(await page.locator('a[href="mailto:max@example.com"]').count())) throw new Error('mail button missing');
+    await page.goto(B + '/kontakte?ort=Kiel');
+    await page.getByRole('button', { name: 'Als Schnellfilter speichern' }).click();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('link', { name: 'Alle aus Kiel' }).waitFor();
+    await page.goto(B + '/kontakte');
+    await page.getByRole('link', { name: 'Alle aus Kiel' }).click();
+    await page.waitForURL(/ort=Kiel/);
+    if (await page.getByText('Erika Gabler').count()) throw new Error('quick filter not applied');
+  });
+  await step('calendar day view, monthly popup, minutes', async () => {
+    await page.goto(B + '/kalender/neu');
+    await page.fill('input[name=title]', 'Monatsrunde');
+    await page.getByLabel('Wiederholung', { exact: true }).selectOption('__monatlich__');
+    await page.getByRole('dialog').getByText('Am letzten Tag des Monats').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
+    if ((await page.locator('input[name=recurrence]').inputValue()) !== 'monatlich_letzter_tag') throw new Error('monthly variant not set');
+    await page.getByLabel('Kategorie').selectOption('praesenz');
+    await page.check('input[name=needsMinutes]');
+    await page.click('button[type=submit]');
+    await page.waitForURL(/kalender\?tag=/);
+    const day = new URL(page.url()).searchParams.get('tag');
+    await page.goto(B + '/kalender?ansicht=tag&tag=' + day);
+    await page.getByRole('link', { name: /Monatsrunde/ }).first().click();
+    await page.waitForURL(/kalender\/c/);
+    await page.getByText('Organisator').first().waitFor();
+    await page.getByRole('button', { name: 'Protokoll anlegen' }).click();
+    await page.waitForURL(/dokumente\/c.*bearbeiten/);
+    const text = await page.locator('textarea[name=content]').inputValue();
+    if (!text.includes('# Protokoll: Monatsrunde') || !text.includes('## Tagesordnung')) throw new Error('minutes template wrong');
+    await page.locator('textarea[name=content]').fill(text + '\nBeschluss: alles gut\n');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByText('Gespeichert.').waitFor();
+    await page.getByRole('link', { name: 'Zurück' }).click();
+    await page.waitForURL(/kalender\/c/);
+    await page.getByRole('link', { name: 'Protokoll öffnen' }).waitFor();
+    await page.goto(B + '/auswertungen?termine=oeffentlich');
+    await page.getByRole('link', { name: /Öffentlich/ }).waitFor();
   });
   await step('dashboard', async () => {
     await page.goto(B + '/');

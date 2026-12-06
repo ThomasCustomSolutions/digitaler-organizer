@@ -2,7 +2,7 @@ import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isBefore, startOfToday } from "date-fns";
-import { Star, CalendarDays, CheckSquare, Mail, Pencil } from "lucide-react";
+import { Star, CalendarDays, CheckSquare, Pencil } from "lucide-react";
 import { PersonDetails } from "@/components/person-details";
 import { firstNameOf } from "@/lib/person";
 import { db } from "@/lib/db";
@@ -16,6 +16,9 @@ import { statusLabel } from "@/lib/todo-labels";
 import { addDays } from "date-fns";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { toggleTeamFavorite } from "../../actions";
+import { DetailShell } from "@/components/detail-shell";
+import { ContactButtons } from "@/components/contact-buttons";
+import { backFrom } from "@/lib/back";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -23,10 +26,11 @@ export async function generateMetadata() {
 }
 
 /** Ein Nutzer der App als Kontakt, mit gemeinsamen Terminen und zugewiesenen Aufgaben. */
-export default async function TeamMemberPage({ params }: PageProps<"/kontakte/team/[id]">) {
+export default async function TeamMemberPage({ params, searchParams }: PageProps<"/kontakte/team/[id]">) {
   const tr = await getT();
   const user = await requirePermission("kontakte.sehen");
   const { id } = await params;
+  const backHref = backFrom((await searchParams).zurueck, "/kontakte?ansicht=team");
   const m = await getTeamMember(user, id);
   if (!m) notFound();
   const self = m.id === user.id;
@@ -66,7 +70,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
   const favorite = me?.favoriteTeam.includes(m.id) ?? false;
 
   return (
-    <div className="max-w-2xl">
+    <DetailShell backHref={backHref} className="max-w-2xl">
       <PageHeader
         title={tr("Team")}
         action={
@@ -81,11 +85,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
                 {favorite ? tr("Favorit") : tr("Als Favorit")}
               </button>
             </form>
-            {m.email && (
-              <a href={`mailto:${m.email}`} className={buttonClass("secondary", "sm")}>
-                <Mail className="size-4" /> {tr("E-Mail")}
-              </a>
-            )}
+            {!self && <ContactButtons email={m.email} phone={m.phone} mobile={m.mobile} both />}
             {!self && user.role === "admin" && (
               <Link href={`/admin/nutzer/${m.id}`} className={buttonClass("secondary", "sm")}>
                 <Pencil className="size-4" /> {tr("Profil bearbeiten")}</Link>
@@ -129,7 +129,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
             <ul className="divide-y divide-border">
               {events.map((e) => (
                 <li key={e.key}>
-                  <Link href={`/kalender/${e.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
+                  <Link href={`/kalender/${e.id}?zurueck=${encodeURIComponent(`/kontakte/team/${m.id}`)}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
                     <span className="w-28 shrink-0 text-sm text-muted">
                       {tr.relativeDay(e.start)}
                       {!e.allDay && `, ${tr.fmt(e.start, "HH:mm")}`}
@@ -174,6 +174,6 @@ export default async function TeamMemberPage({ params }: PageProps<"/kontakte/te
           </Card>
         )}
       </div>
-    </div>
+    </DetailShell>
   );
 }

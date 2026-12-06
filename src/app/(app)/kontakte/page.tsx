@@ -8,7 +8,9 @@ import { Badge, buttonClass, Card, EmptyState, PageHeader } from "@/components/u
 import { Avatar } from "@/components/user-menu";
 import { searchTeam } from "@/server/team";
 import { comparePersons, personSummary } from "@/lib/person";
-import { cn } from "@/components/ui";
+import { ContactButtons } from "@/components/contact-buttons";
+import { cleanParams, parseFilters } from "@/lib/contact-filters";
+import { ContactFilterBar } from "./filter-bar";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -18,21 +20,28 @@ export async function generateMetadata() {
 export default async function ContactsPage({ searchParams }: PageProps<"/kontakte">) {
   const tr = await getT();
   const user = await requirePermission("kontakte.sehen");
-  const { q, ansicht } = await searchParams;
-  const query = typeof q === "string" ? q.trim() : "";
-  // Ansicht: alle, nur Team (Nutzer der App) oder nur eigene/geteilte Kontakte
-  const view = ansicht === "team" || ansicht === "kontakte" ? ansicht : "alle";
+  const sp = await searchParams;
+  const params = cleanParams(sp);
+  const query = params.q ?? "";
+  // Ansicht: alle, Favoriten, nur Team (Nutzer der App) oder nur eigene/geteilte Kontakte
+  const view = params.ansicht === "team" || params.ansicht === "kontakte" || params.ansicht === "favoriten" ? params.ansicht : "alle";
+  const ort = params.ort ?? "";
+  const firma = params.firma ?? "";
+  const same = (a: string | null | undefined, b: string) => !b || (a ?? "").trim().toLowerCase() === b.toLowerCase();
 
   // Suche: jedes Wort muss in mindestens einem Feld vorkommen (Groß-/Kleinschreibung egal)
   const terms = query.split(/\s+/).filter(Boolean).slice(0, 5);
   const fields = ["firstName", "lastName", "company", "position", "email", "phone", "mobile", "street", "postalCode", "city", "notes"] as const;
-  const me = await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true } });
+  const me = await db.user.findUnique({ where: { id: user.id }, select: { favoriteTeam: true, contactFilters: true } });
   const favTeam = new Set(me?.favoriteTeam ?? []);
+  const saved = parseFilters(me?.contactFilters);
   // Favoriten zuerst, sonst alphabetisch nach Nachname, dann Vorname
-  const team = (view === "kontakte" ? [] : await searchTeam(user, terms)).sort(
-    (a, b) => Number(favTeam.has(b.id)) - Number(favTeam.has(a.id)) || comparePersons(a, b),
-  );
-  const contacts = view === "team" ? [] : await db.contact.findMany({
+  const allTeam = await searchTeam(user, terms);
+  const team = (view === "kontakte" ? [] : allTeam)
+    .filter((m) => view !== "favoriten" || favTeam.has(m.id))
+    .filter((m) => same(m.city, ort) && same(m.company, firma))
+    .sort((a, b) => Number(favTeam.has(b.id)) - Number(favTeam.has(a.id)) || comparePersons(a, b));
+  const allContacts = await db.contact.findMany({
     where: {
       AND: [
         canSee(user, "kontakte"),
@@ -43,6 +52,15 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
     },
     include: { owner: { select: { name: true } } },
   });
+  const contacts =
+    view === "team"
+      ? []
+      : allContacts.filter((c) => (view !== "favoriten" || c.favorite) && same(c.city, ort) && same(c.company, firma));
+  // Auswahl für die Filter Ort und Firma (aus allen sichtbaren Einträgen)
+  const distinct = (vals: (string | null | undefined)[]) =>
+    [...new Map(vals.filter((v): v is string => !!v?.trim()).map((v) => [v.trim().toLowerCase(), v.trim()])).values()].sort((a, b) => a.localeCompare(b, "de"));
+  const cities = distinct([...allContacts.map((c) => c.city), ...allTeam.map((m) => m.city), ort]);
+  const companies = distinct([...allContacts.map((c) => c.company), ...allTeam.map((m) => m.company), firma]);
   // Sortierung in JS statt in der Datenbank, damit Umlaute und Groß-/Kleinschreibung stimmen
   contacts.sort((a, b) => Number(b.favorite) - Number(a.favorite) || comparePersons(a, b));
 
@@ -60,32 +78,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
       />
 
 
-      <div className="mb-5 flex gap-2">
-        {(
-          [
-            ["alle", tr("Alle")],
-            ["team", tr("Team")],
-            ["kontakte", tr("Kontakte")],
-          ] as const
-        ).map(([key, label]) => {
-          const params = new URLSearchParams();
-          if (query) params.set("q", query);
-          if (key !== "alle") params.set("ansicht", key);
-          const qs = params.toString();
-          return (
-            <Link
-              key={key}
-              href={`/kontakte${qs ? `?${qs}` : ""}`}
-              className={cn(
-                "rounded-full px-3 py-1 text-sm font-medium",
-                view === key ? "bg-accent text-accent-text" : "bg-surface-2 text-muted hover:text-text",
-              )}
-            >
-              {label}
-            </Link>
-          );
-        })}
-      </div>
+      <ContactFilterBar params={params} saved={saved} cities={cities} companies={companies} />
 
       {team.length > 0 && (
         <Card className="mb-5">
@@ -94,8 +87,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
           </h2>
           <ul className="divide-y divide-border">
             {team.map((m) => (
-              <li key={m.id}>
-                <Link prefetch={false} href={`/kontakte/team/${m.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+              <li key={m.id} className="flex items-center hover:bg-surface-2">
+                <Link prefetch={false} href={`/kontakte/team/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4">
                   <Avatar name={m.name} className="size-10 text-sm" />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate font-medium">
@@ -109,6 +102,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                   </div>
                   <Badge tone="accent" className="hidden sm:inline-flex">{tr("Team")}</Badge>
                 </Link>
+                <ContactButtons email={m.id === user.id ? null : m.email} phone={m.id === user.id ? null : m.phone} mobile={m.id === user.id ? null : m.mobile} size="sm" className="px-3 sm:px-4" />
               </li>
             ))}
           </ul>
@@ -119,16 +113,22 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
         {contacts.length === 0 ? (
           <EmptyState
             icon={<Users className="size-8" />}
-            title={query ? tr("Nichts gefunden") : tr("Noch keine Kontakte")}
-            text={query ? tr("Versuche einen anderen Suchbegriff.") : tr("Lege deinen ersten Kontakt an.")}
+            title={query || ort || firma || view === "favoriten" ? tr("Nichts gefunden") : tr("Noch keine Kontakte")}
+            text={
+              view === "favoriten" && !query && !ort && !firma
+                ? tr("Markiere Kontakte mit dem Stern als Favorit, dann erscheinen sie hier.")
+                : query || ort || firma
+                  ? tr("Versuche einen anderen Suchbegriff oder Filter.")
+                  : tr("Lege deinen ersten Kontakt an.")
+            }
           />
         ) : (
           <ul className="divide-y divide-border">
             {contacts.map((c) => {
               const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
               return (
-                <li key={c.id}>
-                  <Link prefetch={false} href={`/kontakte/${c.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                <li key={c.id} className="flex items-center hover:bg-surface-2">
+                  <Link prefetch={false} href={`/kontakte/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4">
                     <Avatar name={name} className="size-10 text-sm" />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 truncate font-medium">
@@ -141,6 +141,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                     </div>
                     {c.ownerId !== user.id && <Badge className="hidden sm:inline-flex">{tr("von {name}", { name: c.owner.name })}</Badge>}
                   </Link>
+                  <ContactButtons email={c.email} phone={c.phone} mobile={c.mobile} size="sm" className="px-3 sm:px-4" />
                 </li>
               );
             })}

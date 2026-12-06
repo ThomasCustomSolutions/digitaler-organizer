@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { isCategory } from "@/lib/categories";
+import { normalizeCategory } from "@/lib/categories";
 import { defaultSeriesEnd, isRecurrence, nextReminderAt } from "@/lib/recurrence";
 
 /**
@@ -97,7 +97,7 @@ export const eventSchema = z
       description: d.description || null,
       location: d.location || null,
       allDay: d.allDay,
-      category: isCategory(d.category) ? d.category : null,
+      category: normalizeCategory(d.category),
       meetingUrl: d.meetingUrl || null,
       needsMinutes: d.needsMinutes,
       roomId: d.roomId || null,

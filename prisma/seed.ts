@@ -99,7 +99,16 @@ async function main() {
     await db.document.create({
       data: {
         name: d.name,
-        folder: d.folder,
+        folderId: await (async () => {
+          let parentId: string | null = null;
+          for (const name of d.folder.split("/")) {
+            const f: { id: string } =
+              (await db.folder.findFirst({ where: { ownerId: admin.id, parentId, name } })) ??
+              (await db.folder.create({ data: { name, parentId, ownerId: admin.id } }));
+            parentId = f.id;
+          }
+          return parentId;
+        })(),
         tags: d.tags,
         mimeType: "text/plain",
         size: data.byteLength,

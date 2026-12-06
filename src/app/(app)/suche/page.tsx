@@ -1,6 +1,7 @@
 import { personSummary } from "@/lib/person";
 import { getT } from "@/server/i18n";
 import Link from "next/link";
+import { ContactButtons } from "@/components/contact-buttons";
 import { CalendarDays, CheckSquare, FileText, Repeat, UserRound, Users } from "lucide-react";
 import { SEARCH_AREAS, type SearchArea } from "@/lib/search-areas";
 import { requireUser } from "@/lib/session";
@@ -71,7 +72,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
           "kontakte",
           <Section key="m" title={tr("Team")} icon={<Users className="size-4 text-accent" />} count={r.team.length}>
             {r.team.map((m) => (
-              <Row key={m.id} href={`/kontakte/team/${m.id}`} title={m.name}>
+              <Row key={m.id} href={`/kontakte/team/${m.id}`} title={m.name} actions={m.id !== user.id && <ContactButtons email={m.email} phone={m.phone} mobile={m.mobile} size="sm" />}>
                 {personSummary(m) || tr("Teammitglied")}
               </Row>
             ))}
@@ -81,7 +82,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
           "kontakte",
           <Section key="c" title={tr("Kontakte")} icon={<UserRound className="size-4 text-accent" />} count={r.contacts.length}>
             {r.contacts.map((c) => (
-              <Row key={c.id} href={`/kontakte/${c.id}`} title={`${c.firstName} ${c.lastName}`.trim()}>
+              <Row key={c.id} href={`/kontakte/${c.id}`} title={`${c.firstName} ${c.lastName}`.trim()} actions={<ContactButtons email={c.email} phone={c.phone} mobile={c.mobile} size="sm" />}>
                 {[c.company, c.email, c.mobile ?? c.phone, c.city].filter(Boolean).join(" · ")}
               </Row>
             ))}
@@ -92,7 +93,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
           <Section key="d" title={tr("Dokumente")} icon={<FileText className="size-4 text-accent" />} count={r.documents.length}>
             {r.documents.map((d) => (
               <Row key={d.id} href={`/dokumente/${d.id}`} title={d.name}>
-                {d.isTemplate ? tr("Vorlage") : d.folder || tr("Ohne Ordner")}
+                {d.isTemplate ? tr("Vorlage") : d.folder?.name || tr("Meine Ablage")}
                 {d.tags.length > 0 && ` · ${d.tags.map((t) => `#${t}`).join(" ")}`}
               </Row>
             ))}
@@ -149,16 +150,17 @@ function Section({
   );
 }
 
-function Row({ href, title, badge, children }: { href: string; title: string; badge?: string; children?: ReactNode }) {
+function Row({ href, title, badge, children, actions }: { href: string; title: string; badge?: string; children?: ReactNode; actions?: ReactNode }) {
   return (
-    <li>
-      <Link prefetch={false} href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+    <li className="flex items-center hover:bg-surface-2">
+      <Link prefetch={false} href={href} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-4">
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{title}</p>
           {children && <p className="truncate text-xs text-muted">{children}</p>}
         </div>
         {badge && <Badge>{badge}</Badge>}
       </Link>
+      {actions && <div className="pr-4">{actions}</div>}
     </li>
   );
 }

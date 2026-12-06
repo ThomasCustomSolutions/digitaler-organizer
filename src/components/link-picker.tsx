@@ -2,11 +2,26 @@
 
 import { useT } from "@/components/i18n-provider";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { FolderTree, Mail, Phone, Plus, X } from "lucide-react";
+import { DocumentBrowser } from "@/components/document-browser";
 import { Input } from "@/components/ui";
 
-export type LinkOption = { id: string; label: string; sub?: string | null; search?: string };
+export type LinkOption = {
+  id: string;
+  label: string;
+  sub?: string | null;
+  search?: string;
+  /** Dokumente: Ordnerpfad ("" = oberste Ebene, null = Vorlage) für die Ordner-Ansicht */
+  path?: string | null;
+  /** Dokumente: Besitzer (eigene vs. geteilte) */
+  group?: string;
+  groupName?: string;
+  /** Kontakte: für die Knöpfe Mail und Anrufen */
+  email?: string | null;
+  phone?: string | null;
+};
 
 /**
  * Mehrfachauswahl mit Suchfeld, z. B. Kontakte oder Dokumente an einem Termin.
@@ -23,6 +38,7 @@ export function LinkPicker({
   CreateDialog,
   createLabel = "Neu anlegen",
   createHint,
+  browse = false,
 }: {
   name: string;
   options: LinkOption[];
@@ -35,8 +51,12 @@ export function LinkPicker({
   CreateDialog?: React.ComponentType<{ query: string; onCreated: (o: LinkOption) => void; onClose: () => void }>;
   createLabel?: string;
   createHint?: string;
+  /** Dokumente: zusätzlich „Aus Ordnern wählen“ (Baumansicht) */
+  browse?: boolean;
 }) {
   const tr = useT();
+  const pathname = usePathname();
+  const [browsing, setBrowsing] = useState(false);
   const [selected, setSelected] = useState(initial);
   const [extra, setExtra] = useState<LinkOption[]>([]);
   const [query, setQuery] = useState("");
@@ -77,12 +97,22 @@ export function LinkPicker({
               className="flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-1 pl-2.5 text-sm text-accent"
             >
               <Link
-                href={`${hrefBase}/${s.id}`}
+                href={`${hrefBase}/${s.id}?zurueck=${encodeURIComponent(pathname)}`}
                 className="max-w-56 truncate hover:underline"
                 title={s.sub ?? undefined}
               >
                 {s.label}
               </Link>
+              {s.email && (
+                <a href={`mailto:${s.email}`} className="grid size-5 place-items-center rounded-full hover:bg-accent hover:text-accent-text" title={tr("E-Mail an {email}", { email: s.email })} aria-label={tr("E-Mail an {email}", { email: s.email })}>
+                  <Mail className="size-3" />
+                </a>
+              )}
+              {s.phone && (
+                <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="grid size-5 place-items-center rounded-full hover:bg-accent hover:text-accent-text" title={tr("Anrufen: {phone}", { phone: s.phone })} aria-label={tr("Anrufen: {phone}", { phone: s.phone })}>
+                  <Phone className="size-3" />
+                </a>
+              )}
               {!readOnly && (
                 <button
                   type="button"
@@ -169,6 +199,17 @@ export function LinkPicker({
           )}
         </div>
       )}
+      {!readOnly && (browse || CreateDialog) && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+      {!readOnly && browse && (
+        <button
+          type="button"
+          onClick={() => setBrowsing(true)}
+          className="inline-flex w-fit items-center gap-1.5 text-sm text-accent hover:underline"
+        >
+          <FolderTree className="size-4" /> {tr("Aus Ordnern wählen")}
+        </button>
+      )}
       {!readOnly && CreateDialog && (
         <button
           type="button"
@@ -177,6 +218,16 @@ export function LinkPicker({
         >
           <Plus className="size-4" /> {tr(createHint ?? createLabel)}
         </button>
+      )}
+        </div>
+      )}
+      {browsing && (
+        <DocumentBrowser
+          options={[...extra, ...options]}
+          chosen={chosen}
+          onPick={(list) => setSelected((s) => [...s, ...list.filter((o) => !s.some((x) => x.id === o.id))])}
+          onClose={() => setBrowsing(false)}
+        />
       )}
       {creating && CreateDialog && (
         <CreateDialog query={query} onCreated={created} onClose={() => setCreating(false)} />

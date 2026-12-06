@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { can, requireUser } from "@/lib/session";
 import { roomBookings } from "@/server/rooms";
 import { Card, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
+import { DetailShell } from "@/components/detail-shell";
 import { ConfirmButton } from "@/components/confirm-button";
 import { RoomForm } from "./room-form";
 import { deleteRoom } from "./actions";
@@ -44,14 +45,10 @@ export default async function RoomsPage({ searchParams }: PageProps<"/kalender/r
   };
 
   return (
-    <>
+    <DetailShell backHref="/kalender" backLabel={tr("Kalender")}>
       <PageHeader
         title={tr("Räume")}
         description={tr("Belegung pro Tag. Beim Termin schlägt der Kalender freie Räume vor.")}
-        action={
-          <Link href="/kalender" className={buttonClass("secondary", "sm")}>
-            {tr("Kalender")}</Link>
-        }
       />
       {isAdmin && (
         <div className="mb-6">
@@ -167,6 +164,6 @@ export default async function RoomsPage({ searchParams }: PageProps<"/kalender/r
           </ul>
         )}
       </Card>
-    </>
+    </DetailShell>
   );
 }

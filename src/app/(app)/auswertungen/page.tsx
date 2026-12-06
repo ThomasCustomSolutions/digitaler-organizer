@@ -2,7 +2,8 @@ import { getT } from "@/server/i18n";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { requireUser } from "@/lib/session";
-import { adminStats, isPeriod, PERIODS, userStats, type PeriodKey } from "@/server/stats";
+import { adminStats, EVENT_FILTERS, isPeriod, parseEventFilter, PERIODS, userStats, type PeriodKey } from "@/server/stats";
+import { Crown, Globe, UserCheck } from "lucide-react";
 import { BarChart, LineChart } from "@/components/charts";
 import { Card, PageHeader, cn } from "@/components/ui";
 
@@ -17,7 +18,17 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
   const sp = await searchParams;
   const period: PeriodKey = isPeriod(sp.zeitraum) ? sp.zeitraum : "90";
   const isAdmin = user.role === "admin";
-  const [s, a] = await Promise.all([userStats(user, period), isAdmin ? adminStats(period) : null]);
+  const filter = parseEventFilter(sp.termine);
+  const [s, a] = await Promise.all([userStats(user, period, filter), isAdmin ? adminStats(period) : null]);
+  // Link zum Umschalten eines Filters (mindestens einer bleibt an)
+  const toggleHref = (k: string) => {
+    const next = new Set(filter);
+    if (next.has(k as never)) next.delete(k as never);
+    else next.add(k as never);
+    const v = [...next].join(",");
+    return `/auswertungen?zeitraum=${period}${v ? `&termine=${v}` : ""}`;
+  };
+  const filterIcon = { meine: Crown, teilnehmer: UserCheck, oeffentlich: Globe } as const;
   const per = s.bucket === "day" ? tr("pro Tag") : tr("pro Woche");
 
   return (
@@ -30,7 +41,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
             {(Object.keys(PERIODS) as PeriodKey[]).map((k) => (
               <Link
                 key={k}
-                href={`/auswertungen?zeitraum=${k}`}
+                href={`/auswertungen?zeitraum=${k}&termine=${[...filter].join(",")}`}
                 aria-current={k === period ? "page" : undefined}
                 className={cn(
                   "rounded-md px-2.5 py-1 text-sm",
@@ -43,6 +54,32 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
           </nav>
         }
       />
+
+      {/* Filter für die Termin-Auswertungen */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted">{tr("Termine:")}</span>
+        {EVENT_FILTERS.map((f) => {
+          const on = filter.has(f.key);
+          const Icon = filterIcon[f.key];
+          const last = on && filter.size === 1;
+          return (
+            <Link
+              key={f.key}
+              href={last ? "#" : toggleHref(f.key)}
+              aria-pressed={on}
+              aria-disabled={last || undefined}
+              title={last ? tr("Mindestens ein Filter bleibt aktiv") : undefined}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition",
+                on ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-muted hover:text-text",
+                last && "cursor-default",
+              )}
+            >
+              <Icon className="size-3.5" /> {tr(f.label)}
+            </Link>
+          );
+        })}
+      </div>
 
       {/* Kennzahlen */}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -79,7 +116,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
             </Section>
           </>
         )}
-        <Section title={tr("Termine {per}", { per })} hint={tr("Eigene und eingeladene Termine bis Ende heute, Serien einzeln gezählt")}>
+        <Section title={tr("Termine {per}", { per })} hint={tr("Gewählte Termine bis Ende heute, Serien einzeln gezählt")}>
           <LineChart labels={s.labels} longLabels={s.longLabels} series={[{ label: tr("Termine"), values: s.events.flow }]} height={180} />
         </Section>
         <Section title={tr("Termine pro Wochentag")} hint={tr("Im gewählten Zeitraum, Serien einzeln gezählt")}>

@@ -1,14 +1,15 @@
 import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { subDays } from "date-fns";
-import { Check, FileText, RotateCcw } from "lucide-react";
+import { Check, FilePlus2, FileText, RotateCcw } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requireUser } from "@/lib/session";
 import { canEdit, canSeeEvent } from "@/server/access";
 import { notHidden } from "@/server/hidden-events";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { Badge, Button, Card, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
-import { setMinutesDone } from "../actions";
+import { createMinutesDocument, setMinutesDone } from "../actions";
+import { DetailShell } from "@/components/detail-shell";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -38,6 +39,7 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
       : [],
   ]);
   const canToggle = new Set(editable.map((e) => e.id));
+  const canCreateDoc = can(user, "dokumente.anlegen");
   const rows = expandEvents(events, from, now)
     .filter((o) => o.end <= now)
     .map((o) => {
@@ -52,14 +54,10 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
     cn("rounded-md px-2.5 py-1 text-xs font-medium", active ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text");
 
   return (
-    <>
+    <DetailShell backHref="/kalender" backLabel={tr("Kalender")}>
       <PageHeader
         title={tr("Meeting-Protokolle")}
         description={tr("Vergangene Meetings mit „Protokoll nötig“. {open} {v1}.", { open, v1: open === 1 ? tr("Protokoll fehlt") : tr("Protokolle fehlen") })}
-        action={
-          <Link href="/kalender" className={buttonClass("secondary", "sm")}>
-            {tr("Kalender")}</Link>
-        }
       />
       <div className="mb-4 flex flex-wrap gap-2">
         <nav className="flex gap-1 rounded-lg bg-surface-2 p-0.5" aria-label={tr("Status")}>
@@ -91,7 +89,7 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
               <li key={r.key} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="w-28 shrink-0 text-sm text-muted">{tr.fmt(r.start, "EEE d.M.yy")}</div>
                 <div className="min-w-0 flex-1">
-                  <Link prefetch={false} href={`/kalender/${r.id}`} className="font-medium hover:underline">
+                  <Link prefetch={false} href={`/kalender/${r.id}?am=${encodeURIComponent(r.start.toISOString())}&zurueck=${encodeURIComponent("/kalender/protokolle")}`} className="font-medium hover:underline">
                     {r.title}
                   </Link>
                   <p className="text-xs text-muted">
@@ -102,6 +100,19 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
                   </p>
                 </div>
                 {r.done ? <Badge tone="success">{tr("Protokoll da")}</Badge> : <Badge tone="warning">{tr("Protokoll fehlt")}</Badge>}
+                {r.done?.documentId ? (
+                  <Link href={`/dokumente/${r.done.documentId}?zurueck=${encodeURIComponent("/kalender/protokolle")}`} className={buttonClass("secondary", "sm")}>
+                    <FileText className="size-4" /> {tr("Öffnen")}
+                  </Link>
+                ) : (
+                  canCreateDoc && (
+                    <form action={createMinutesDocument.bind(null, r.id, r.start.toISOString())}>
+                      <Button type="submit" variant="secondary" size="sm">
+                        <FilePlus2 className="size-4" /> {tr("Protokoll anlegen")}
+                      </Button>
+                    </form>
+                  )
+                )}
                 {canToggle.has(r.id) && (
                   <form action={setMinutesDone.bind(null, r.id, r.start.toISOString(), !r.done)}>
                     <Button type="submit" variant={r.done ? "ghost" : "secondary"} size="sm">
@@ -115,6 +126,6 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
           </ul>
         )}
       </Card>
-    </>
+    </DetailShell>
   );
 }

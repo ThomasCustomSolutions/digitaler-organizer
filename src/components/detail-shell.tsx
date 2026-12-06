@@ -1,20 +1,25 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * Rahmen für Detailansichten (Aufgabe, Termin): ein Klick neben den Inhalt oder
- * die Escape-Taste führt zurück zur Übersicht. Bei ungespeicherten Änderungen
- * wird vorher nachgefragt.
+ * Rahmen für alle Detailansichten (Termin, Aufgabe, Kontakt, Dokument, …): oben ein
+ * Knopf „Zurück“, außerdem führen ein Klick neben den Inhalt und die Escape-Taste
+ * zurück. Bei ungespeicherten Änderungen wird vorher nachgefragt.
  */
 export function DetailShell({
   backHref,
+  backLabel,
   className,
   children,
 }: {
   backHref: string;
+  /** Beschriftung des Zurück-Knopfs, Standard „Zurück“ */
+  backLabel?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -76,6 +81,15 @@ export function DetailShell({
 
   return (
     <div ref={ref} className={className}>
+      <Link
+        href={backHref}
+        onClick={(e) => {
+          if (dirty.current && !window.confirm(tr("Ungespeicherte Änderungen verwerfen?"))) e.preventDefault();
+        }}
+        className="-ml-2 mb-2 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-muted hover:bg-surface-2 hover:text-text"
+      >
+        <ArrowLeft className="size-4" /> {backLabel ?? tr("Zurück")}
+      </Link>
       {children}
     </div>
   );

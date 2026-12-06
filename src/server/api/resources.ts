@@ -8,7 +8,8 @@ import { checkFiles } from "@/lib/file-types";
 import { canDelete, canEdit, canSee, canSeeDocument, canSeeEvent, permissionOf } from "@/server/access";
 import { logActivity } from "@/server/activity";
 import { linksFromForm } from "@/server/event-links";
-import { deleteWhere, editWhere, eventParticipants, grantAttachmentAccess, normalizeFolder, saveUpload } from "@/server/documents";
+import { deleteWhere, editWhere, eventParticipants, grantAttachmentAccess, saveUpload } from "@/server/documents";
+import { ensureFolderPath, folderPaths, siblingNamed, splitPath } from "@/server/folders";
 import { checkRoom, roomBookings } from "@/server/rooms";
 import { storage } from "@/server/storage";
 import { moveListToTrash } from "@/server/todo-trash";
@@ -16,7 +17,6 @@ import { contactSchema, eventSchema, parseTags, priorityEnum, roomSchema, status
 import { ApiError, requirePerm, type ApiCtx } from "./core";
 import {
   contactLabel,
-  existingFolderName,
   findContactDuplicate,
   findListDuplicate,
   findRoomDuplicate,
@@ -289,6 +289,7 @@ const eventJson = (ctx: ApiCtx, e: EventRec): Row => ({
   contactIds: e.contacts.map((c) => c.id),
   documentIds: e.documents.map((d) => d.id),
   ownerName: e.owner.name,
+  role: e.ownerId === ctx.actor.id ? "organizer" : e.shares.some((s) => s.userId === ctx.actor.id) ? "participant" : null,
   access: e.isPublic && e.ownerId !== ctx.actor.id && !e.shares.some((s) => s.userId === ctx.actor.id) && !ctx.actor.perms.has("kalender.alle")
     ? "read"
     : permissionOf(e, ctx.actor, "kalender"),
@@ -347,13 +348,14 @@ const events: Resource = {
     { name: "recurrence", type: "string", enum: RECURRENCES.map((r) => r.value).filter(Boolean), description: "Wiederholung" },
     { name: "recurrenceUntil", type: "string", format: "date", description: "Letzter Tag der Serie (Standard: nach einem Jahr)" },
     { name: "reminderMinutes", type: "integer", description: "Erinnerung in Minuten vor Beginn" },
-    { name: "category", type: "string", enum: CATEGORIES.map((c) => c.value), description: "Kategorie" },
+    { name: "category", type: "string", enum: CATEGORIES.map((c) => c.value), description: "Kategorie (online, kunde, praesenz, urlaub, privat). Frühere Werte vor_ort/intern werden zu praesenz, frei zu urlaub" },
     { name: "meetingUrl", type: "string", format: "uri", description: "Link zum Online-Meeting (https://…)" },
     { name: "needsMinutes", type: "boolean", description: "Protokoll nötig" },
     { name: "roomId", type: "string", description: "Raum (ID aus /raeume). Doppelbuchungen werden abgelehnt." },
     { name: "roomName", type: "string", readOnly: true, description: "Name des Raums" },
     { name: "contactIds", type: "array", description: "Verknüpfte Kontakte (IDs)" },
     { name: "documentIds", type: "array", description: "Verknüpfte Dokumente (IDs)" },
+    { name: "role", type: "string", readOnly: true, enum: ["organizer", "participant"], description: "Deine Rolle: organizer = du hast den Termin angelegt, participant = du bist eingeladen (null = nur öffentlich sichtbar)" },
     OWNER,
     ACCESS,
     ...TIMES,
@@ -683,11 +685,12 @@ const todos: Resource = {
 
 const docInclude = { shares: shareSelect, owner: ownerSelect } as const;
 type DocRec = Awaited<ReturnType<typeof db.document.findFirstOrThrow<{ include: typeof docInclude }>>>;
-const docJson = (ctx: ApiCtx, d: DocRec): Row => ({
+const docJson = (ctx: ApiCtx, d: DocRec, paths: Map<string, string>): Row => ({
   id: d.id,
   name: d.name,
   description: d.description,
-  folder: d.folder,
+  folder: d.folderId ? (paths.get(d.folderId) ?? "") : "",
+  folderId: d.folderId,
   tags: d.tags,
   isTemplate: d.isTemplate,
   mimeType: d.mimeType,
@@ -703,6 +706,19 @@ const docMeta = z.object({
   description: z.string().trim().max(2000).nullish(),
 });
 
+/** Filter ?folder=Pfad: Ordner im eigenen Baum (ohne Unterordner), leer = oberste Ebene. */
+async function folderFilter(ctx: ApiCtx, path: string) {
+  const parts = splitPath(path);
+  if (parts.length === 0) return { folderId: null, isTemplate: false, ownerId: ctx.actor.id };
+  let parentId: string | null = null;
+  for (const name of parts) {
+    const f = await siblingNamed(ctx.actor.id, parentId, name);
+    if (!f) return { id: "__kein_ordner__" };
+    parentId = f.id;
+  }
+  return { folderId: parentId, isTemplate: false };
+}
+
 const documents: Resource = {
   key: "dokumente",
   area: "dokumente",
@@ -714,7 +730,8 @@ const documents: Resource = {
     ID,
     { name: "name", type: "string", required: true, description: "Dateiname" },
     { name: "description", type: "string", description: "Beschreibung" },
-    { name: "folder", type: "string", description: "Ordner (eine Ebene)" },
+    { name: "folder", type: "string", description: "Ordner-Pfad im Baum des Besitzers, Ebenen mit / getrennt, z. B. „Finanzen/Steuern 2026“. Fehlende Ordner werden angelegt. Leer = oberste Ebene" },
+    { name: "folderId", type: "string", readOnly: true, description: "ID des Ordners (null = oberste Ebene)" },
     { name: "tags", type: "array", description: "Schlagworte" },
     { name: "isTemplate", type: "boolean", readOnly: true, description: "Zentrale Vorlage" },
     { name: "mimeType", type: "string", readOnly: true, description: "Dateityp" },
@@ -724,27 +741,28 @@ const documents: Resource = {
     ACCESS,
     ...TIMES,
   ],
-  filters: [Q, { name: "folder", description: "Nur dieser Ordner" }, { name: "tag", description: "Nur mit diesem Schlagwort" }, { name: "templates", description: "true = nur Vorlagen" }],
+  filters: [Q, { name: "folder", description: "Nur dieser Ordner (Pfad im eigenen Baum, z. B. Finanzen/Steuern; leer = oberste Ebene), ohne Unterordner" }, { name: "tag", description: "Nur mit diesem Schlagwort" }, { name: "templates", description: "true = nur Vorlagen" }],
   async list(ctx, q, page) {
     const s = search(q);
     const where = {
       AND: [
         canSeeDocument(ctx.actor),
         s ? { OR: [{ name: contains(s) }, { description: contains(s) }, { tags: { has: s.toLowerCase() } }] } : {},
-        q.has("folder") ? { folder: q.get("folder")!, isTemplate: false } : {},
+        q.has("folder") ? await folderFilter(ctx, q.get("folder")!) : {},
         q.get("tag") ? { tags: { has: q.get("tag")!.toLowerCase() } } : {},
         q.get("templates") === "true" ? { isTemplate: true } : {},
       ],
     };
     const [items, total] = await Promise.all([
-      db.document.findMany({ where, include: docInclude, orderBy: [{ folder: "asc" }, { name: "asc" }], ...page }),
+      db.document.findMany({ where, include: docInclude, orderBy: [{ folderId: "asc" }, { name: "asc" }], ...page }),
       db.document.count({ where }),
     ]);
-    return { items: items.map((d) => docJson(ctx, d)), total };
+    const paths = await folderPaths(items.map((d) => d.folderId));
+    return { items: items.map((d) => docJson(ctx, d, paths)), total };
   },
   async get(ctx, id) {
     const d = await db.document.findFirst({ where: { AND: [{ id }, canSeeDocument(ctx.actor)] }, include: docInclude });
-    return d ? docJson(ctx, d) : null;
+    return d ? docJson(ctx, d, await folderPaths([d.folderId])) : null;
   },
   async create(ctx) {
     throw new ApiError(415, "upload_required", ctx.tr("Neue Dokumente bitte als Datei hochladen (multipart/form-data, Feld „files“)."));
@@ -757,13 +775,17 @@ const documents: Resource = {
     const meta = docMeta.safeParse(merged);
     if (!meta.success) zodFail(ctx, meta.error);
     const docOwner = await db.document.findUnique({ where: { id }, select: { ownerId: true } });
-    const folder = await existingFolderName(docOwner?.ownerId ?? ctx.actor.id, normalizeFolder(merged.folder));
+    // Ordner nur ändern, wenn er mitgeschickt wurde und sich der Pfad ändert (legt fehlende Ebenen an)
+    const folderChanged = "folder" in input && String(input.folder ?? "") !== current!.folder;
+    const editable = await db.document.count({ where: { AND: [{ id }, editWhere(ctx.actor)] } });
+    if (editable === 0) throw new ApiError(403, "forbidden", ctx.tr("Keine Berechtigung."));
+    const folderId = folderChanged && !current!.isTemplate ? await ensureFolderPath(docOwner!.ownerId, input.folder) : undefined;
     const res = await db.document.updateMany({
       where: { AND: [{ id }, editWhere(ctx.actor)] },
       data: {
         name: meta.data.name,
         description: meta.data.description || null,
-        ...(!current!.isTemplate && { folder }),
+        ...(folderId !== undefined && { folderId }),
         tags: parseTags(Array.isArray(merged.tags) ? merged.tags.join(",") : merged.tags),
       },
     });
@@ -788,10 +810,10 @@ export async function uploadDocuments(ctx: ApiCtx, form: FormData) {
   if (files.length > 50) throw new ApiError(422, "validation", ctx.tr("Höchstens {n} Dateien auf einmal.", { n: 50 }), "files");
   const err = checkFiles(files, ctx.tr);
   if (err) throw new ApiError(422, "validation", err, "files");
-  const folder = normalizeFolder(form.get("folder"));
+  const folderId = await ensureFolderPath(ctx.actor.id, form.get("folder"));
   const tags = parseTags(form.get("tags"));
   const out: Row[] = [];
-  for (const f of files) out.push((await documents.get(ctx, (await saveUpload(ctx.actor, f, { folder, tags })).id))!);
+  for (const f of files) out.push((await documents.get(ctx, (await saveUpload(ctx.actor, f, { folderId, tags })).id))!);
   return out;
 }
 

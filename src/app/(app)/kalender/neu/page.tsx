@@ -6,6 +6,7 @@ import { linkOptions } from "@/server/event-links";
 import { PageHeader } from "@/components/ui";
 import { EventForm } from "../event-form";
 import { createEvent } from "../actions";
+import { DetailShell } from "@/components/detail-shell";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -41,7 +42,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
         : null;
   const end = addHours(start, 1);
   return (
-    <div className="max-w-2xl">
+    <DetailShell backHref={origin ?? `/kalender?tag=${day}`} className="max-w-2xl">
       <PageHeader title={tr("Neuer Termin")} />
       <EventForm
         action={createEvent}
@@ -73,6 +74,6 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
           roomId: typeof raum === "string" ? raum : "",
         }}
       />
-    </div>
+    </DetailShell>
   );
 }
