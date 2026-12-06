@@ -34,6 +34,7 @@ export const ACTIONS = {
   api_schluessel: "API-Schlüssel angelegt",
   api_widerrufen: "API-Schlüssel widerrufen",
   bereinigt: "Konten samt Spuren entfernt",
+  protokoll_bereinigt: "Protokolleinträge gelöscht",
 } as const;
 export type Action = keyof typeof ACTIONS;
 

@@ -526,6 +526,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       points: [
         "Filter nach Nutzer und Bereich, Suche nach Titel oder Name.",
         "Mit „Neuere“ und „Ältere“ blätterst du.",
+        "Einträge per Haken markieren und „Markierte löschen“, oder nach Suche/Filter „Alle Treffer löschen“. Gespeichert wird dabei nur die Anzahl, keine Titel.",
         "Einträge werden nach einer festen Frist automatisch gelöscht.",
       ],
     },
@@ -535,6 +536,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       points: [
         "Filter by user and area, search by title or name.",
         "Use “Newer” and “Older” to page through.",
+        "Tick entries and click “Delete selected”, or after searching/filtering “Delete all matches”. Only the number is logged, no titles.",
         "Entries are deleted automatically after a fixed period.",
       ],
     },

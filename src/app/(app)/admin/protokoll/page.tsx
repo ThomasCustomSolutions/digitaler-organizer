@@ -1,6 +1,9 @@
 import { getT } from "@/server/i18n";
 import Link from "next/link";
-import { History } from "lucide-react";
+import { History, Trash2 } from "lucide-react";
+import { ConfirmButton } from "@/components/confirm-button";
+import { deleteLogEntries } from "./actions";
+import { SelectToggle } from "./select-toggle";
 import { subDays } from "date-fns";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -49,6 +52,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
   const userId = typeof sp.nutzer === "string" && sp.nutzer ? sp.nutzer : null;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
   const page = Math.max(1, Number(sp.seite) || 1);
+  const deleted = typeof sp.geloescht === "string" ? Number(sp.geloescht) || 0 : null;
 
   // Alte Einträge aufräumen
   await db.activityLog.deleteMany({ where: { createdAt: { lt: subDays(new Date(), RETENTION_DAYS) } } });
@@ -114,6 +118,39 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
         <Button variant="secondary">{tr("Filtern")}</Button>
       </form>
 
+      {deleted !== null && (
+        <p className="mb-4 rounded-lg bg-success-soft px-3 py-2 text-sm text-success" role="status">
+          {tr("{n} Protokolleinträge gelöscht.", { n: deleted })}
+        </p>
+      )}
+      {entries.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <form id="log-auswahl" action={deleteLogEntries}>
+            <input type="hidden" name="zurueck" value={link(page)} />
+            <ConfirmButton confirm={tr("Markierte Protokolleinträge endgültig löschen?")} variant="danger" size="sm">
+              <Trash2 className="size-4" /> {tr("Markierte löschen")}
+            </ConfirmButton>
+          </form>
+          {(area || userId || q) && (
+            <form action={deleteLogEntries}>
+              <input type="hidden" name="alle" value="1" />
+              <input type="hidden" name="bereich" value={area ?? ""} />
+              <input type="hidden" name="nutzer" value={userId ?? ""} />
+              <input type="hidden" name="q" value={q} />
+              <input type="hidden" name="zurueck" value={link(1)} />
+              <ConfirmButton
+                confirm={tr("Alle {n} Treffer dieser Auswahl endgültig löschen?", { n: total })}
+                variant="danger"
+                size="sm"
+              >
+                <Trash2 className="size-4" /> {tr("Alle {n} Treffer löschen", { n: total })}
+              </ConfirmButton>
+            </form>
+          )}
+          <SelectToggle />
+        </div>
+      )}
+
       {entries.length === 0 ? (
         <Card>
           <EmptyState
@@ -137,6 +174,14 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
                   const href = targetHref(e.area, e.action, e.title, e.targetId);
                   return (
                     <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        name="id"
+                        value={e.id}
+                        form="log-auswahl"
+                        aria-label={tr("Eintrag markieren")}
+                        className="size-4 shrink-0 self-center"
+                      />
                       <span className="w-11 shrink-0 text-muted tabular-nums">{tr.fmt(e.createdAt, "HH:mm")}</span>
                       <span className="font-medium">
                         {e.userId ? (

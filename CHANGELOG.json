@@ -2,6 +2,15 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.28.0",
+      "date": "2026-12-07",
+      "title": { "de": "Protokoll aufräumen", "en": "Clean up the activity log" },
+      "items": [
+        { "de": "Aktivitätsprotokoll: Einträge per Haken markieren und löschen, oder nach Suche oder Filter alle Treffer auf einmal löschen.", "en": "Activity log: tick entries and delete them, or delete all matches of a search or filter at once." },
+        { "de": "Das Löschen wird nur als Anzahl vermerkt, die Titel der gelöschten Einträge tauchen nicht wieder auf.", "en": "Deleting is only recorded as a count, the titles of deleted entries do not reappear." }
+      ]
+    },
+    {
       "version": "1.27.0",
       "date": "2026-12-07",
       "title": { "de": "Konten bereinigen", "en": "Clean up accounts" },

@@ -1398,4 +1398,12 @@ export const en: Record<string, string> = {
   "{n} gespeicherte Auswertungen": "{n} saved reports",
   "{n} gespeicherte Filter": "{n} saved filters",
   "Konten samt Spuren entfernt": "accounts removed with traces",
+  "Alle auf dieser Seite markieren": "Select all on this page",
+  "Eintrag markieren": "Select entry",
+  "{n} Protokolleinträge gelöscht.": "{n} log entries deleted.",
+  "Markierte Protokolleinträge endgültig löschen?": "Permanently delete the selected log entries?",
+  "Markierte löschen": "Delete selected",
+  "Alle {n} Treffer dieser Auswahl endgültig löschen?": "Permanently delete all {n} matches of this selection?",
+  "Alle {n} Treffer löschen": "Delete all {n} matches",
+  "Protokolleinträge gelöscht": "log entries deleted",
 };
