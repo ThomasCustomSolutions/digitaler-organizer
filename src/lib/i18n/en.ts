@@ -1165,4 +1165,6 @@ export const en: Record<string, string> = {
   "{n} ausgewählt": "{n} selected",
   "Übernehmen": "Apply",
   "ändern": "change",
+  "Hilfe zu dieser Seite": "Help for this page",
+  "Hilfe: {title}": "Help: {title}",
 };

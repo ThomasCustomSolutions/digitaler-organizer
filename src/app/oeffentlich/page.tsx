@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { CalendarCheck, Globe, LogIn } from "lucide-react";
 import { db } from "@/lib/db";
 import { buttonClass } from "@/components/ui";
+import { HelpButton } from "@/components/help-button";
 import { calendarRange, MonthCalendar } from "@/components/month-calendar";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 
@@ -44,8 +45,11 @@ export default async function PublicCalendarPage({ searchParams }: PageProps<"/o
             <CalendarCheck className="size-4" />
           </span>
           {"Organizer"}</span>
-        <Link href="/login" className={buttonClass("secondary", "sm")}>
-          <LogIn className="size-4" /> {tr("Anmelden")}</Link>
+        <div className="flex items-center gap-2">
+          <HelpButton />
+          <Link href="/login" className={buttonClass("secondary", "sm")}>
+            <LogIn className="size-4" /> {tr("Anmelden")}</Link>
+        </div>
       </header>
       <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-10 md:px-8">
         <div className="mb-6">

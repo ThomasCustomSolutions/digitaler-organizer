@@ -1,0 +1,522 @@
+/**
+ * Texte für den Hilfe-Knopf (?) oben rechts. Je Seite ein kurzer Satz und ein paar
+ * Stichpunkte, auf Deutsch und Englisch. Die Datei wird erst geladen, wenn jemand
+ * die Hilfe öffnet, damit sie die Seiten nicht langsamer macht.
+ * Bei neuen Funktionen bitte hier mitpflegen.
+ */
+import type { HelpKey } from "@/lib/help";
+
+export type HelpText = { title: string; intro: string; points: string[] };
+
+export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
+  uebersicht: {
+    de: {
+      title: "Übersicht",
+      intro: "Deine Startseite: alles Wichtige für heute auf einen Blick.",
+      points: [
+        "„Dein Tag“, Wetter, nächste Termine, offene Aufgaben, Favoriten, zuletzt abgelegte Dokumente und Nachrichten.",
+        "Termine, die gerade laufen, zeigen „Jetzt“. Rot heißt: beginnt in weniger als 15 Minuten.",
+        "Die Kacheln „Offene“ und „Überfällige Aufgaben“ öffnen direkt die passende Aufgabenliste.",
+        "„Anpassen“: Bereiche ein- und ausblenden. „Anordnen“: Bereiche am Griff verschieben, Größe K/M/G wählen, rotes X blendet aus.",
+        "„Big Screen“ zeigt die Übersicht im Vollbild, z. B. für einen Bildschirm im Büro.",
+        "Die Seite aktualisiert sich jede Minute von selbst.",
+      ],
+    },
+    en: {
+      title: "Dashboard",
+      intro: "Your start page: everything important for today at a glance.",
+      points: [
+        "“Your day”, weather, upcoming events, open tasks, favourites, recently filed documents and news.",
+        "Events in progress show “Now”. Red means: starts in less than 15 minutes.",
+        "The “Open” and “Overdue tasks” tiles open the matching task list right away.",
+        "“Customize”: show or hide sections. “Arrange”: move sections by their handle, choose size S/M/L, the red X hides a section.",
+        "“Big screen” shows the dashboard full screen, e.g. for a screen in the office.",
+        "The page refreshes itself every minute.",
+      ],
+    },
+  },
+  kalender: {
+    de: {
+      title: "Kalender",
+      intro: "Hier siehst und planst du deine Termine.",
+      points: [
+        "Ansicht oben wählen: Tag, Woche, 2 bis 4 Wochen oder Monat. „Heute“ springt zurück, die Pfeile blättern.",
+        "In der Tagesansicht stehen die Uhrzeiten links. Klick auf eine Stunde legt dort einen Termin an, die rote Linie zeigt die aktuelle Zeit.",
+        "Farben zeigen die Kategorie (Online, Kunde, Präsenz, Urlaub, Privat). Krone = du organisierst, Haken = du nimmst teil.",
+        "Geburtstage deiner Kontakte und Kollegen erscheinen automatisch.",
+        "Ausgeblendete Termine lassen sich oben wieder anzeigen oder verbergen.",
+        "„Räume“ zeigt die Raumbelegung, „Protokolle“ die Meetings, für die noch ein Protokoll fehlt.",
+      ],
+    },
+    en: {
+      title: "Calendar",
+      intro: "This is where you see and plan your events.",
+      points: [
+        "Choose the view at the top: day, week, 2 to 4 weeks or month. “Today” jumps back, the arrows page through.",
+        "The day view shows the hours on the left. Click an hour to create an event there; the red line marks the current time.",
+        "Colours show the category (Online, Customer, In person, Holiday, Private). Crown = you organise it, check mark = you take part.",
+        "Birthdays of your contacts and colleagues appear automatically.",
+        "Hidden events can be shown or concealed again at the top.",
+        "“Rooms” shows room bookings, “Minutes” the meetings that still need minutes.",
+      ],
+    },
+  },
+  termin: {
+    de: {
+      title: "Termin",
+      intro: "Alle Angaben zu einem Termin, mit Beteiligten, Anhängen und Protokoll.",
+      points: [
+        "Unter „Beteiligte“ stehen Organisator und Teilnehmer, jeweils mit E-Mail- und Anruf-Knopf.",
+        "„Termin bearbeiten“ ändert den Termin, „Termin löschen“ entfernt ihn. Wer nur Leserechte hat, sieht die Angaben ohne Bearbeiten.",
+        "„Für mich ausblenden“ versteckt den Termin nur in deinem Kalender, für andere bleibt er.",
+        "Mit dem Export-Knopf übernimmst du den Termin in Google, Outlook oder als .ics-Datei.",
+        "Ist ein Protokoll nötig, legt „Protokoll anlegen“ ein vorausgefülltes Dokument an und öffnet es zum Schreiben.",
+        "„Zurück“, Escape oder Klick daneben führt zurück zum Kalender.",
+      ],
+    },
+    en: {
+      title: "Event",
+      intro: "All details of an event, with people involved, attachments and minutes.",
+      points: [
+        "“People involved” lists organiser and participants, each with an email and call button.",
+        "“Edit event” changes the event, “Delete event” removes it. With read-only access you see the details without editing.",
+        "“Hide for me” hides the event only in your calendar; others still see it.",
+        "Use the export button to add the event to Google, Outlook or as an .ics file.",
+        "If minutes are required, “Create minutes” creates a prefilled document and opens it for writing.",
+        "“Back”, Escape or clicking beside it returns to the calendar.",
+      ],
+    },
+  },
+  terminNeu: {
+    de: {
+      title: "Neuer Termin",
+      intro: "Hier legst du einen Termin an.",
+      points: [
+        "Titel, Beginn und Ende angeben. Das Ende wandert mit, wenn du den Beginn verschiebst. „Ganztägig“ für Termine ohne Uhrzeit.",
+        "Wiederholung wählen, z. B. täglich, werktags, wöchentlich oder „Monatlich …“ mit eigenem kleinen Fenster. Ohne Enddatum endet eine Serie nach einem Jahr.",
+        "Erinnerung als Push-Nachricht aufs Handy oder den PC, auch mit eigener Vorlaufzeit.",
+        "Kategorie, Ort, Raum (freie Räume werden vorgeschlagen) und ein Meeting-Link, z. B. für Teams.",
+        "Teilnehmer, Kontakte und Dokumente anhängen. „Öffentlich“ zeigt den Termin auch ohne Anmeldung.",
+        "Häkchen „Protokoll nötig“, wenn zu dem Meeting ein Protokoll geschrieben werden soll.",
+      ],
+    },
+    en: {
+      title: "New event",
+      intro: "This is where you create an event.",
+      points: [
+        "Enter title, start and end. The end moves along when you change the start. “All day” for events without a time.",
+        "Choose a repeat, e.g. daily, weekdays, weekly or “Monthly …” with its own small window. Without an end date a series ends after one year.",
+        "Reminder as push notification on your phone or PC, also with your own lead time.",
+        "Category, place, room (free rooms are suggested) and a meeting link, e.g. for Teams.",
+        "Attach participants, contacts and documents. “Public” shows the event even without signing in.",
+        "Tick “Minutes required” if minutes should be written for the meeting.",
+      ],
+    },
+  },
+  raeume: {
+    de: {
+      title: "Räume",
+      intro: "Belegung der Besprechungsräume für einen Tag.",
+      points: [
+        "Grün heißt frei, belegte Zeiten zeigen den Termin.",
+        "Mit den Pfeilen und „Heute“ wechselst du den Tag.",
+        "Über das Plus legst du direkt einen Termin in diesem Raum an.",
+        "Räume anlegen und löschen dürfen nur Admins. Beim Löschen bleiben die Termine erhalten, nur ohne Raum.",
+      ],
+    },
+    en: {
+      title: "Rooms",
+      intro: "Room bookings for one day.",
+      points: [
+        "Green means free, booked times show the event.",
+        "Use the arrows and “Today” to change the day.",
+        "The plus creates an event in that room directly.",
+        "Only admins can add and delete rooms. Deleting keeps the events, just without a room.",
+      ],
+    },
+  },
+  meetingProtokolle: {
+    de: {
+      title: "Meeting-Protokolle",
+      intro: "Vergangene Meetings, bei denen „Protokoll nötig“ angehakt ist.",
+      points: [
+        "Filter nach Status (offen, erledigt, alle) und Zeitraum.",
+        "„Protokoll anlegen“ erstellt ein vorausgefülltes Dokument im Ordner Protokolle/Jahr und hängt es an den Termin.",
+        "„Erledigt“ hakt ein Meeting ab, „Wieder offen“ macht das rückgängig.",
+      ],
+    },
+    en: {
+      title: "Meeting minutes",
+      intro: "Past meetings marked “Minutes required”.",
+      points: [
+        "Filter by status (open, done, all) and period.",
+        "“Create minutes” creates a prefilled document in the folder Minutes/year and attaches it to the event.",
+        "“Done” ticks off a meeting, “Reopen” undoes that.",
+      ],
+    },
+  },
+  aufgaben: {
+    de: {
+      title: "Aufgaben",
+      intro: "Deine To-do-Listen mit Status, Fälligkeit und Zuständigen.",
+      points: [
+        "Oben die Liste wählen oder „Alle Listen“ für alle Aufgaben, die du sehen darfst.",
+        "„Tabelle“ oder „Board“: Im Board ziehst du Aufgaben zwischen Offen, In Arbeit und Erledigt.",
+        "Filter wie Offen, Heute, 7 Tage, Überfällig, Meine oder Nicht zugewiesen. Überfällige Aufgaben sind rot.",
+        "In der Tabelle sortiert ein Klick auf den Spaltenkopf, am Rand ziehst du die Breite.",
+        "„Neue Aufgabe“ oben rechts. Aufgaben lassen sich mehreren Personen zuweisen, sie bekommen dann automatisch Zugriff.",
+        "Listen teilen (lesen oder bearbeiten) und löschen. Gelöschte Listen lassen sich 30 Tage lang wiederherstellen.",
+      ],
+    },
+    en: {
+      title: "Tasks",
+      intro: "Your to-do lists with status, due date and assignees.",
+      points: [
+        "Choose a list at the top, or “All lists” for every task you can see.",
+        "“Table” or “Board”: on the board you drag tasks between Open, In progress and Done.",
+        "Filters such as Open, Today, 7 days, Overdue, Mine or Unassigned. Overdue tasks are red.",
+        "In the table, click a column header to sort and drag its edge to change the width.",
+        "“New task” at the top right. Tasks can be assigned to several people, who then get access automatically.",
+        "Share lists (read or edit) and delete them. Deleted lists can be restored for 30 days.",
+      ],
+    },
+  },
+  aufgabe: {
+    de: {
+      title: "Aufgabe",
+      intro: "Eine einzelne Aufgabe mit allen Angaben.",
+      points: [
+        "Titel, Beschreibung, Status, Priorität, Fälligkeit und Zuständige ändern und speichern.",
+        "Dateien direkt hochladen oder aus deinen Ordnern anhängen.",
+        "Hast du nur Leserechte für die Liste, kannst du nichts ändern.",
+        "„Zurück“, Escape oder Klick daneben führt zur Liste zurück.",
+      ],
+    },
+    en: {
+      title: "Task",
+      intro: "A single task with all its details.",
+      points: [
+        "Change title, description, status, priority, due date and assignees, then save.",
+        "Upload files directly or attach them from your folders.",
+        "If you only have read access to the list, you can't change anything.",
+        "“Back”, Escape or clicking beside it returns to the list.",
+      ],
+    },
+  },
+  kontakte: {
+    de: {
+      title: "Kontakte",
+      intro: "Deine Adressbuch-Einträge und alle Kolleginnen und Kollegen als „Team“.",
+      points: [
+        "Oben umschalten zwischen Alle, Favoriten, Team und Kontakte. „Filter“ grenzt nach Ort und Firma ein.",
+        "Suchen nach Name, Firma, Ort oder PLZ. Filter nach Ort und Firma lassen sich als eigener Schnellfilter speichern, z. B. „Alle aus Kiel“.",
+        "Mit den Knöpfen in jeder Zeile schreibst du direkt eine E-Mail oder rufst an.",
+        "Stern = Favorit. Favoriten stehen oben und auf der Übersicht.",
+        "„Neuer Kontakt“ oben rechts. Doppelte Kontakte werden erkannt.",
+        "Kontakte sind privat, bis du sie für andere freigibst.",
+      ],
+    },
+    en: {
+      title: "Contacts",
+      intro: "Your address book and all colleagues as “Team”.",
+      points: [
+        "Switch at the top between All, Favourites, Team and Contacts. “Filter” narrows by city and company.",
+        "Search by name, company, city or postcode. Filters by city and company can be saved as your own quick filter, e.g. “Everyone in Kiel”.",
+        "Use the buttons on each row to send an email or call right away.",
+        "Star = favourite. Favourites appear at the top and on the dashboard.",
+        "“New contact” at the top right. Duplicate contacts are detected.",
+        "Contacts are private until you share them.",
+      ],
+    },
+  },
+  kontakt: {
+    de: {
+      title: "Kontakt",
+      intro: "Alle Angaben zu einem Kontakt.",
+      points: [
+        "E-Mail- und Anruf-Knopf, Adresse, Firma, Geburtstag und Notizen.",
+        "Stern markiert den Kontakt als Favorit.",
+        "„Bearbeiten“ ändert die Angaben. Über Teilen gibst du den Kontakt zum Lesen oder Bearbeiten frei.",
+        "Termine, an denen der Kontakt hängt, stehen darunter.",
+        "„Zurück“, Escape oder Klick daneben führt zur Liste zurück.",
+      ],
+    },
+    en: {
+      title: "Contact",
+      intro: "All details of a contact.",
+      points: [
+        "Email and call button, address, company, birthday and notes.",
+        "The star marks the contact as a favourite.",
+        "“Edit” changes the details. Sharing lets others read or edit the contact.",
+        "Events the contact is linked to are listed below.",
+        "“Back”, Escape or clicking beside it returns to the list.",
+      ],
+    },
+  },
+  kontaktNeu: {
+    de: {
+      title: "Neuer Kontakt",
+      intro: "Hier legst du einen Kontakt an.",
+      points: [
+        "Nur der Name ist Pflicht, alles andere ist freiwillig.",
+        "Gibt es schon einen Kontakt mit gleicher E-Mail oder gleichem Namen bei gleicher Firma, erscheint ein Hinweis.",
+        "Mit Geburtstag erscheint der Kontakt jedes Jahr im Kalender.",
+      ],
+    },
+    en: {
+      title: "New contact",
+      intro: "This is where you create a contact.",
+      points: [
+        "Only the name is required, everything else is optional.",
+        "If a contact with the same email, or the same name at the same company, already exists, you see a notice.",
+        "With a birthday, the contact appears in the calendar every year.",
+      ],
+    },
+  },
+  team: {
+    de: {
+      title: "Teammitglied",
+      intro: "Das Profil einer Kollegin oder eines Kollegen.",
+      points: [
+        "Kontaktdaten, die die Person für das Team freigegeben hat, mit E-Mail- und Anruf-Knopf.",
+        "„Gemeinsame Termine“ zeigt Termine, an denen ihr beide beteiligt seid, dazu offene Aufgaben der Person.",
+        "Stern markiert die Person als Favorit.",
+        "Dein eigenes Profil bearbeitest du über „Meine Daten bearbeiten“ (Einstellungen).",
+      ],
+    },
+    en: {
+      title: "Team member",
+      intro: "A colleague's profile.",
+      points: [
+        "Contact details the person shares with the team, with email and call button.",
+        "“Shared events” shows events you are both part of, plus the person's open tasks.",
+        "The star marks the person as a favourite.",
+        "You edit your own profile with “Edit my details” (settings).",
+      ],
+    },
+  },
+  dokumente: {
+    de: {
+      title: "Dokumente",
+      intro: "Dateien in Ordnern ablegen und schnell wiederfinden.",
+      points: [
+        "Links der Ordnerbaum mit Unterordnern, oben der Pfad. Ordner anlegen, umbenennen, verschieben oder löschen (Inhalt rutscht eine Ebene hoch).",
+        "„Neues Dokument“ oder Dateien einfach auf die Seite ziehen. Erlaubt sind übliche Büro-, Bild- und Textdateien.",
+        "Dateien markieren, um sie als ZIP herunterzuladen oder in einen anderen Ordner zu verschieben. Ganze Ordner gibt es auch als ZIP.",
+        "Oben wechseln zwischen „Meine Ablage“, „Mit mir geteilt“ und „Vorlagen“ (zentrale Vorlagen für alle).",
+        "Suchen nach Name und Schlagwörtern in allen Ordnern.",
+      ],
+    },
+    en: {
+      title: "Documents",
+      intro: "File documents in folders and find them again quickly.",
+      points: [
+        "The folder tree with subfolders is on the left, the path at the top. Create, rename, move or delete folders (contents move up one level).",
+        "“New document”, or simply drag files onto the page. Common office, image and text files are allowed.",
+        "Select files to download them as ZIP or move them to another folder. Whole folders can be downloaded as ZIP too.",
+        "Switch at the top between “My files”, “Shared with me” and “Templates” (central templates for everyone).",
+        "Search by name and tags across all folders.",
+      ],
+    },
+  },
+  dokument: {
+    de: {
+      title: "Dokument",
+      intro: "Vorschau und Angaben zu einer Datei.",
+      points: [
+        "Bilder, PDFs, Text- und CSV-Dateien werden direkt angezeigt. Sonst „Öffnen“ oder „Herunterladen“.",
+        "Textdateien wie Protokolle bearbeitest du mit „Text bearbeiten“ direkt in der App.",
+        "Teilen gibt die Datei für andere frei. Vorlagen kannst du „In meine Dokumente kopieren“.",
+        "Darunter steht, an welche Termine und Aufgaben die Datei angehängt ist.",
+      ],
+    },
+    en: {
+      title: "Document",
+      intro: "Preview and details of a file.",
+      points: [
+        "Images, PDFs, text and CSV files are shown directly. Otherwise use “Open” or “Download”.",
+        "Text files such as minutes can be edited right in the app with “Edit text”.",
+        "Sharing makes the file available to others. Templates can be copied with “Copy to my documents”.",
+        "Below you see which events and tasks the file is attached to.",
+      ],
+    },
+  },
+  auswertungen: {
+    de: {
+      title: "Auswertungen",
+      intro: "Diagramme zu deinen Aufgaben und Terminen.",
+      points: [
+        "Oben den Zeitraum wählen, 7, 30 oder 90 Tage.",
+        "Aufgaben nach Status und Priorität, neue und erledigte Aufgaben im Verlauf.",
+        "Termine pro Tag oder Woche und pro Wochentag, filterbar nach Meine, Teilnehmer und Öffentlich.",
+        "Admins sehen zusätzlich Anmeldungen, Aktivität und belegten Speicher.",
+      ],
+    },
+    en: {
+      title: "Statistics",
+      intro: "Charts about your tasks and events.",
+      points: [
+        "Choose the period at the top, 7, 30 or 90 days.",
+        "Tasks by status and priority, new and completed tasks over time.",
+        "Events per day or week and per weekday, filterable by Mine, Participant and Public.",
+        "Admins also see sign-ins, activity and storage used.",
+      ],
+    },
+  },
+  einstellungen: {
+    de: {
+      title: "Einstellungen",
+      intro: "Alles, was du für dich persönlich einstellen kannst.",
+      points: [
+        "Profil: deine Kontaktdaten und je Feld, ob das Team es sieht oder es privat bleibt. Dazu Passwort ändern.",
+        "Darstellung: Theme Hell, Dunkel, Linovation oder wie im System.",
+        "Benachrichtigungen: Push-Erinnerungen auf diesem Gerät einschalten. Dazu Ort fürs Wetter und Nachrichten-Themen für die Übersicht.",
+        "Kalender-Abo: Link für Outlook, Apple oder Google Kalender. Wie ein Passwort behandeln.",
+        "Export und Import als CSV (Excel) oder JSON, API-Schlüssel für andere Programme und die API-Dokumentation.",
+      ],
+    },
+    en: {
+      title: "Settings",
+      intro: "Everything you can set up for yourself.",
+      points: [
+        "Profile: your contact details and, per field, whether the team sees it or it stays private. Plus change password.",
+        "Appearance: theme Light, Dark, Linovation or as in the system.",
+        "Notifications: turn on push reminders on this device. Plus weather location and news topics for the dashboard.",
+        "Calendar subscription: a link for Outlook, Apple or Google Calendar. Treat it like a password.",
+        "Export and import as CSV (Excel) or JSON, API keys for other programs and the API documentation.",
+      ],
+    },
+  },
+  changelog: {
+    de: {
+      title: "Changelog",
+      intro: "Was sich in jeder Version des Organizers geändert hat.",
+      points: [
+        "Die neueste Version steht oben.",
+        "Ein Punkt im Menü zeigt, dass es seit deinem letzten Besuch etwas Neues gibt.",
+        "Die aktuelle Versionsnummer steht unten in der Seitenleiste.",
+      ],
+    },
+    en: {
+      title: "Changelog",
+      intro: "What changed in each version of the organizer.",
+      points: [
+        "The newest version is at the top.",
+        "A dot in the menu shows there is something new since your last visit.",
+        "The current version number is at the bottom of the sidebar.",
+      ],
+    },
+  },
+  suche: {
+    de: {
+      title: "Suche",
+      intro: "Findet Termine, Aufgaben, Kontakte, Team und Dokumente.",
+      points: [
+        "Den Begriff oben ins Suchfeld eingeben. Standard ist der Bereich, in dem du gerade bist.",
+        "Mit dem Schalter „Global“ wird überall gesucht, Treffer aus dem aktuellen Bereich stehen zuerst.",
+        "Ein Klick auf einen Treffer öffnet ihn. Bei Kontakten gibt es E-Mail- und Anruf-Knöpfe.",
+      ],
+    },
+    en: {
+      title: "Search",
+      intro: "Finds events, tasks, contacts, team and documents.",
+      points: [
+        "Type a term into the search field at the top. By default it searches the area you're in.",
+        "The “Global” switch searches everywhere, with results from the current area first.",
+        "Click a result to open it. Contacts have email and call buttons.",
+      ],
+    },
+  },
+  nutzer: {
+    de: {
+      title: "Nutzerverwaltung",
+      intro: "Nur für Admins: Konten, Rollen und Rechte verwalten.",
+      points: [
+        "„Neuer Nutzer“ oben rechts legt ein Konto an. Anmeldung per Benutzername, E-Mail ist freiwillig.",
+        "Rolle wählen: Admin (darf alles), Nutzer (fast alles) oder Gast (nur öffentliche Termine, bis du mehr freigibst).",
+        "„Profil und Rechte“ schaltet Einzelrechte je Person an und aus, auch für die API.",
+        "Konten sperren, entsperren oder löschen. Wer ohne E-Mail sein Passwort vergessen hat, bekommt hier ein Einmal-Passwort.",
+        "„Demodaten einfügen“ füllt dein Konto mit Beispielen zum Ausprobieren.",
+      ],
+    },
+    en: {
+      title: "User management",
+      intro: "Admins only: manage accounts, roles and permissions.",
+      points: [
+        "“New user” at the top right creates an account. Sign-in by username, email is optional.",
+        "Choose a role: Admin (may do everything), User (almost everything) or Guest (only public events until you grant more).",
+        "“Profile and permissions” turns individual permissions on and off per person, also for the API.",
+        "Lock, unlock or delete accounts. Anyone without email who forgot their password gets a one-time password here.",
+        "“Insert demo data” fills your account with examples to try out.",
+      ],
+    },
+  },
+  nutzerDetail: {
+    de: {
+      title: "Profil und Rechte",
+      intro: "Profil und Einzelrechte einer Person.",
+      points: [
+        "Profil: Kontaktdaten der Person bearbeiten.",
+        "Rechte: je Bereich ein- oder ausschalten. Abweichungen von der Rolle werden als eigene Einstellung gespeichert.",
+        "„Standard der Rolle“ setzt alles wieder auf die Rechte der Rolle zurück.",
+        "API-Rechte gelten nur zusammen mit den Datenrechten darüber.",
+      ],
+    },
+    en: {
+      title: "Profile and permissions",
+      intro: "A person's profile and individual permissions.",
+      points: [
+        "Profile: edit the person's contact details.",
+        "Permissions: turn them on or off per area. Differences from the role are saved as a custom setting.",
+        "“Role default” resets everything to the role's permissions.",
+        "API permissions only apply together with the data permissions above.",
+      ],
+    },
+  },
+  aktivitaet: {
+    de: {
+      title: "Aktivitätsprotokoll",
+      intro: "Nur für Admins: wer hat wann was geändert.",
+      points: [
+        "Filter nach Nutzer und Bereich, Suche nach Titel oder Name.",
+        "Mit „Neuere“ und „Ältere“ blätterst du.",
+        "Einträge werden nach einer festen Frist automatisch gelöscht.",
+      ],
+    },
+    en: {
+      title: "Activity log",
+      intro: "Admins only: who changed what and when.",
+      points: [
+        "Filter by user and area, search by title or name.",
+        "Use “Newer” and “Older” to page through.",
+        "Entries are deleted automatically after a fixed period.",
+      ],
+    },
+  },
+  oeffentlich: {
+    de: {
+      title: "Öffentliche Termine",
+      intro: "Alle als öffentlich markierten Termine, ohne Anmeldung und nur zum Lesen.",
+      points: [
+        "Ansicht und Monat wechselst du oben, „Heute“ springt zurück.",
+        "Ein Klick auf einen Tag zeigt seine Termine.",
+        "Mit „Anmelden“ oben rechts kommst du in deinen Organizer.",
+      ],
+    },
+    en: {
+      title: "Public events",
+      intro: "All events marked public, without signing in and read-only.",
+      points: [
+        "Change view and month at the top, “Today” jumps back.",
+        "Click a day to see its events.",
+        "“Sign in” at the top right takes you to your organizer.",
+      ],
+    },
+  },
+};
+
+/** Hinweise, die für jede Seite gelten (unten im Hilfe-Fenster). */
+export const HELP_GENERAL = {
+  de: "Oben findest du die Suche, den Sprachwechsel DE/EN und dein Menü (Theme, Einstellungen, Abmelden). Je nach deinen Rechten siehst du nicht alle Knöpfe.",
+  en: "At the top you find search, the DE/EN language switch and your menu (theme, settings, sign out). Depending on your permissions, you may not see every button.",
+};

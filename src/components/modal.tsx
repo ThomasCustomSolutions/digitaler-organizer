@@ -75,7 +75,11 @@ export function Modal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={(e) => {
+        // Markiert den Klick als erledigt, damit z. B. die Detailansicht nicht zusätzlich „zurück“ geht
+        e.preventDefault();
+        onClose();
+      }}
     >
       <div
         ref={ref}

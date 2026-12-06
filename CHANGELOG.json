@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.20.0",
+      "date": "2026-12-06",
+      "title": { "de": "Hilfe auf jeder Seite", "en": "Help on every page" },
+      "items": [
+        { "de": "Neu oben rechts: Das Fragezeichen erklärt die aktuelle Seite und ihre Funktionen in ein paar kurzen Punkten, auf Deutsch und Englisch.", "en": "New at the top right: the question mark explains the current page and its features in a few short points, in German and English." },
+        { "de": "Das Hilfe-Fenster schließt per X, Escape oder Klick daneben. Auf dem Handy öffnet es sich von unten.", "en": "The help window closes with X, Escape or a click beside it. On phones it slides up from the bottom." },
+        { "de": "Auch die öffentliche Terminseite hat eine Hilfe.", "en": "The public events page has help too." }
+      ]
+    },
+    {
       "version": "1.19.0",
       "date": "2026-12-06",
       "title": { "de": "Ordnerbaum, Tagesansicht, Protokolle und Kontakt-Schnellfilter", "en": "Folder tree, day view, minutes and contact quick filters" },

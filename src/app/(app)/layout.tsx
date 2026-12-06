@@ -10,6 +10,7 @@ import { BottomNav, SideNav } from "@/components/nav";
 import { UserMenu } from "@/components/user-menu";
 import { HeaderSearch } from "@/components/header-search";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { HelpButton } from "@/components/help-button";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const tr = await getT();
@@ -48,6 +49,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               <HeaderSearch />
             </Suspense>
             <LocaleSwitcher />
+            <HelpButton />
             <UserMenu name={user.name} email={user.loginName} isAdmin={isAdmin} theme={theme} />
           </div>
         </header>
