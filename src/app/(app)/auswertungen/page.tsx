@@ -6,6 +6,10 @@ import { adminStats, EVENT_FILTERS, isPeriod, parseEventFilter, PERIODS, userSta
 import { Crown, Globe, UserCheck } from "lucide-react";
 import { BarChart, LineChart } from "@/components/charts";
 import { Card, PageHeader, cn } from "@/components/ui";
+import { db } from "@/lib/db";
+import { parseReport, parseSavedReports } from "@/lib/reports";
+import { reportOptions, runReport } from "@/server/reports";
+import { ReportBuilder } from "./report-builder";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -16,6 +20,71 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
   const tr = await getT();
   const user = await requireUser();
   const sp = await searchParams;
+  const custom = sp.ansicht === "eigene";
+  const tabs = (
+    <nav className="-mt-2 mb-5 flex gap-1 border-b border-border" aria-label={tr("Ansicht")}>
+      {(
+        [
+          ["standard", tr("Standard"), "/auswertungen"],
+          ["eigene", tr("Eigene Auswertung"), "/auswertungen?ansicht=eigene"],
+        ] as const
+      ).map(([k, label, href]) => {
+        const on = (k === "eigene") === custom;
+        return (
+          <Link
+            key={k}
+            href={href}
+            aria-current={on ? "page" : undefined}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
+              on ? "border-accent text-accent" : "border-transparent text-muted hover:text-text",
+            )}
+          >
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+
+  if (custom) {
+    const params = parseReport(sp as Record<string, unknown>);
+    const [options, result, me] = await Promise.all([
+      reportOptions(user),
+      runReport(user, params),
+      db.user.findUnique({ where: { id: user.id }, select: { savedReports: true } }),
+    ]);
+    // Quelle ohne Recht: auf die erste erlaubte umstellen
+    if (!options.sources.includes(params.q) && options.sources.length) {
+      const fixed = parseReport({ ...sp, q: options.sources[0] });
+      return (
+        <>
+          <PageHeader title={tr("Auswertungen")} description={tr("Selbst zusammenstellen, was ausgewertet wird")} />
+          {tabs}
+          <ReportBuilder params={fixed} saved={parseSavedReports(me?.savedReports)} options={options} result={await runReport(user, fixed)} meId={user.id} />
+        </>
+      );
+    }
+    return (
+      <>
+        <PageHeader title={tr("Auswertungen")} description={tr("Selbst zusammenstellen, was ausgewertet wird")} />
+        {tabs}
+        {options.sources.length === 0 ? (
+          <p className="text-sm text-muted">{tr("Dafür fehlt dir das Recht.")}</p>
+        ) : (
+          <ReportBuilder
+            params={params}
+            savedId={typeof sp.b === "string" ? sp.b : undefined}
+            saved={parseSavedReports(me?.savedReports)}
+            options={options}
+            result={result}
+            meId={user.id}
+          />
+        )}
+      </>
+    );
+  }
+
   const period: PeriodKey = isPeriod(sp.zeitraum) ? sp.zeitraum : "90";
   const isAdmin = user.role === "admin";
   const filter = parseEventFilter(sp.termine);
@@ -30,6 +99,8 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
   };
   const filterIcon = { meine: Crown, teilnehmer: UserCheck, oeffentlich: Globe } as const;
   const per = s.bucket === "day" ? tr("pro Tag") : tr("pro Woche");
+  const subAll = `${tr(PERIODS[period].label)} · ${tr("Alle Nutzer")}`;
+  const sub = `${tr(PERIODS[period].label)} · ${user.name}`;
 
   return (
     <>
@@ -54,6 +125,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
           </nav>
         }
       />
+      {tabs}
 
       {/* Filter für die Termin-Auswertungen */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -97,10 +169,10 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
         {s.tasks && (
           <>
             <Section title={tr("Aufgaben {per}", { per })} hint={tr("Neu angelegt und erledigt")} wide>
-              <LineChart labels={s.labels} longLabels={s.longLabels} series={s.tasks.flow} />
+              <LineChart exportTitle={tr("Aufgaben {per}", { per })} exportSubtitle={sub} labels={s.labels} longLabels={s.longLabels} series={s.tasks.flow} />
             </Section>
             <Section title={tr("Überfällige Aufgaben")} hint={tr("Stand am Ende jedes Abschnitts ({per})", { per })}>
-              <LineChart
+              <LineChart exportTitle={tr("Überfällige Aufgaben")} exportSubtitle={sub}
                 labels={s.labels}
                 longLabels={s.longLabels}
                 series={[{ label: tr("Überfällig"), values: s.tasks.overdue }]}
@@ -109,18 +181,18 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
               />
             </Section>
             <Section title={tr("Aufgaben nach Status")} hint={tr("Alle Aufgaben, aktueller Stand")}>
-              <BarChart items={s.tasks.byStatus} />
+              <BarChart exportTitle={tr("Aufgaben nach Status")} exportSubtitle={sub} items={s.tasks.byStatus} />
             </Section>
             <Section title={tr("Offene Aufgaben nach Priorität")} hint={tr("Offen und in Arbeit")}>
-              <BarChart items={s.tasks.byPriority} />
+              <BarChart exportTitle={tr("Offene Aufgaben nach Priorität")} exportSubtitle={sub} items={s.tasks.byPriority} />
             </Section>
           </>
         )}
         <Section title={tr("Termine {per}", { per })} hint={tr("Gewählte Termine bis Ende heute, Serien einzeln gezählt")}>
-          <LineChart labels={s.labels} longLabels={s.longLabels} series={[{ label: tr("Termine"), values: s.events.flow }]} height={180} />
+          <LineChart exportTitle={tr("Termine {per}", { per })} exportSubtitle={sub} labels={s.labels} longLabels={s.longLabels} series={[{ label: tr("Termine"), values: s.events.flow }]} height={180} />
         </Section>
         <Section title={tr("Termine pro Wochentag")} hint={tr("Im gewählten Zeitraum, Serien einzeln gezählt")}>
-          <BarChart items={s.events.byWeekday} />
+          <BarChart exportTitle={tr("Termine pro Wochentag")} exportSubtitle={sub} items={s.events.byWeekday} />
         </Section>
       </div>
 
@@ -141,14 +213,14 @@ export default async function StatsPage({ searchParams }: PageProps<"/auswertung
                 <p className="py-8 text-center text-sm text-muted">
                   {tr("Noch keine Einträge im Protokoll für diesen Zeitraum.")}</p>
               ) : (
-                <LineChart labels={a.labels} longLabels={a.longLabels} series={a.activity} />
+                <LineChart exportTitle={tr("Aktivität {per}", { per })} exportSubtitle={subAll} labels={a.labels} longLabels={a.longLabels} series={a.activity} />
               )}
             </Section>
             <Section title={tr("Speicher nach Ordner")} hint={tr("Oberste Ordner-Ebene, alle Nutzer")}>
               {a.storage.length === 0 ? (
                 <p className="py-8 text-center text-sm text-muted">{tr("Noch keine Dokumente.")}</p>
               ) : (
-                <BarChart
+                <BarChart exportTitle={tr("Speicher nach Ordner")} exportSubtitle={subAll}
                   unit="bytes"
                   valueLabel={tr("Größe")}
                   items={a.storage.map((x) => ({

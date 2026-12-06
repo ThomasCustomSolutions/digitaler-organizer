@@ -2,6 +2,8 @@
 
 import { useT } from "@/components/i18n-provider";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FileSpreadsheet, ImageDown } from "lucide-react";
+import { downloadCsv, downloadPng, foldRows, percent, type ExportSpec } from "@/lib/chart-export";
 
 /**
  * Schlanke SVG-Diagramme ohne Bibliothek: Linien und Balken mit Tooltip beim
@@ -49,10 +51,57 @@ function Tooltip({ x, y, width, children }: { x: number; y: number; width: numbe
   );
 }
 
+/** Knöpfe „CSV“ und „Bild“ unter einem Diagramm oder einer Tabelle */
+export function ExportButtons({ spec, className }: { spec: Omit<ExportSpec, "stamp" | "intl" | "otherLabel">; className?: string }) {
+  const tr = useT();
+  const [busy, setBusy] = useState(false);
+  const full = (): ExportSpec => ({
+    ...spec,
+    intl: tr.intl,
+    otherLabel: tr("Sonstige"),
+    stamp: tr("Organizer · erstellt am {date}", { date: tr.fmt(new Date(), "d.M.yyyy HH:mm") }),
+  });
+  const btn =
+    "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted hover:bg-surface-2 hover:text-text disabled:opacity-50";
+  return (
+    <div className={`flex shrink-0 items-center gap-1 ${className ?? ""}`}>
+      <button type="button" className={btn} onClick={() => downloadCsv(full())} title={tr("Als CSV herunterladen (Excel)")}>
+        <FileSpreadsheet className="size-3.5" /> CSV
+      </button>
+      <button
+        type="button"
+        className={btn}
+        disabled={busy}
+        title={tr("Als Bild (PNG) herunterladen")}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await downloadPng(full());
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <ImageDown className="size-3.5" /> {tr("Bild")}
+      </button>
+    </div>
+  );
+}
+
+/** Zeile unter Diagrammen: aufklappbare Tabelle links, Export rechts */
+function Footer({ table, spec }: { table: ReactNode; spec?: Omit<ExportSpec, "stamp" | "intl" | "otherLabel"> }) {
+  return (
+    <div className="mt-2 flex items-start gap-2">
+      <div className="min-w-0 flex-1">{table}</div>
+      {spec && <ExportButtons spec={spec} />}
+    </div>
+  );
+}
+
 function TableView({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   const tr = useT();
   return (
-    <details className="mt-2 text-xs">
+    <details className="text-xs">
       <summary className="cursor-pointer text-muted select-none hover:text-text">{tr("Als Tabelle")}</summary>
       <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-border">
         <table className="w-full text-left">
@@ -102,6 +151,8 @@ export function LineChart({
   height = 220,
   single = "var(--accent)",
   unit = "",
+  exportTitle,
+  exportSubtitle,
 }: {
   labels: string[];
   longLabels: string[];
@@ -110,6 +161,9 @@ export function LineChart({
   /** Farbe, wenn es nur eine Reihe gibt */
   single?: string;
   unit?: string;
+  /** Mit Titel: Knöpfe „CSV“ und „Bild“ anzeigen */
+  exportTitle?: string;
+  exportSubtitle?: string;
 }) {
   const tr = useT();
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -231,9 +285,25 @@ export function LineChart({
           </Tooltip>
         )}
       </div>
-      <TableView
-        head={[tr("Zeitraum"), ...series.map((s) => s.label)]}
-        rows={labels.map((_, i) => [longLabels[i], ...series.map((s) => s.values[i])])}
+      <Footer
+        table={
+          <TableView
+            head={[tr("Zeitraum"), ...series.map((s) => s.label)]}
+            rows={labels.map((_, i) => [longLabels[i], ...series.map((s) => s.values[i])])}
+          />
+        }
+        spec={
+          exportTitle
+            ? {
+                title: exportTitle,
+                subtitle: exportSubtitle,
+                kind: "linie",
+                head: [tr("Zeitraum"), ...series.map((s) => s.label)],
+                rows: labels.map((_, i) => ({ label: longLabels[i], short: labels[i], values: series.map((s) => s.values[i]) })),
+                format: (v) => tr.num(v),
+              }
+            : undefined
+        }
       />
     </div>
   );
@@ -256,11 +326,16 @@ export function BarChart({
   unit = "count",
   color = "var(--accent)",
   valueLabel = "Anzahl",
+  exportTitle,
+  exportSubtitle,
 }: {
   items: { label: string; value: number; hint?: string }[];
   unit?: "count" | "bytes";
   color?: string;
   valueLabel?: string;
+  /** Mit Titel: Knöpfe „CSV“ und „Bild“ anzeigen */
+  exportTitle?: string;
+  exportSubtitle?: string;
 }) {
   const tr = useT();
   const format = (v: number) => (unit === "bytes" ? formatBytes(v, tr.intl) : tr.num(v));
@@ -268,15 +343,16 @@ export function BarChart({
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
     <div>
-      <ul className="flex flex-col gap-2.5" onPointerLeave={() => setHover(null)}>
+      {/* Gemeinsames Raster (subgrid): alle Balken beginnen an derselben Stelle */}
+      <ul className="grid grid-cols-[minmax(4.5rem,max-content)_1fr_auto] gap-x-3 gap-y-2.5" onPointerLeave={() => setHover(null)}>
         {items.map((it, i) => (
           <li
             key={it.label}
-            className="grid grid-cols-[minmax(4.5rem,auto)_1fr_auto] items-center gap-3 text-sm"
+            className="col-span-3 grid grid-cols-subgrid items-center text-sm"
             onPointerEnter={() => setHover(i)}
             title={it.hint ? `${it.label}: ${format(it.value)} · ${it.hint}` : `${it.label}: ${format(it.value)}`}
           >
-            <span className="truncate text-muted">{it.label}</span>
+            <span className="max-w-48 truncate text-muted sm:max-w-64">{it.label}</span>
             <span className="relative h-5 rounded-r-[4px] bg-surface-2/60">
               <span
                 className="absolute inset-y-0 left-0 rounded-r-[4px] transition-[width,opacity]"
@@ -292,10 +368,114 @@ export function BarChart({
           </li>
         ))}
       </ul>
-      <TableView
-        head={["", tr(valueLabel), ...(items.some((i) => i.hint) ? [tr("Info")] : [])]}
-        rows={items.map((i) => [i.label, format(i.value), ...(items.some((x) => x.hint) ? [i.hint ?? ""] : [])])}
+      <Footer
+        table={
+          <TableView
+            head={["", tr(valueLabel), ...(items.some((i) => i.hint) ? [tr("Info")] : [])]}
+            rows={items.map((i) => [i.label, format(i.value), ...(items.some((x) => x.hint) ? [i.hint ?? ""] : [])])}
+          />
+        }
+        spec={
+          exportTitle
+            ? {
+                title: exportTitle,
+                subtitle: exportSubtitle,
+                kind: "balken",
+                head: [exportTitle, tr(valueLabel)],
+                rows: items.map((i) => ({ label: i.label, values: [i.value] })),
+                format,
+              }
+            : undefined
+        }
       />
     </div>
   );
 }
+
+/**
+ * Torte (als Ring) mit Legende, Wert und Anteil je Gruppe. Mehr als acht Gruppen
+ * werden zu „Sonstige“ zusammengefasst; die Tabelle darunter zeigt alle.
+ */
+export function PieChart({
+  items,
+  unit = "count",
+  valueLabel = "Anzahl",
+}: {
+  items: { label: string; value: number }[];
+  unit?: "count" | "bytes";
+  valueLabel?: string;
+}) {
+  const tr = useT();
+  const format = (v: number) => (unit === "bytes" ? formatBytes(v, tr.intl) : tr.num(v));
+  const [hover, setHover] = useState<number | null>(null);
+  const slices = foldRows(items, tr("Sonstige"));
+  const total = slices.reduce((s, x) => s + x.value, 0);
+  const R = 90;
+  const r0 = 56;
+  const size = 2 * R + 8;
+  const c = size / 2;
+  const arcs: { d: string; i: number }[] = [];
+  let a = -Math.PI / 2;
+  const many = slices.filter((s) => s.value > 0).length > 1;
+  slices.forEach((s, i) => {
+    if (!s.value || !total) return;
+    const da = (s.value / total) * Math.PI * 2;
+    const g = many ? 0.015 : 0;
+    const a0 = a + g;
+    const a1 = a + da - g;
+    const p = (r: number, ang: number) => `${c + r * Math.cos(ang)},${c + r * Math.sin(ang)}`;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    // Voller Ring (nur eine Gruppe): zwei Halbkreise, sonst verschwindet der Bogen
+    arcs.push({
+      d:
+        da >= Math.PI * 2 - 0.0001
+          ? `M${p(R, -Math.PI / 2)} A${R},${R} 0 1 1 ${p(R, Math.PI / 2)} A${R},${R} 0 1 1 ${p(R, -Math.PI / 2)} M${p(r0, -Math.PI / 2)} A${r0},${r0} 0 1 0 ${p(r0, Math.PI / 2)} A${r0},${r0} 0 1 0 ${p(r0, -Math.PI / 2)}Z`
+          : `M${p(R, a0)} A${R},${R} 0 ${large} 1 ${p(R, a1)} L${p(r0, a1)} A${r0},${r0} 0 ${large} 0 ${p(r0, a0)}Z`,
+      i,
+    });
+    a += da;
+  });
+  const shown = hover !== null ? slices[hover] : null;
+  return (
+    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start" onPointerLeave={() => setHover(null)}>
+      <svg width={size} height={size} role="img" aria-label={slices.map((s) => `${s.label}: ${format(s.value)}`).join(", ")} className="shrink-0">
+        {total === 0 && <circle cx={c} cy={c} r={(R + r0) / 2} fill="none" stroke="var(--border)" strokeWidth={R - r0} />}
+        {arcs.map(({ d, i }) => (
+          <path
+            key={i}
+            d={d}
+            fillRule="evenodd"
+            fill={`var(--chart-${(i % 8) + 1})`}
+            opacity={hover === null || hover === i ? 1 : 0.4}
+            onPointerEnter={() => setHover(i)}
+            onPointerDown={() => setHover(i)}
+            className="transition-opacity"
+          />
+        ))}
+        <text x={c} y={c - 2} textAnchor="middle" fontSize={shown ? 18 : 22} fontWeight={600} fill="var(--text)">
+          {shown ? format(shown.value) : format(total)}
+        </text>
+        <text x={c} y={c + 18} textAnchor="middle" fontSize={11} fill="var(--muted)">
+          {shown ? percent(shown.value, total, tr.intl) : tr(valueLabel)}
+        </text>
+      </svg>
+      <ul className="flex w-full min-w-0 flex-col gap-1.5 text-sm">
+        {slices.map((s, i) => (
+          <li
+            key={s.label}
+            onPointerEnter={() => setHover(i)}
+            className={cn("grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 rounded px-1", hover === i && "bg-surface-2")}
+            title={"folded" in s && s.folded ? tr("{n} kleinere Gruppen zusammengefasst", { n: s.folded }) : undefined}
+          >
+            <span className="size-3 rounded-sm" style={{ background: `var(--chart-${(i % 8) + 1})` }} />
+            <span className="truncate">{s.label}</span>
+            <span className="font-medium tabular-nums">{format(s.value)}</span>
+            <span className="w-14 text-right text-muted tabular-nums">{percent(s.value, total, tr.intl)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");

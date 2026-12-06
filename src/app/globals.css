@@ -21,6 +21,13 @@
   /* Diagramme: zwei Reihen (blau, orange), farbenblind-tauglich geprüft */
   --chart-1: #257de0;
   --chart-2: #f47230;
+  /* weitere Farben für Torten und Balken mit vielen Gruppen (feste Reihenfolge, geprüft) */
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
 }
 
 /* Dunkel: automatisch nach System-Einstellung, oder fest gewählt */
@@ -43,6 +50,12 @@
     --warning-soft: #33250a;
     --chart-1: #338ced;
     --chart-2: #e76624;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
+    --chart-6: #0aac23;
+    --chart-7: #9887ef;
+    --chart-8: #eb6263;
   }
 }
 
@@ -64,6 +77,12 @@
   --warning-soft: #33250a;
   --chart-1: #338ced;
   --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
 }
 
 :root[data-theme="hell"] {
@@ -97,6 +116,12 @@
   --warning-soft: #33250a;
   --chart-1: #4a90ff;
   --chart-2: #ff8c2a;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
 }
 
 @theme inline {

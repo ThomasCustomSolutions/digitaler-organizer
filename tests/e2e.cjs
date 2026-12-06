@@ -222,6 +222,18 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.getByText('Zahnarzt Kontrolle').first().waitFor();
     await page.screenshot({ path: `${S}/dashboard.png`, fullPage: true });
   });
+  await step('custom report + save + csv', async () => {
+    await page.goto(B + '/auswertungen?ansicht=eigene&q=aufgaben&wer=alle&zeit=alle&status=offen,inarbeit&nach=person&als=tabelle');
+    await page.getByRole('heading', { name: 'Aufgaben nach zuständiger Person' }).waitFor();
+    await page.getByText('Status: Offen, In Arbeit').waitFor();
+    await page.getByRole('button', { name: 'Auswertung speichern' }).click();
+    await page.getByLabel('Name der Auswertung').fill('Offen je Person');
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await page.getByRole('link', { name: 'Offen je Person' }).waitFor();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('main').getByRole('button', { name: 'CSV' }).first().click()]);
+    const csv = fs.readFileSync(await dl.path(), 'utf8');
+    if (!csv.startsWith('\uFEFFZuständige Person;Anzahl;Anteil')) throw new Error('csv head: ' + csv.slice(0, 60));
+  });
   await step('cron endpoint', async () => {
     const r1 = await page.request.get(B + '/api/cron/reminders');
     if (r1.status() !== 401) throw new Error('expected 401 got ' + r1.status());

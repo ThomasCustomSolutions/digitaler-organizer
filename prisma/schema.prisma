@@ -55,6 +55,8 @@ model User {
   todoColumns   Json?
   /// Eigene Schnellfilter für Kontakte: [{ id, name, params: { q, ort, firma, ansicht } }]
   contactFilters Json?
+  /// Gespeicherte Auswertungen aus dem Baukasten: [{ id, name, params }] (siehe src/lib/reports.ts)
+  savedReports  Json?
   /// Termine (IDs), die dieser Nutzer im Kalender ausgeblendet hat
   hiddenEvents  String[]  @default([])
   /// Einmal-Passwort vom Admin: beim nächsten Login muss ein eigenes gewählt werden

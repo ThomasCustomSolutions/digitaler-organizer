@@ -2,6 +2,18 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.25.0",
+      "date": "2026-12-06",
+      "title": { "de": "Eigene Auswertungen und Export", "en": "Custom reports and export" },
+      "items": [
+        { "de": "Auswertungen: neuer Reiter „Eigene Auswertung“. Selbst wählen, was gezählt wird (Aufgaben, Termine, Kontakte oder Dokumente), für wen (ich, alle oder eine Person), Zeitraum, Filter und Gruppierung, z. B. „offene Aufgaben der letzten 30 Tage nach zuständiger Person“.", "en": "Reports: new “Custom report” tab. Choose what is counted (tasks, events, contacts or documents), for whom (me, everyone or one person), the period, filters and grouping, e.g. “open tasks of the last 30 days by assignee”." },
+        { "de": "Darstellung als Tabelle, Balken, Torte oder Linie, jeweils mit Gesamtzahl und Anteilen.", "en": "Shown as a table, bars, pie or line, each with the total and shares." },
+        { "de": "Auswertungen unter einem Namen speichern und mit einem Klick wieder aufrufen. Das Ergebnis wird jedes Mal frisch berechnet.", "en": "Save reports under a name and open them again with one click. The result is recalculated every time." },
+        { "de": "Export als CSV (öffnet in Excel mit Umlauten) und als Bild (PNG in den Farben des Themes), auch für alle Standard-Diagramme.", "en": "Export as CSV (opens in Excel with correct special characters) and as an image (PNG in your theme's colours), also for all standard charts." },
+        { "de": "Gezählt wird nur, was man sehen darf. Admins mit „Alle verwalten“ sehen die Einträge aller Nutzer.", "en": "Only what you are allowed to see is counted. Admins with “Manage all” see all users' entries." }
+      ]
+    },
+    {
       "version": "1.24.0",
       "date": "2026-12-06",
       "title": { "de": "Aufgaben, Dokumente, Wetter und Einstellungen", "en": "Tasks, documents, weather and settings" },
