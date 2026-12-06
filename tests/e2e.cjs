@@ -115,7 +115,9 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.screenshot({ path: `${S}/kontakt.png` });
   });
   await step('calendar', async () => {
-    await page.goto(B + '/kalender/neu');
+    // Morgen 10 Uhr (Berliner Zeit), damit der Termin zu jeder Uhrzeit noch bevorsteht (Übersicht-Schritt)
+    const tomorrow = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    await page.goto(B + '/kalender/neu?datum=' + tomorrow + '&zeit=10:00');
     await page.fill('input[name=title]', 'Zahnarzt');
     await page.fill('input[name=location]', 'Praxis Dr. Weiß');
     await page.getByLabel('Erinnerung', { exact: true }).selectOption('60');
@@ -179,13 +181,33 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.getByText('Max Mustermann').waitFor();
     if (await page.getByText('Erika Gabler').count()) throw new Error('non-favourite in favourites');
     if (!(await page.locator('a[href="mailto:max@example.com"]').count())) throw new Error('mail button missing');
+    // Alte Links mit ?ort= werden noch verstanden (als „Ort ist genau …“)
     await page.goto(B + '/kontakte?ort=Kiel');
-    await page.getByRole('button', { name: 'Als Schnellfilter speichern' }).click();
-    await page.getByRole('button', { name: 'Speichern' }).click();
-    await page.getByRole('link', { name: 'Alle aus Kiel' }).waitFor();
+    await page.getByText('Max Mustermann').waitFor();
+    if (await page.getByText('Erika Gabler').count()) throw new Error('old ort= link not applied');
+    // Filterbaukasten: Ort enthält „kie“ und Telefon beginnt mit 0170 (+49 zählt wie 0)
     await page.goto(B + '/kontakte');
-    await page.getByRole('link', { name: 'Alle aus Kiel' }).click();
-    await page.waitForURL(/ort=Kiel/);
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    await page.getByLabel('Feld').last().selectOption('city');
+    await page.getByLabel('Vergleich').last().selectOption('enthaelt');
+    await page.getByLabel('Wert').last().fill('kie');
+    await page.getByRole('button', { name: 'Bedingung hinzufügen' }).click();
+    await page.getByLabel('Feld').last().selectOption('phone');
+    await page.getByLabel('Vergleich').last().selectOption('beginnt');
+    await page.getByLabel('Wert').last().fill('0170');
+    await page.getByRole('button', { name: 'Anwenden' }).click();
+    await page.waitForURL(/f=phone/);
+    await page.getByText('Max Mustermann').waitFor();
+    if (await page.getByText('Erika Gabler').count()) throw new Error('filter not applied');
+    await page.getByRole('button', { name: 'Als Schnellfilter speichern' }).click();
+    await page.getByLabel('Name des Schnellfilters').fill('Kieler Handys');
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await page.getByRole('link', { name: 'Kieler Handys' }).waitFor();
+    await page.goto(B + '/kontakte');
+    await page.getByText('Erika Gabler').waitFor();
+    await page.getByRole('link', { name: 'Kieler Handys' }).click();
+    await page.waitForURL(/f=city/);
+    await page.getByText('Max Mustermann').waitFor();
     if (await page.getByText('Erika Gabler').count()) throw new Error('quick filter not applied');
   });
   await step('calendar day view, monthly popup, minutes', async () => {
