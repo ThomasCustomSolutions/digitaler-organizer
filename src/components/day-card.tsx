@@ -5,7 +5,7 @@ import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Droplets, Snowfla
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { notHidden } from "@/server/hidden-events";
-import { canSee, canSeeEvent } from "@/server/access";
+import { canSeeEvent, myOpenTodos } from "@/server/access";
 import { birthdaysBetween } from "@/server/birthdays";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { describeWeather, getWeather, isFresh } from "@/server/weather";
@@ -31,18 +31,13 @@ export async function DayCard({ user, now }: { user: Actor; now: Date }) {
   const from = startOfDay(now);
   const to = endOfDay(now);
   const todos = can(user, "aufgaben.sehen");
-  const openTodo = {
-    status: { not: "ERLEDIGT" as const },
-    list: canSee(user, "aufgaben"),
-    OR: [{ assignees: { some: { userId: user.id } } }, { assignees: { none: {} } }],
-  };
+  // Nur meine Aufgaben (mir zugewiesen oder frei in meinen/geteilten Listen), nicht alles, was ein Admin sehen darf
+  const openTodo = myOpenTodos(user);
   const [raw, dueToday, overdue, birthdays] = await Promise.all([
     db.event.findMany({ where: { AND: [canSeeEvent(user), await notHidden(user.id), overlapsRange(from, to)] } }),
     todos ? db.todo.count({ where: { ...openTodo, dueDate: dateOnly(now) } }) : 0,
-    // Überfällig: wie die Kachel und „Aufgaben → Alle Listen → Überfällig“
-    todos
-      ? db.todo.count({ where: { status: { not: "ERLEDIGT" }, list: canSee(user, "aufgaben"), dueDate: { lt: dateOnly(now) } } })
-      : 0,
+    // Überfällig: ebenfalls nur meine Aufgaben
+    todos ? db.todo.count({ where: { ...openTodo, dueDate: { lt: dateOnly(now) } } }) : 0,
     birthdaysBetween(user, from, to),
   ]);
   const events = expandEvents(raw, from, to).sort((a, b) => a.start.getTime() - b.start.getTime());

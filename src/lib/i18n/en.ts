@@ -305,6 +305,7 @@ export const en: Record<string, string> = {
   "Größe von {v0}": "Size of {v0}",
   "Grün = frei": "Green = free",
   "Guten Abend": "Good evening",
+  "Gute Nacht": "Good night",
   "Guten Morgen": "Good morning",
   "Halbjährlich": "Every 6 months",
   "Hallo": "Hello",

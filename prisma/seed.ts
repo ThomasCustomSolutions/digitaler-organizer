@@ -81,12 +81,15 @@ async function main() {
   // Kontakte
   await db.contact.createMany({
     data: [
-      { firstName: "Max", lastName: "Mustermann", company: "Musterfirma GmbH", email: "max@example.com", mobile: "+49 170 1234567", city: "Kiel", favorite: true, ownerId: admin.id },
+      { firstName: "Max", lastName: "Mustermann", company: "Musterfirma GmbH", email: "max@example.com", mobile: "+49 170 1234567", city: "Kiel", ownerId: admin.id },
       { firstName: "Erika", lastName: "Gabler", email: "erika@example.com", phone: "0431 987654", street: "Holstenstraße 1", postalCode: "24103", city: "Kiel", birthday: new Date("1985-03-12"), ownerId: admin.id },
-      { firstName: "Praxis", lastName: "Dr. Weiß", company: "Zahnarztpraxis", phone: "0431 555123", city: "Kiel", favorite: true, ownerId: admin.id },
+      { firstName: "Praxis", lastName: "Dr. Weiß", company: "Zahnarztpraxis", phone: "0431 555123", city: "Kiel", ownerId: admin.id },
       { firstName: "Hausverwaltung", lastName: "Nord", email: "info@example.org", phone: "040 1234567", city: "Hamburg", ownerId: admin.id },
     ],
   });
+  // Favoriten sind persönlich (Tabelle ContactFavorite)
+  const favs = await db.contact.findMany({ where: { ownerId: admin.id, firstName: { in: ["Max", "Praxis"] } }, select: { id: true } });
+  await db.contactFavorite.createMany({ data: favs.map((c) => ({ contactId: c.id, userId: admin.id })) });
 
   // Dokumente (kleine Textdateien in der Datenbank-Ablage)
   const docs = [

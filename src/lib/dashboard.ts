@@ -85,7 +85,21 @@ export function normalizeHidden(hidden: string[], rawLayout: unknown): Widget[] 
   return out;
 }
 
+/** Stunde (0–23) in der Zeitzone der App (Server-TZ, Standard Europe/Berlin), unabhängig von der Rechner-Zeitzone. */
+export function hourIn(now: Date, timeZone = process.env.TZ || "Europe/Berlin") {
+  try {
+    const part = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone }).formatToParts(now).find((p) => p.type === "hour");
+    return part ? Number(part.value) % 24 : now.getHours();
+  } catch {
+    return now.getHours();
+  }
+}
+
+/**
+ * Begrüßung nach Tageszeit: 5–11 Uhr „Guten Morgen“, 11–18 Uhr „Hallo“, 18–23 Uhr „Guten Abend“,
+ * nachts (23–5 Uhr) „Gute Nacht“. Vorher galt alles vor 11 Uhr als Morgen, also auch 1:28 Uhr.
+ */
 export function greeting(now: Date, tr: (k: string) => string = (k) => k) {
-  const h = now.getHours();
-  return tr(h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend");
+  const h = hourIn(now);
+  return tr(h >= 5 && h < 11 ? "Guten Morgen" : h >= 11 && h < 18 ? "Hallo" : h >= 18 && h < 23 ? "Guten Abend" : "Gute Nacht");
 }

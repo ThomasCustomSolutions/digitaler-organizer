@@ -79,3 +79,23 @@ export function permissionOf(
 export function canShare(item: { ownerId: string }, a: Actor, m: Module) {
   return a.perms.has("teilen") && (item.ownerId === a.id ? has(a, m, "anlegen") : has(a, m, "alle"));
 }
+
+/**
+ * „Meine“ offenen Aufgaben (Übersicht „Meine Aufgaben“ und „Dein Tag“): mir zugewiesen, oder
+ * niemandem zugewiesen in einer Liste, die mir gehört oder mit mir geteilt ist. Wer mit
+ * „aufgaben.alle“ alle Listen sieht (Admin), bekommt so nicht die freien Aufgaben anderer.
+ */
+export function myOpenTodos(a: Actor) {
+  return {
+    status: { not: "ERLEDIGT" as const },
+    AND: [
+      { list: canSee(a, "aufgaben") },
+      {
+        OR: [
+          { assignees: { some: { userId: a.id } } },
+          { assignees: { none: {} }, list: listVisibleTo(a.id) },
+        ],
+      },
+    ],
+  };
+}

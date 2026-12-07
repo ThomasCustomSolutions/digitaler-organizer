@@ -385,7 +385,8 @@ async function fillBase(ownerId: string): Promise<boolean> {
   }
 
   // ---------------- Kontakte ----------------
-  const demoContacts: Prisma.ContactCreateManyInput[] = [
+  // favorite: wird als persönlicher Favorit des Nutzers angelegt, der die Demodaten einfügt
+  const demoContacts: (Prisma.ContactCreateManyInput & { favorite?: boolean })[] = [
       {
         firstName: "Max",
         lastName: "Mustermann",
@@ -466,7 +467,8 @@ async function fillBase(ownerId: string): Promise<boolean> {
   // Nur Kontakte, die es im Adressbuch noch nicht gibt
   const freshContacts = [];
   for (const c of demoContacts) if (!(await findContactDuplicate(ownerId, c))) freshContacts.push(c);
-  await db.contact.createMany({ data: freshContacts });
+  for (const { favorite, ...c } of freshContacts)
+    await db.contact.create({ data: { ...c, ...(favorite && { favoritedBy: { create: { userId: ownerId } } }) } });
 
   // ---------------- Dokumente ----------------
   const docs: {

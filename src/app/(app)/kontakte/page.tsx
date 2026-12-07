@@ -4,6 +4,7 @@ import { Building2, Plus, Star, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee } from "@/server/access";
+import { favoriteInclude, isFavorite } from "@/server/favorites";
 import { Badge, buttonClass, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { searchTeam } from "@/server/team";
@@ -50,12 +51,15 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
         })),
       ],
     },
-    include: { owner: { select: { name: true } } },
+    include: { owner: { select: { name: true } }, ...favoriteInclude(user.id) },
   });
   const contacts =
     view === "team"
       ? []
-      : allContacts.filter((c) => (view !== "favoriten" || c.favorite) && matchesFilter(c, conds, params.m));
+      : allContacts
+          // Favoriten sind persönlich: nur die eigenen Markierungen zählen
+          .map((c) => ({ ...c, favorite: isFavorite(c) }))
+          .filter((c) => (view !== "favoriten" || c.favorite) && matchesFilter(c, conds, params.m));
   // Vorschläge für das Wertefeld im Filterbaukasten (aus allen sichtbaren Einträgen)
   const distinct = (vals: (string | null | undefined)[]) =>
     [...new Map(vals.filter((v): v is string => !!v?.trim()).map((v) => [v.trim().toLowerCase(), v.trim()])).values()]

@@ -7,7 +7,8 @@ import { z } from "zod";
 import { contactSchema } from "@/server/validation";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
-import { canDelete, canEdit } from "@/server/access";
+import { canDelete, canEdit, canSee } from "@/server/access";
+import { setContactFavorite } from "@/server/favorites";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
 import { contactLabel, findContactDuplicate } from "@/server/duplicates";
@@ -43,9 +44,11 @@ export async function createContact(_: FormState, formData: FormData): Promise<F
   const tr = await getT();
   const parsed = contactSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
-  const dup = await contactDuplicateError(tr, user.id, parsed.data);
+  const { favorite, ...data } = parsed.data;
+  const dup = await contactDuplicateError(tr, user.id, data);
   if (dup) return { error: dup.error };
-  const contact = await db.contact.create({ data: { ...parsed.data, ownerId: user.id } });
+  const contact = await db.contact.create({ data: { ...data, ownerId: user.id } });
+  if (favorite) await setContactFavorite(user.id, contact.id, true);
   await logActivity({
     actor: user,
     action: "angelegt",
@@ -64,10 +67,13 @@ export async function updateContact(id: string, _: FormState, formData: FormData
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
   const owner = await db.contact.findFirst({ where: { id, ...canEdit(user, "kontakte") }, select: { ownerId: true } });
   if (!owner) return { error: tr("Keine Berechtigung.") };
-  const dup = await contactDuplicateError(tr, owner.ownerId, parsed.data, id);
+  const { favorite, ...data } = parsed.data;
+  const dup = await contactDuplicateError(tr, owner.ownerId, data, id);
   if (dup) return { error: dup.error };
-  const res = await db.contact.updateMany({ where: { id, ...canEdit(user, "kontakte") }, data: parsed.data });
+  const res = await db.contact.updateMany({ where: { id, ...canEdit(user, "kontakte") }, data });
   if (res.count === 0) return { error: tr("Keine Berechtigung.") };
+  // Der Haken „Favorit“ gilt nur für den, der gerade bearbeitet
+  await setContactFavorite(user.id, id, favorite);
   await logActivity({
     actor: user,
     action: "geaendert",
@@ -128,13 +134,15 @@ export async function createContactQuick(
       ...input,
     });
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
-  const dup = await contactDuplicateError(tr, user.id, parsed.data);
+  const { favorite, ...data } = parsed.data;
+  const dup = await contactDuplicateError(tr, user.id, data);
   if (dup) {
     // Vorhandenen Kontakt zum Verknüpfen anbieten statt einen zweiten anzulegen
     const e = await db.contact.findUnique({ where: { id: dup.id } });
     return { error: dup.error, ...(e && { existing: optionOf(e) }) };
   }
-  const c = await db.contact.create({ data: { ...parsed.data, ownerId: user.id } });
+  const c = await db.contact.create({ data: { ...data, ownerId: user.id } });
+  if (favorite) await setContactFavorite(user.id, c.id, true);
   const label = `${c.firstName} ${c.lastName}`.trim();
   await logActivity({ actor: user, action: "angelegt", area: "kontakte", title: label, targetId: c.id });
   revalidatePath("/kontakte");
@@ -185,12 +193,16 @@ export async function deleteContactFilter(id: string) {
   revalidatePath("/kontakte");
 }
 
-/** Kontakt als Favorit markieren oder nicht (Stern in der Kontaktansicht). */
+/** Kontakt für mich als Favorit markieren oder nicht (Stern in der Kontaktansicht). Favoriten sind pro Nutzer. */
 export async function toggleContactFavorite(id: string) {
-  const user = await requirePermission("kontakte.anlegen");
-  const c = await db.contact.findFirst({ where: { AND: [{ id }, canEdit(user, "kontakte")] }, select: { favorite: true } });
+  const user = await requirePermission("kontakte.sehen");
+  const c = await db.contact.findFirst({
+    where: { AND: [{ id }, canSee(user, "kontakte")] },
+    select: { favoritedBy: { where: { userId: user.id }, select: { userId: true } } },
+  });
   if (!c) return;
-  await db.contact.update({ where: { id }, data: { favorite: !c.favorite } });
+  await setContactFavorite(user.id, id, c.favoritedBy.length === 0);
+  revalidatePath("/");
   revalidatePath("/kontakte");
   revalidatePath(`/kontakte/${id}`);
 }

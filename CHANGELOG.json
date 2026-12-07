@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.29.1",
+      "date": "2026-12-07",
+      "title": { "de": "Kleinigkeiten bei neuen Konten", "en": "Small fixes for new accounts" },
+      "items": [
+        { "de": "Begrüßung passt zur Uhrzeit: nachts (23 bis 5 Uhr) heißt es „Gute Nacht“ statt „Guten Morgen“, immer nach deutscher Zeit.", "en": "The greeting matches the time: at night (11 pm to 5 am) it says “Good night” instead of “Good morning”, always in German time." },
+        { "de": "Übersicht: „Meine Aufgaben“ und „Dein Tag“ zeigen nur noch eigene Aufgaben (mir zugewiesen oder frei in meinen bzw. mit mir geteilten Listen). Admins sehen dort nicht mehr die Aufgaben anderer.", "en": "Overview: “My tasks” and “Your day” only show your own tasks (assigned to you or unassigned in your own or shared lists). Admins no longer see other people's tasks there." },
+        { "de": "Kontakt-Favoriten sind jetzt persönlich: Jeder hat seine eigenen, auch bei freigegebenen Kontakten. Bisherige Favoriten bleiben beim Besitzer des Kontakts.", "en": "Contact favourites are now personal: everyone has their own, also for shared contacts. Existing favourites stay with the contact's owner." }
+      ]
+    },
+    {
       "version": "1.29.0",
       "date": "2026-12-07",
       "title": { "de": "Neue Nutzer einfacher anlegen, Linovation als Standard", "en": "Easier new users, Linovation by default" },

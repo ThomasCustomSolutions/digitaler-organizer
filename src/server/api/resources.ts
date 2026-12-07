@@ -48,6 +48,7 @@ async function checkList(ctx: ApiCtx, ownerId: string, name: string, exceptId?: 
 import { getTeamMember, searchTeam, type TeamMember } from "@/server/team";
 import { assigneeIdsFromInput, assigneeInclude, assigneeNames, resolveAssignees, setAssignees } from "@/server/todo-assignees";
 import { z } from "zod";
+import { setContactFavorite } from "@/server/favorites";
 
 /**
  * Die Bereiche der REST-API. Jeder Bereich beschreibt seine Felder einmal; daraus
@@ -155,7 +156,7 @@ const Q: Filter = { name: "q", description: "Suchbegriff" };
 
 // --- Kontakte ---------------------------------------------------------------------------------
 
-const contactInclude = { shares: shareSelect, owner: ownerSelect } as const;
+const contactInclude = { shares: shareSelect, owner: ownerSelect, favoritedBy: { select: { userId: true } } } as const;
 type ContactRec = Awaited<ReturnType<typeof db.contact.findFirstOrThrow<{ include: typeof contactInclude }>>>;
 
 const contactJson = (ctx: ApiCtx, c: ContactRec): Row => ({
@@ -172,7 +173,8 @@ const contactJson = (ctx: ApiCtx, c: ContactRec): Row => ({
   city: c.city,
   birthday: day(c.birthday),
   notes: c.notes,
-  favorite: c.favorite,
+  // Favoriten sind persönlich: Favorit des Schlüssel-Besitzers
+  favorite: c.favoritedBy.some((f) => f.userId === ctx.actor.id),
   ownerName: c.owner.name,
   access: permissionOf(c, ctx.actor, "kontakte"),
   createdAt: iso(c.createdAt),
@@ -199,7 +201,7 @@ const contacts: Resource = {
     { name: "city", type: "string", description: "Ort" },
     { name: "birthday", type: "string", format: "date", description: "Geburtstag (JJJJ-MM-TT)" },
     { name: "notes", type: "string", description: "Notizen" },
-    { name: "favorite", type: "boolean", description: "Favorit" },
+    { name: "favorite", type: "boolean", description: "Mein Favorit (persönlich, pro Nutzer)" },
     OWNER,
     ACCESS,
     ...TIMES,
@@ -211,7 +213,7 @@ const contacts: Resource = {
       AND: [
         canSee(ctx.actor, "kontakte"),
         s ? { OR: ["firstName", "lastName", "company", "position", "email", "city", "postalCode"].map((f) => ({ [f]: contains(s) })) } : {},
-        q.get("favorite") === "true" ? { favorite: true } : {},
+        q.get("favorite") === "true" ? { favoritedBy: { some: { userId: ctx.actor.id } } } : {},
       ],
     };
     const [items, total] = await Promise.all([
@@ -228,8 +230,12 @@ const contacts: Resource = {
     requirePerm(ctx, "kontakte.anlegen");
     const parsed = contactSchema.safeParse(formOf(input, contacts.fields));
     if (!parsed.success) zodFail(ctx, parsed.error);
-    await checkContact(ctx, ctx.actor.id, parsed.data);
-    const c = await db.contact.create({ data: { ...parsed.data, ownerId: ctx.actor.id }, include: contactInclude });
+    const { favorite, ...data } = parsed.data;
+    await checkContact(ctx, ctx.actor.id, data);
+    const c = await db.contact.create({
+      data: { ...data, ownerId: ctx.actor.id, ...(favorite && { favoritedBy: { create: { userId: ctx.actor.id } } }) },
+      include: contactInclude,
+    });
     await logActivity({ actor: ctx.actor, action: "angelegt", area: "kontakte", title: `${c.firstName} ${c.lastName}`.trim(), targetId: c.id });
     return contactJson(ctx, c);
   },
@@ -241,9 +247,11 @@ const contacts: Resource = {
     if (!parsed.success) zodFail(ctx, parsed.error);
     const owner = await db.contact.findFirst({ where: { id, ...canEdit(ctx.actor, "kontakte") }, select: { ownerId: true } });
     if (!owner) throw new ApiError(403, "forbidden", ctx.tr("Keine Berechtigung."));
-    await checkContact(ctx, owner.ownerId, parsed.data, id);
-    const res = await db.contact.updateMany({ where: { id, ...canEdit(ctx.actor, "kontakte") }, data: parsed.data });
+    const { favorite, ...data } = parsed.data;
+    await checkContact(ctx, owner.ownerId, data, id);
+    const res = await db.contact.updateMany({ where: { id, ...canEdit(ctx.actor, "kontakte") }, data });
     if (res.count === 0) throw new ApiError(403, "forbidden", ctx.tr("Keine Berechtigung."));
+    await setContactFavorite(ctx.actor.id, id, favorite);
     await logActivity({ actor: ctx.actor, action: "geaendert", area: "kontakte", title: `${parsed.data.firstName} ${parsed.data.lastName}`.trim(), targetId: id });
     return (await contacts.get(ctx, id))!;
   },

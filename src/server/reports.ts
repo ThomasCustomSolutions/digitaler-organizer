@@ -342,7 +342,7 @@ export async function runReport(user: Actor, p: ReportParams): Promise<ReportRes
   if (p.q === "kontakte") {
     const contacts = await db.contact.findMany({
       where: { AND: [canSee(user, "kontakte"), p.wer === "alle" ? {} : { ownerId: p.wer === "ich" ? user.id : p.wer }] },
-      select: { city: true, company: true, favorite: true, ownerId: true, createdAt: true },
+      select: { city: true, company: true, ownerId: true, createdAt: true, favoritedBy: { where: { userId: user.id }, select: { userId: true } } },
     });
     const hasRange = range.from || range.to;
     // Ort/Firma ohne Unterschied in Groß-/Kleinschreibung und Leerzeichen zusammenfassen
@@ -362,7 +362,8 @@ export async function runReport(user: Actor, p: ReportParams): Promise<ReportRes
           break;
         }
         case "favorit":
-          counter.add(c.favorite ? "ja" : "nein", "");
+          // Favoriten sind persönlich: zählt, ob ich den Kontakt markiert habe
+          counter.add(c.favoritedBy.length > 0 ? "ja" : "nein", "");
           break;
         case "besitzer":
           counter.add(c.ownerId, personName(c.ownerId));

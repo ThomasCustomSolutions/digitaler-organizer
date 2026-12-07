@@ -84,6 +84,7 @@ model User {
   eventShares       EventShare[]
   contacts          Contact[]
   contactShares     ContactShare[]
+  contactFavorites  ContactFavorite[]
   todoLists         TodoList[]
   todoListShares    TodoListShare[]
   todoListTrash     TodoListTrash[]
@@ -247,15 +248,28 @@ model Contact {
   city       String?
   birthday   DateTime?      @db.Date
   notes      String?
-  favorite   Boolean        @default(false)
   ownerId    String
   owner      User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   shares     ContactShare[]
+  /// Nutzer, die diesen Kontakt als Favorit markiert haben (Favoriten sind pro Nutzer)
+  favoritedBy ContactFavorite[]
   events     Event[]        @relation("EventContacts")
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 
   @@index([ownerId, lastName])
+}
+
+/// Persönlicher Favorit: jeder Nutzer markiert seine eigenen Favoriten (auch bei freigegebenen Kontakten)
+model ContactFavorite {
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([contactId, userId])
+  @@index([userId])
 }
 
 model ContactShare {

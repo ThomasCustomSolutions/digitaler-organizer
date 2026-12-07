@@ -6,7 +6,8 @@ import { AlertTriangle, CalendarDays, CheckSquare, FileText, Mail, Phone, Plus, 
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { notHidden } from "@/server/hidden-events";
-import { canSee, canSeeEvent, canSeeDocument, permissionOf } from "@/server/access";
+import { canSee, canSeeEvent, canSeeDocument, myOpenTodos, permissionOf } from "@/server/access";
+import { isFavoriteOf } from "@/server/favorites";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
 import { FileIcon } from "@/components/file-icon";
@@ -66,12 +67,9 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
   if (show.kontakte) available.push("favoriten");
   const on = (w: Widget) => available.includes(w) && !hidden.includes(w) && !(big && w === "schnell");
 
-  // „Meine Aufgaben“: mir zugewiesen oder niemandem
-  const openTodoWhere = {
-    status: { not: "ERLEDIGT" as const },
-    list: canSee(user, "aufgaben"),
-    OR: [{ assignees: { some: { userId: user.id } } }, { assignees: { none: {} } }],
-  };
+  // „Meine Aufgaben“: mir zugewiesen oder niemandem zugewiesen in meinen eigenen/mit mir geteilten Listen
+  // (nicht in allen Listen, die ein Admin mit „alle verwalten“ sehen darf)
+  const openTodoWhere = myOpenTodos(user);
   // Kennzahlen: alle offenen Aufgaben aller sichtbaren Listen (wie „Aufgaben → Alle Listen“)
   const allOpenWhere = { status: { not: "ERLEDIGT" as const }, list: canSee(user, "aufgaben") };
   const horizon = simple ? addDays(now, 90) : addDays(today, 15);
@@ -98,7 +96,8 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     show.aufgaben && on("zahlen") ? db.todo.count({ where: { status: "IN_ARBEIT", list: canSee(user, "aufgaben") } }) : 0,
     on("favoriten")
       ? db.contact.findMany({
-          where: { ...canSee(user, "kontakte"), favorite: true },
+          // Nur meine eigenen Favoriten (Favoriten sind pro Nutzer)
+          where: { AND: [canSee(user, "kontakte"), isFavoriteOf(user.id)] },
           orderBy: { firstName: "asc" },
           take: n("favoriten"),
         })

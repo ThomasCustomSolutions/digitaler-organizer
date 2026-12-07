@@ -18,6 +18,7 @@ import { deleteContact, toggleContactFavorite, updateContact } from "../actions"
 import { DetailShell } from "@/components/detail-shell";
 import { ContactButtons } from "@/components/contact-buttons";
 import { backFrom } from "@/lib/back";
+import { favoriteInclude, isFavorite } from "@/server/favorites";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -33,13 +34,15 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
 
   const c = await db.contact.findFirst({
     where: { id, ...canSee(user, "kontakte") },
-    include: { shares: true, owner: { select: { name: true } } },
+    include: { shares: true, owner: { select: { name: true } }, ...favoriteInclude(user.id) },
   });
   if (!c) notFound();
 
   const permission = permissionOf(c, user, "kontakte");
   const share = canShare(c, user, "kontakte");
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
+  // Favoriten sind persönlich: nur die Markierung des angemeldeten Nutzers zählt
+  const favorite = isFavorite(c);
 
   if (bearbeiten !== undefined && permission !== "read") {
     return (
@@ -61,7 +64,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
             city: c.city ?? "",
             birthday: toDateInput(c.birthday),
             notes: c.notes ?? "",
-            favorite: c.favorite,
+            favorite,
           }}
         />
       </DetailShell>
@@ -77,14 +80,12 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         action={
           <div className="flex flex-wrap items-center gap-2">
             <ContactButtons email={c.email} phone={c.phone} mobile={c.mobile} both />
-            {permission !== "read" && (
-              <form action={toggleContactFavorite.bind(null, c.id)}>
-                <button className={buttonClass("secondary", "sm")} aria-pressed={c.favorite} title={c.favorite ? tr("Nicht mehr Favorit") : tr("Als Favorit markieren")}>
-                  <Star className={c.favorite ? "size-4 fill-warning text-warning" : "size-4"} />
-                  {c.favorite ? tr("Favorit") : tr("Als Favorit")}
-                </button>
-              </form>
-            )}
+            <form action={toggleContactFavorite.bind(null, c.id)}>
+              <button className={buttonClass("secondary", "sm")} aria-pressed={favorite} title={favorite ? tr("Nicht mehr Favorit") : tr("Als Favorit markieren")}>
+                <Star className={favorite ? "size-4 fill-warning text-warning" : "size-4"} />
+                {favorite ? tr("Favorit") : tr("Als Favorit")}
+              </button>
+            </form>
             {share && (
               <ShareDialog type="contact" id={c.id} path={`/kontakte/${c.id}`} users={otherUsers} shares={c.shares} />
             )}
@@ -108,7 +109,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
           <div>
             <h2 className="flex items-center gap-2 text-xl font-semibold">
               {name}
-              {c.favorite && <Star className="size-4 fill-warning text-warning" />}
+              {favorite && <Star className="size-4 fill-warning text-warning" />}
             </h2>
             {(c.company || c.position) && <p className="text-muted">{[c.position, c.company].filter(Boolean).join(" · ")}</p>}
             {c.ownerId !== user.id && (
