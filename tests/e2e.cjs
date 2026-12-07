@@ -221,6 +221,35 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.getByText('Zahnarzt Kontrolle').first().waitFor();
     await page.screenshot({ path: `${S}/kalender.png` });
   });
+  await step('calendar: click event opens it in every view, empty spot selects day', async () => {
+    const tomorrow = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    for (const v of ['woche', '2wochen', 'monat']) {
+      await page.goto(B + '/kalender?ansicht=' + v + '&tag=' + tomorrow);
+      await page.locator('[data-event-chip]:visible', { hasText: 'Zahnarzt Kontrolle' }).first().click();
+      await page.waitForURL(/kalender\/c/);
+      if ((await page.locator('input[name=title]').inputValue()) !== 'Zahnarzt Kontrolle') throw new Error('wrong event opened in ' + v);
+    }
+    // Freie Stelle im Tag: wählt nur den Tag (bisheriges Verhalten)
+    await page.goto(B + '/kalender?ansicht=woche&tag=' + tomorrow);
+    const cell = page.locator('[data-event-chip]:visible', { hasText: 'Zahnarzt Kontrolle' }).first().locator('xpath=ancestor::div[1]');
+    const box = await cell.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 8);
+    await page.waitForURL(new RegExp('tag=' + tomorrow));
+    if (/kalender\/c/.test(page.url())) throw new Error('empty spot opened event');
+    const next = page.locator('[data-event-chip]:visible', { hasText: 'Zahnarzt Kontrolle' }).first().locator('xpath=ancestor::div[1]/following-sibling::div[1]');
+    const nb = await next.boundingBox();
+    await page.mouse.click(nb.x + nb.width / 2, nb.y + nb.height - 8);
+    const after = new Date(Date.now() + 2 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    await page.waitForURL(new RegExp('tag=' + after));
+    if (!page.url().includes('ansicht=woche')) throw new Error('view lost: ' + page.url());
+    // Handy: Termin antippen öffnet ihn ebenfalls
+    const pm = await browser.newContext({ ...require('playwright').devices['Pixel 7'], locale: 'de-DE', timezoneId: 'Europe/Berlin', storageState: await ctx.storageState() });
+    const ph = await pm.newPage();
+    await ph.goto(B + '/kalender?ansicht=monat&tag=' + tomorrow);
+    await ph.locator('[data-event-chip]:visible', { hasText: 'Zahnarzt Kontrolle' }).first().tap();
+    await ph.waitForURL(/kalender\/c/);
+    await pm.close();
+  });
   await step('documents', async () => {
     fs.writeFileSync(`${S}/Rechnung-Dezember.txt`, 'Rechnung 123');
     await page.goto(B + '/dokumente');

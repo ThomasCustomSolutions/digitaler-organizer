@@ -113,6 +113,9 @@ export async function MonthCalendar({
   const isWeekView = weeks > 0;
   const isDayView = weeks < 0;
   const maxChips = weeks === 1 ? 12 : weeks === 2 ? 6 : 3;
+  const mobileChips = weeks === 1 ? 6 : weeks === 2 ? 4 : 2;
+  const eventHref = (e: CalendarEvent) =>
+    e.href ?? `/kalender/${e.id}${e.recurrence ? `?am=${encodeURIComponent(e.start.toISOString())}` : ""}`;
   const prev = isDayView
     ? href({ tag: tr.fmt(subDays(selected, 1), "yyyy-MM-dd") })
     : isWeekView
@@ -160,7 +163,8 @@ export async function MonthCalendar({
                   v.value === view ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
                 )}
               >
-                {tr(v.label)}
+                {/* „Tag“ heißt englisch klein „day“ (Einheit bei Erinnerungen), hier als Knopf groß */}
+                {tr(v.label).replace(/^./, (c) => c.toUpperCase())}
               </Link>
             ))}
           </nav>
@@ -194,55 +198,116 @@ export async function MonthCalendar({
             const dayEvents = eventsOn(day);
             const isSelected = isSameDay(day, selected);
             return (
-              <Link prefetch={false}
+              <div
                 key={day.toISOString()}
-                href={dayHref(day)}
                 className={cn(
-                  "flex min-h-14 flex-col gap-1 border-r border-b border-border p-1 text-left transition hover:bg-surface-2 sm:min-h-24 sm:p-1.5 [&:nth-child(8n)]:border-r-0",
+                  "relative flex min-h-14 flex-col gap-1 border-r border-b border-border p-1 text-left transition hover:bg-surface-2 sm:min-h-24 sm:p-1.5 [&:nth-child(8n)]:border-r-0",
                   weeks === 1 && "min-h-32 sm:min-h-72",
                   weeks === 2 && "sm:min-h-40",
                   !isWeekView && !isSameMonth(day, month) && "bg-surface-2/50 text-muted",
                   isSelected && "bg-accent-soft/60",
                 )}
               >
+                {/* Klick auf eine freie Stelle wählt den Tag; Termine darüber öffnen sich direkt */}
+                <Link
+                  prefetch={false}
+                  href={dayHref(day)}
+                  className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  aria-label={tr.fmt(day, "EEEE, d. MMMM yyyy")}
+                  aria-current={isSelected ? "date" : undefined}
+                />
                 <span
                   className={cn(
-                    "grid size-6 place-items-center self-center rounded-full text-xs font-medium sm:self-start",
+                    "pointer-events-none relative grid size-6 place-items-center self-center rounded-full text-xs font-medium sm:self-start",
                     isToday(day) && "bg-accent text-accent-text",
                     isSelected && !isToday(day) && "ring-2 ring-accent",
                   )}
                 >
                   {tr.fmt(day, isWeekView && (day.getDate() === 1 || day === week[0]) ? "d.M." : "d")}
                 </span>
-                {/* Mobil: Punkte, Desktop: Titel */}
-                <span className="flex flex-wrap justify-center gap-0.5 sm:hidden">
-                  {dayEvents.slice(0, isWeekView ? 6 : 3).map((e) => (
-                    <span key={e.key} className={cn("size-1.5 rounded-full", e.birthday ? "bg-warning" : dotClass(e.category))} />
-                  ))}
-                </span>
-                <span className="hidden flex-col gap-0.5 sm:flex">
-                  {dayEvents.slice(0, maxChips).map((e) => (
-                    <span
-                      key={e.key}
-                      title={e.title}
-                      className={cn(
-                        "truncate rounded px-1 text-[11px]",
-                        weeks === 1 && "py-0.5 text-xs whitespace-normal",
-                        e.birthday ? "bg-warning-soft text-warning" : chipClass(e.category),
-                        e.hidden && "opacity-50 line-through",
+                {linkEvents ? (
+                  <>
+                    <span className="pointer-events-none relative hidden flex-col gap-0.5 sm:flex">
+                      {dayEvents.slice(0, maxChips).map((e) => (
+                        <Link
+                          prefetch={false}
+                          key={e.key}
+                          href={eventHref(e)}
+                          title={e.title}
+                          data-event-chip
+                          className={cn(
+                            "pointer-events-auto block truncate rounded px-1 text-[11px] hover:brightness-95 hover:ring-1 hover:ring-current/30",
+                            weeks === 1 && "py-0.5 text-xs whitespace-normal",
+                            e.birthday ? "bg-warning-soft text-warning" : chipClass(e.category),
+                            e.hidden && "opacity-50 line-through",
+                          )}
+                        >
+                          {e.birthday && "🎂 "}
+                          {e.role && <RoleMark role={e.role} tr={tr} className="mr-0.5 align-[-2px]" />}
+                          {!e.allDay && isSameDay(e.start, day) && `${tr.fmt(e.start, "HH:mm")} `}
+                          {e.title}
+                        </Link>
+                      ))}
+                      {dayEvents.length > maxChips && (
+                        <span className="px-1 text-[11px] text-muted">{tr("+{n} weitere", { n: dayEvents.length - maxChips })}</span>
                       )}
-                    >
-                      {e.birthday && "🎂 "}
-                      {e.role && <RoleMark role={e.role} tr={tr} className="mr-0.5 align-[-2px]" />}
-                      {!e.allDay && isSameDay(e.start, day) && `${tr.fmt(e.start, "HH:mm")} `}
-                      {e.title}
                     </span>
-                  ))}
-                  {dayEvents.length > maxChips && (
-                    <span className="px-1 text-[11px] text-muted">{tr("+{n} weitere", { n: dayEvents.length - maxChips })}</span>
-                  )}
-                </span>
-              </Link>
+                    {/* Mobil: schmale Balken zum Antippen (Desktop-Variante steht davor) */}
+                    <span className="pointer-events-none relative flex flex-col gap-0.5 sm:hidden">
+                      {dayEvents.slice(0, mobileChips).map((e) => (
+                        <Link
+                          prefetch={false}
+                          key={e.key}
+                          href={eventHref(e)}
+                          title={e.title}
+                          data-event-chip
+                          className={cn(
+                            "pointer-events-auto block truncate rounded px-0.5 py-px text-[10px] leading-tight",
+                            e.birthday ? "bg-warning-soft text-warning" : chipClass(e.category),
+                            e.hidden && "opacity-50 line-through",
+                          )}
+                        >
+                          {e.birthday && "🎂"}
+                          {e.title}
+                        </Link>
+                      ))}
+                      {dayEvents.length > mobileChips && (
+                        <span className="text-center text-[10px] leading-tight text-muted">+{dayEvents.length - mobileChips}</span>
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="pointer-events-none relative flex flex-wrap justify-center gap-0.5 sm:hidden">
+                      {dayEvents.slice(0, isWeekView ? 6 : 3).map((e) => (
+                        <span key={e.key} className={cn("size-1.5 rounded-full", e.birthday ? "bg-warning" : dotClass(e.category))} />
+                      ))}
+                    </span>
+                    <span className="pointer-events-none relative hidden flex-col gap-0.5 sm:flex">
+                      {dayEvents.slice(0, maxChips).map((e) => (
+                        <span
+                          key={e.key}
+                          title={e.title}
+                          className={cn(
+                            "truncate rounded px-1 text-[11px]",
+                            weeks === 1 && "py-0.5 text-xs whitespace-normal",
+                            e.birthday ? "bg-warning-soft text-warning" : chipClass(e.category),
+                            e.hidden && "opacity-50 line-through",
+                          )}
+                        >
+                          {e.birthday && "🎂 "}
+                          {e.role && <RoleMark role={e.role} tr={tr} className="mr-0.5 align-[-2px]" />}
+                          {!e.allDay && isSameDay(e.start, day) && `${tr.fmt(e.start, "HH:mm")} `}
+                          {e.title}
+                        </span>
+                      ))}
+                      {dayEvents.length > maxChips && (
+                        <span className="px-1 text-[11px] text-muted">{tr("+{n} weitere", { n: dayEvents.length - maxChips })}</span>
+                      )}
+                    </span>
+                  </>
+                )}
+              </div>
             );
             }),
           ])}
@@ -355,7 +420,7 @@ export async function MonthCalendar({
               return (
                 <li key={e.key}>
                   {linkEvents ? (
-                    <Link prefetch={false} href={e.href ?? `/kalender/${e.id}${e.recurrence ? `?am=${encodeURIComponent(e.start.toISOString())}` : ""}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
+                    <Link prefetch={false} href={eventHref(e)} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
                       {content}
                     </Link>
                   ) : (

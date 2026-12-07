@@ -52,6 +52,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       points: [
         "Ansicht oben wählen: Tag, Woche, 2 Wochen oder Monat. „Heute“ springt zurück, die Pfeile blättern.",
         "In der Tagesansicht stehen die Uhrzeiten links. Klick auf eine Stunde legt dort einen Termin an, die rote Linie zeigt die aktuelle Zeit.",
+        "Ein Klick auf einen Termin öffnet ihn direkt, in jeder Ansicht. Ein Klick auf eine freie Stelle im Tag zeigt rechts (am Handy darunter) alle Termine dieses Tages.",
         "Farben zeigen die Kategorie (Online, Kunde, Präsenz, Urlaub, Privat). Krone = du organisierst, Haken = du nimmst teil.",
         "Geburtstage deiner Kontakte und Kollegen erscheinen automatisch.",
         "Ausgeblendete Termine lassen sich oben wieder anzeigen oder verbergen.",
@@ -64,6 +65,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       points: [
         "Choose the view at the top: day, week, 2 weeks or month. “Today” jumps back, the arrows page through.",
         "The day view shows the hours on the left. Click an hour to create an event there; the red line marks the current time.",
+        "Clicking an event opens it directly, in every view. Clicking an empty spot in a day lists all its events on the right (below on a phone).",
         "Colours show the category (Online, Customer, In person, Holiday, Private). Crown = you organise it, check mark = you take part.",
         "Birthdays of your contacts and colleagues appear automatically.",
         "Hidden events can be shown or concealed again at the top.",

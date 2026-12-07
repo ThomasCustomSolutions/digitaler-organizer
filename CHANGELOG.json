@@ -1,6 +1,15 @@
 {
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
+    {
+      "version": "1.35.0",
+      "date": "2026-12-07",
+      "title": { "de": "Termine in jeder Kalenderansicht direkt öffnen", "en": "Open events directly in every calendar view" },
+      "items": [
+        { "de": "In Woche, 2 Wochen und Monat öffnet ein Klick auf einen Termin ihn jetzt sofort, wie bisher schon in der Tagesansicht. Ein Klick auf eine freie Stelle im Tag zeigt weiterhin dessen Termine in der Tagesliste.", "en": "In week, 2 weeks and month view, clicking an event now opens it right away, as in the day view. Clicking an empty spot in a day still lists its events." },
+        { "de": "Am Handy stehen die Termine statt als Punkte als kleine farbige Balken mit Titel im Kalender und lassen sich direkt antippen.", "en": "On phones, events now appear as small coloured bars with their title instead of dots and can be tapped directly." }
+      ]
+    },
     {"version": "1.34.2", "date": "2026-12-07", "title": {"de": "Linovation flüssiger auf dem Handy", "en": "Smoother Linovation theme on phones"}, "items": [{"de": "Das Linovation-Design ruckelt auf dem Handy nicht mehr: Der Leuchthintergrund wird beim Ein- und Ausblenden der Adressleiste nicht mehr neu gezeichnet.", "en": "The Linovation theme no longer stutters on phones: the glowing background is no longer redrawn when the address bar shows or hides."}, {"de": "Auf dem Handy leuchten Karten und Symbole mit scharfen Rändern statt weicher Schatten. Das sieht fast gleich aus und scrollt so schnell wie Hell und Dunkel. Am PC bleibt alles wie bisher.", "en": "On phones, cards and icons glow with crisp edges instead of soft shadows. It looks almost the same and scrolls as fast as Light and Dark. On the PC everything stays as before."}]},
     {
       "version": "1.34.1",
