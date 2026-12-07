@@ -163,8 +163,7 @@ export async function MonthCalendar({
                   v.value === view ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
                 )}
               >
-                {/* „Tag“ heißt englisch klein „day“ (Einheit bei Erinnerungen), hier als Knopf groß */}
-                {tr(v.label).replace(/^./, (c) => c.toUpperCase())}
+                {tr(v.label)}
               </Link>
             ))}
           </nav>
@@ -384,7 +383,7 @@ export async function MonthCalendar({
                       {e.needsMinutes && (
                         <span className="inline-flex items-center gap-1">
                           <FileText className="size-3" />
-                          {tr("Protokoll")}</span>
+                          {tr("Protokoll|Meeting")}</span>
                       )}
                       {e.reminderMinutes !== null && (
                         <span className="inline-flex items-center gap-1">

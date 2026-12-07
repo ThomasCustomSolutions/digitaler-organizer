@@ -47,7 +47,7 @@ export function HeaderSearch() {
     router.push(`/suche?${s}`);
   }
 
-  const placeholder = isGlobal ? tr("Überall suchen …") : tr("In {v0} suchen …", { v0: tr(SEARCH_AREAS[validArea!]) });
+  const placeholder = isGlobal ? tr("Überall suchen …") : tr("In {v0} suchen …", { v0: tr.locale === "de" ? tr(SEARCH_AREAS[validArea!]) : tr(SEARCH_AREAS[validArea!]).toLowerCase() });
 
   return (
     <form onSubmit={submit} role="search" className="relative min-w-0 flex-1 md:max-w-md">

@@ -81,7 +81,7 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
           <EmptyState
             icon={<FileText className="size-7" />}
             title={onlyOpen ? tr("Alle Protokolle erledigt") : tr("Keine Meetings mit Protokoll")}
-            text={tr("Beim Termin das Häkchen „Meeting: Protokoll nötig“ setzen, dann erscheint er hier, sobald er vorbei ist.")}
+            text={tr("Beim Termin das Häkchen „Protokoll nötig“ setzen, dann erscheint er hier, sobald er vorbei ist.")}
           />
         ) : (
           <ul className="divide-y divide-border">
@@ -99,7 +99,7 @@ export default async function MinutesPage({ searchParams }: PageProps<"/kalender
                     {r.done && tr(" · erledigt von {doneBy} am {v1}", { doneBy: r.done.doneBy, v1: tr.fmt(r.done.doneAt, "d.M.") })}
                   </p>
                 </div>
-                {r.done ? <Badge tone="success">{tr("Protokoll da")}</Badge> : <Badge tone="warning">{tr("Protokoll fehlt")}</Badge>}
+                {r.done ? <Badge tone="success">{tr("Protokoll da")}</Badge> : <Badge tone="warning">{tr("Protokoll fehlt|Badge")}</Badge>}
                 {r.done?.documentId ? (
                   <Link href={`/dokumente/${r.done.documentId}?zurueck=${encodeURIComponent("/kalender/protokolle")}`} className={buttonClass("secondary", "sm")}>
                     <FileText className="size-4" /> {tr("Öffnen")}

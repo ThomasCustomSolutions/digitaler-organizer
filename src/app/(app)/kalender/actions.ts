@@ -172,20 +172,20 @@ export async function createMinutesDocument(eventId: string, occurrence: string)
     ? tr.fmt(occ.start, "EEEE, d. MMMM yyyy")
     : `${tr.fmt(occ.start, "EEEE, d. MMMM yyyy")}, ${tr.fmt(occ.start, "HH:mm")}–${tr.fmt(occ.end, "HH:mm")} ${tr("Uhr")}`;
   const text =
-    `# ${tr("Protokoll")}: ${e.title}\n\n` +
+    `# ${tr("Protokoll|Meeting")}: ${e.title}\n\n` +
     line(tr("Datum"), when) +
     line(tr("Ort"), [e.room?.name, e.location !== e.room?.name ? e.location : null].filter(Boolean).join(", ")) +
     line(tr("Online"), e.meetingUrl) +
     line(tr("Organisator"), e.owner.name) +
     line(tr("Teilnehmer"), participants.join(", ") || "–") +
-    line(tr("Protokoll"), user.name) +
+    line(tr("Protokoll|Verfasser"), user.name) +
     `\n## ${tr("Tagesordnung")}\n\n1. \n2. \n\n` +
     `## ${tr("Besprochen")}\n\n- \n\n` +
     `## ${tr("Beschlüsse")}\n\n- \n\n` +
     `## ${tr("Aufgaben")}\n\n| ${tr("Was")} | ${tr("Wer")} | ${tr("Bis wann")} |\n|---|---|---|\n|  |  |  |\n\n` +
     `## ${tr("Nächster Termin")}\n\n`;
   const safeTitle = e.title.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 120);
-  const name = `${tr("Protokoll")} ${safeTitle} ${tr.fmt(occ.start, "yyyy-MM-dd")}.md`;
+  const name = `${tr("Protokoll|Meeting")} ${safeTitle} ${tr.fmt(occ.start, "yyyy-MM-dd")}.md`;
   const doc = await saveUpload(user, new File([text], name, { type: "text/markdown" }), {
     forAll: true,
     tags: [tr("protokoll").toLowerCase()],

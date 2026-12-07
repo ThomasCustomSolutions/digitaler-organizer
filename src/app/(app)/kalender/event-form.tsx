@@ -220,7 +220,7 @@ export function EventForm({
               defaultChecked={values.needsMinutes}
               className="size-4 accent-[var(--accent)]"
             />
-            {tr("Protokoll notwendig")}<span className="text-xs text-muted">{tr("(danach Knopf „Protokoll anlegen“ am Termin)")}</span>
+            {tr("Protokoll nötig")}<span className="text-xs text-muted">{tr("(danach Knopf „Protokoll anlegen“ am Termin)")}</span>
           </label>
           {links?.contacts && (
             <LinkField label={tr("Kontakte")} hint={readOnly ? undefined : tr("Teilnehmer oder Ansprechpartner zum Termin.")}>

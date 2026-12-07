@@ -74,7 +74,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   const otherUsers = share ? await listOtherUsers(c.ownerId) : [];
 
   return (
-    <DetailShell backHref={listHref} className="max-w-2xl">
+    <DetailShell backHref={listHref}>
       <PageHeader
         title={tr("Kontakt")}
         action={

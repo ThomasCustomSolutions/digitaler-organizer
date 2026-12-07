@@ -167,6 +167,25 @@ export async function restoreList(trashId: string) {
   redirect(`/aufgaben?liste=${restored.id}`);
 }
 
+/** Entfernt eine gelöschte Liste endgültig aus dem Papierkorb (kein Wiederherstellen mehr). */
+export async function purgeTrashedList(trashId: string) {
+  const user = await requirePermission("aufgaben.anlegen");
+  const trash = await db.todoListTrash.findFirst({
+    where: user.role === "admin" ? { id: trashId } : { id: trashId, ownerId: user.id },
+    select: { id: true, name: true },
+  });
+  if (!trash) redirect("/aufgaben");
+  await db.todoListTrash.delete({ where: { id: trash.id } });
+  await logActivity({
+    actor: user,
+    action: "geloescht",
+    area: "aufgaben",
+    title: `Liste „${trash.name}“ endgültig gelöscht`,
+    targetId: trash.id,
+  });
+  redirect("/aufgaben");
+}
+
 /** Alte Einträge im Papierkorb endgültig entfernen */
 export async function purgeOldTrash() {
   await db.todoListTrash.deleteMany({

@@ -11,7 +11,7 @@ import { Badge, Button, Card, EmptyState, PageHeader, cn } from "@/components/ui
 import { ShareDialog } from "@/components/share-dialog";
 import { dateOnly, toDateInput } from "@/lib/format";
 import { Avatar } from "@/components/user-menu";
-import { deleteList, purgeOldTrash, restoreList } from "./actions";
+import { deleteList, purgeOldTrash, purgeTrashedList, restoreList } from "./actions";
 import type { TodoView } from "./todo-item";
 import { KanbanBoard } from "./kanban-board";
 import { TodoTable } from "./todo-table";
@@ -390,16 +390,30 @@ export default async function TodosPage({
                         {tr("gelöscht")}{" "}{tr.fmt(t.deletedAt, "d. MMM, HH:mm")}
                       </span>
                     </span>
-                    <form action={restoreList.bind(null, t.id)}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={tr("„{name}“ wiederherstellen", { name: t.name })}
-                        title={tr("Wiederherstellen")}
-                      >
-                        <RotateCcw className="size-4" />
-                      </Button>
-                    </form>
+                    <span className="flex shrink-0 items-center gap-0.5">
+                      <form action={restoreList.bind(null, t.id)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={tr("„{name}“ wiederherstellen", { name: t.name })}
+                          title={tr("Wiederherstellen")}
+                        >
+                          <RotateCcw className="size-4" />
+                        </Button>
+                      </form>
+                      <form action={purgeTrashedList.bind(null, t.id)}>
+                        <ConfirmButton
+                          size="sm"
+                          variant="ghost"
+                          className="text-danger hover:bg-danger-soft"
+                          confirm={tr("„{name}“ endgültig löschen?\n\nDie Liste und ihre Aufgaben lassen sich danach nicht mehr wiederherstellen.", { name: t.name })}
+                          aria-label={tr("„{name}“ endgültig löschen", { name: t.name })}
+                          title={tr("Endgültig löschen")}
+                        >
+                          <X className="size-4" />
+                        </ConfirmButton>
+                      </form>
+                    </span>
                   </li>
                 ))}
               </ul>

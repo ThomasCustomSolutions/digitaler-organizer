@@ -96,7 +96,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
           <ul className="divide-y divide-border">
             {team.map((m) => (
               <li key={m.id} className="flex items-center hover:bg-surface-2">
-                <Link prefetch={false} href={`/kontakte/team/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4">
+                <Link prefetch={false} href={`/kontakte/team/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-3 pl-4 sm:pr-4">
                   <Avatar name={m.name} className="size-10 text-sm" />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate font-medium">
@@ -110,7 +110,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                   </div>
                   <Badge tone="accent" className="hidden sm:inline-flex">{tr("Team")}</Badge>
                 </Link>
-                <ContactButtons email={m.id === user.id ? null : m.email} phone={m.id === user.id ? null : m.phone} mobile={m.id === user.id ? null : m.mobile} size="sm" className="px-3 sm:px-4" />
+                <ContactButtons email={m.id === user.id ? null : m.email} phone={m.id === user.id ? null : m.phone} mobile={m.id === user.id ? null : m.mobile} size="sm" className="pr-3 sm:pr-4" />
               </li>
             ))}
           </ul>
@@ -136,7 +136,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
               const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
               return (
                 <li key={c.id} className="flex items-center hover:bg-surface-2">
-                  <Link prefetch={false} href={`/kontakte/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4">
+                  <Link prefetch={false} href={`/kontakte/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-3 pl-4 sm:pr-4">
                     <Avatar name={name} className="size-10 text-sm" />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 truncate font-medium">
@@ -149,7 +149,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/kontakt
                     </div>
                     {c.ownerId !== user.id && <Badge className="hidden sm:inline-flex">{tr("von {name}", { name: c.owner.name })}</Badge>}
                   </Link>
-                  <ContactButtons email={c.email} phone={c.phone} mobile={c.mobile} size="sm" className="px-3 sm:px-4" />
+                  <ContactButtons email={c.email} phone={c.phone} mobile={c.mobile} size="sm" className="pr-3 sm:pr-4" />
                 </li>
               );
             })}

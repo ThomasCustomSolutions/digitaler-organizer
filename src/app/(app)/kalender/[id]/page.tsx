@@ -161,7 +161,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
           {e.needsMinutes && (
             <Card className={e.shares.length > 0 ? "p-4" : "p-4 sm:col-span-2"}>
               <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-                <FileText className="size-4 text-muted" /> {tr("Protokoll")}
+                <FileText className="size-4 text-muted" /> {tr("Protokoll|Meeting")}
                 {e.recurrence && <span className="font-normal text-muted">· {tr.fmt(occ.start, "EEE d.M.yyyy")}</span>}
               </h2>
               {minutesDoc ? (

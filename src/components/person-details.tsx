@@ -36,7 +36,7 @@ export function PersonDetails({ p, tr, privateKeys, empty }: { p: PersonView; tr
   ].filter(Boolean) as { key: string; icon: typeof Mail; label: string; value: string; href?: string; lock?: boolean }[];
 
   return (
-    <dl className="flex flex-col gap-3">
+    <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
       {rows.map(({ key, icon: Icon, label, value, href, lock }) => (
         <div key={key} className="flex items-start gap-3">
           <Icon className="mt-0.5 size-4 shrink-0 text-muted" />

@@ -70,7 +70,7 @@ export default async function TeamMemberPage({ params, searchParams }: PageProps
   const favorite = me?.favoriteTeam.includes(m.id) ?? false;
 
   return (
-    <DetailShell backHref={backHref} className="max-w-2xl">
+    <DetailShell backHref={backHref}>
       <PageHeader
         title={tr("Team")}
         action={

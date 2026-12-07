@@ -436,7 +436,7 @@ export async function runReport(user: Actor, p: ReportParams): Promise<ReportRes
     while (axis.buckets.length > MAX_BUCKETS && u !== "monat") {
       u = u === "tag" ? "woche" : "monat";
       axis = timeBuckets(u, from, to, tr);
-      notes.push(tr("Zu viele Abschnitte, daher nach {unit} gruppiert.", { unit: tr(u === "woche" ? "Woche" : "Monat") }));
+      notes.push(tr("Zu viele Abschnitte, daher nach {unit} gruppiert.", { unit: tr(u === "woche" ? "Woche|Einheit" : "Monat|Einheit") }));
     }
     const t = new Counter();
     for (const b of axis.buckets) t.add(b.key, b.label, 0);

@@ -33,10 +33,10 @@ export function reminderLabel(minutes: number | null, tr: Tr = makeT("de")) {
   if (preset) return tr(preset.label);
   const { amount, unit } = splitReminder(minutes);
   const names: Record<number, [string, string]> = {
-    1: ["Minute", "Minuten"],
-    60: ["Stunde", "Stunden"],
-    1440: ["Tag", "Tage"],
-    10080: ["Woche", "Wochen"],
+    1: ["Minute|Einheit", "Minuten"],
+    60: ["Stunde|Einheit", "Stunden"],
+    1440: ["Tag|Einheit", "Tage"],
+    10080: ["Woche|Einheit", "Wochen"],
   };
   return tr("{amount} {unit} vorher", { amount, unit: tr(names[unit][amount === 1 ? 0 : 1]) });
 }

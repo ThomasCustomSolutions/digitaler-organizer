@@ -63,7 +63,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Calendar",
       intro: "This is where you see and plan your events.",
       points: [
-        "Choose the view at the top: day, week, 2 weeks or month. “Today” jumps back, the arrows page through.",
+        "Choose the view at the top: Day, Week, 2 weeks or Month. “Today” jumps back, the arrows page through.",
         "The day view shows the hours on the left. Click an hour to create an event there; the red line marks the current time.",
         "Clicking an event opens it directly, in every view. Clicking an empty spot in a day lists all its events on the right (below on a phone).",
         "Colours show the category (Online, Customer, In person, Holiday, Private). Crown = you organise it, check mark = you take part.",
@@ -179,7 +179,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
         "In der Tabelle sortiert ein Klick auf den Spaltenkopf. Den Kopf ziehen verschiebt die Spalte (Tastatur: Alt + Pfeil), am Rand ziehst du die Breite. „Spalten zurücksetzen“ stellt beides wieder her. Erledigt hakst du vorne ab, „In Arbeit“ steht am Titel und wird über die Aufgabe oder das Board gesetzt. Auf dem Handy erscheinen die Aufgaben als Karten, sortiert wird dort über „Sortieren“.",
         "„Neue Aufgabe“ oben rechts. Du selbst bist dort schon als zuständig angehakt, den Haken kannst du entfernen. Aufgaben lassen sich mehreren Personen zuweisen, sie bekommen dann automatisch Zugriff.",
         "Der Stift neben dem Listennamen benennt die Liste um. Einen Namen, den es bei dir schon gibt, lehnt die App ab.",
-        "Listen teilen (lesen oder bearbeiten) und löschen. Gelöschte Listen lassen sich 30 Tage lang wiederherstellen.",
+        "Listen teilen (lesen oder bearbeiten) und löschen. Gelöschte Listen lassen sich 30 Tage lang wiederherstellen (Pfeil). Das rote X daneben entfernt eine gelöschte Liste sofort endgültig.",
       ],
     },
     en: {
@@ -193,7 +193,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
         "In the table, click a column header to sort. Drag the header to move the column (keyboard: Alt + arrow) and drag its edge to change the width. “Reset columns” restores both. Tick a task at the front to mark it done; “In progress” is shown next to the title and is set in the task or on the board. On a phone, tasks appear as cards; sort them with “Sort”.",
         "“New task” at the top right. You are already ticked as assignee; you can untick yourself. Tasks can be assigned to several people, who then get access automatically.",
         "The pencil next to the list name renames the list. A name you already use is rejected.",
-        "Share lists (read or edit) and delete them. Deleted lists can be restored for 30 days.",
+        "Share lists (read or edit) and delete them. Deleted lists can be restored for 30 days (arrow). The red X next to it removes a deleted list permanently right away.",
       ],
     },
   },

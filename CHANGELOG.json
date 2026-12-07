@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.36.0",
+      "date": "2026-12-07",
+      "title": { "de": "Listen endgültig löschen, Kontakte breiter, Kalender-Englisch", "en": "Delete lists permanently, wider contacts, calendar English" },
+      "items": [
+        { "de": "Unter „Gelöschte Listen“ steht neben „Wiederherstellen“ ein rotes X. Es entfernt die Liste nach einer Rückfrage sofort endgültig, ohne die 30 Tage abzuwarten. Das steht im Aktivitätsprotokoll.", "en": "Under “Deleted lists” there is now a red X next to “Restore”. After a confirmation it removes the list permanently right away instead of waiting 30 days. This is recorded in the activity log." },
+        { "de": "Kontakte: Das „Team“-Schild und „von …“ stoßen nicht mehr an den rechten Rand der Liste. Die Detailansicht von Kontakten und Teammitgliedern nutzt jetzt die volle Seitenbreite, die Angaben stehen auf dem PC in zwei Spalten.", "en": "Contacts: the “Team” badge and “by …” no longer touch the right edge of the list. The detail view of contacts and team members now uses the full page width, with the details in two columns on a computer." },
+        { "de": "Kalender auf Englisch: Ansichten einheitlich groß geschrieben (Day, Week, 2 weeks, Month), Meeting-Protokolle heißen überall „Minutes“ statt teils „Log“, Erinnerungen wie „1 week before“ klein. Auf Deutsch heißt das Häkchen überall „Protokoll nötig“.", "en": "Calendar in English: views now use the same capitalisation (Day, Week, 2 weeks, Month), meeting minutes are called “Minutes” everywhere instead of sometimes “Log”, reminders such as “1 week before” are lower case. In German the tick box is called “Protokoll nötig” everywhere." }
+      ]
+    },
+    {
       "version": "1.35.0",
       "date": "2026-12-07",
       "title": { "de": "Termine in jeder Kalenderansicht direkt öffnen", "en": "Open events directly in every calendar view" },
