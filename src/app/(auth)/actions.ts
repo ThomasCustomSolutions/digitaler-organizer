@@ -93,12 +93,13 @@ export async function setupFirstAdmin(_: FormState, formData: FormData): Promise
 
   // Aufruf ohne Header = serverseitig vertrauenswürdig, nur für die Ersteinrichtung.
   const { user } = await auth.api.createUser({ body: { name, email, password, role: "admin" } });
-  await db.user.update({ where: { id: user.id }, data: { firstName, lastName } });
+  // Das Konto der Ersteinrichtung ist der Eigentümer (siehe src/server/owner.ts)
+  await db.user.update({ where: { id: user.id }, data: { firstName, lastName, isOwner: true } });
   await logActivity({
     actor: user,
     action: "angelegt",
     area: "nutzer",
-    title: `${name} (Admin, Ersteinrichtung)`,
+    title: `${name} (Admin, Eigentümer, Ersteinrichtung)`,
     targetId: user.id,
   });
   await auth.api.signInEmail({ body: { email, password }, headers: await headers() });

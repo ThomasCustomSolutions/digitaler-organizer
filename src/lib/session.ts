@@ -22,6 +22,8 @@ export type Actor = {
   /** E-Mail oder, bei Konten ohne E-Mail, der Benutzername */
   loginName: string;
   role: string;
+  /** Eigentümer-Konto (geschützt vor anderen Admins, siehe src/server/owner.ts) */
+  isOwner: boolean;
   perms: Set<Perm>;
   /** Einmal-Passwort vom Admin: erst ein eigenes Passwort wählen */
   mustChangePassword: boolean;
@@ -40,6 +42,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
       email: true,
       username: true,
       role: true,
+      isOwner: true,
       permissions: true,
       customPermissions: true,
       mustChangePassword: true,
@@ -54,6 +57,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
     username: u.username,
     loginName: loginLabel(u),
     role: u.role,
+    isOwner: u.isOwner,
     perms: effectivePermissions(u),
     mustChangePassword: u.mustChangePassword,
   };

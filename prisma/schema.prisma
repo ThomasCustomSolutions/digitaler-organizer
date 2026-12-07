@@ -69,6 +69,10 @@ model User {
   emailVerified Boolean   @default(false)
   image         String?
   role          String    @default("user")
+  /// Eigentümer: genau ein Admin-Konto, das andere Admins nicht löschen, sperren, herabstufen
+  /// oder ändern können. Nur der Eigentümer selbst übergibt die Rolle (siehe src/server/owner.ts).
+  /// Eindeutigkeit sichert ein Teilindex in der Migration (nur ein Datensatz mit true).
+  isOwner       Boolean   @default(false)
   banned        Boolean   @default(false)
   banReason     String?
   banExpires    DateTime?

@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.33.0",
+      "date": "2026-12-07",
+      "title": {"de": "Geschütztes Eigentümer-Konto", "en": "Protected owner account"},
+      "items": [
+        {"de": "Neue Stufe „Eigentümer“ über Admin: Das Konto aus der Ersteinrichtung trägt in der Nutzerverwaltung eine Krone. Andere Admins können es nicht löschen, sperren, herabstufen, ihm Rechte entziehen, sein Profil ändern oder sein Passwort zurücksetzen. Das gilt auch für direkte Aufrufe der Schnittstelle.", "en": "New “Owner” level above admin: the account from the initial setup shows a crown in user management. Other admins cannot delete, lock or demote it, take away permissions, change its profile or reset its password. This also applies to direct calls to the interface."},
+        {"de": "Nur der Eigentümer selbst übergibt die Rolle an ein anderes Konto, bestätigt mit seinem Passwort. Er bleibt danach Admin.", "en": "Only the owner can transfer the role to another account, confirmed with their password. They remain an admin afterwards."},
+        {"de": "Der letzte aktive Admin lässt sich nie sperren, herabstufen oder löschen. Verweigerte Versuche stehen im Aktivitätsprotokoll.", "en": "The last active admin can never be locked, demoted or deleted. Denied attempts are recorded in the activity log."}
+      ]
+    },
+    {
       "version": "1.32.0",
       "date": "2026-12-07",
       "title": { "de": "Schnellaktionen breit, Anordnen zurücksetzen", "en": "Wide quick actions, reset arrangement" },

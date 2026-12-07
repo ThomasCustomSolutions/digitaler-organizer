@@ -66,7 +66,8 @@ function namesOf(u: { name: string; username: string | null; email: string; firs
 /** Sammelt alle Daten und Spuren der Konten. Grundlage für Vorschau, Sicherung und Löschen. */
 export async function collectPurge(userIds: string[], adminId: string) {
   const ids = [...new Set(userIds)].filter((id) => id !== adminId);
-  const users = await db.user.findMany({ where: { id: { in: ids } }, orderBy: { name: "asc" } });
+  // Das Eigentümer-Konto lässt sich nie bereinigen (siehe src/server/owner.ts)
+  const users = await db.user.findMany({ where: { id: { in: ids }, isOwner: false }, orderBy: { name: "asc" } });
   const uid = users.map((u) => u.id);
   const nameById = new Map(users.map((u) => [u.id, u.name]));
   const allNames = users.flatMap(namesOf);

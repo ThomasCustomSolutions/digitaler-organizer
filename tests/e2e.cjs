@@ -544,6 +544,73 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     globalThis.cur = page;
     await c4.close();
   });
+  await step('owner account protected from other admins', async () => {
+    await page.goto(B + '/admin/nutzer');
+    await page.getByText('Du bist Eigentümer').waitFor();
+    const thomasId = (await (await page.request.get(B + '/api/v1/ich')).json()).data.id;
+    const c5 = await browser.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin' });
+    const p5 = await c5.newPage();
+    globalThis.cur = p5;
+    await p5.goto(B + '/login');
+    await p5.fill('input[name=login]', 'klara@example.com');
+    await p5.fill('input[name=password]', 'klara1234');
+    await p5.click('button[type=submit]');
+    await p5.waitForURL(B + '/');
+    await p5.goto(B + '/admin/nutzer');
+    await p5.getByText('Geschützt', { exact: true }).waitFor();
+    if (await p5.getByText('Du bist Eigentümer').count()) throw new Error('klara sees owner card');
+    await p5.screenshot({ path: `${S}/klara-nutzerverwaltung.png`, fullPage: true });
+    await p5.goto(B + '/admin/nutzer/' + thomasId);
+    await p5.getByText('Das Eigentümer-Konto ist geschützt. Nur der Eigentümer selbst kann es ändern.').waitFor();
+    if (await p5.locator('input[name=firstName]').count()) throw new Error('owner profile editable');
+    // Direkte Aufrufe der Admin-Schnittstelle werden abgewiesen
+    const H = { origin: B };
+    for (const [path, data] of [
+      ['ban-user', { userId: thomasId }],
+      ['set-role', { userId: thomasId, role: 'user' }],
+      ['set-user-password', { userId: thomasId, newPassword: 'gehackt123' }],
+      ['remove-user', { userId: thomasId }],
+      ['revoke-user-sessions', { userId: thomasId }],
+      ['impersonate-user', { userId: thomasId }],
+      ['update-user', { userId: thomasId, data: { name: 'Gehackt' } }],
+    ]) {
+      const r = await p5.request.post(B + '/api/auth/admin/' + path, { data, headers: H });
+      if (r.status() !== 403) throw new Error(path + ' returned ' + r.status());
+    }
+    // Bereinigen bietet den Eigentümer nicht an und löscht ihn auch per Link nicht
+    await p5.goto(B + '/admin/nutzer/bereinigen');
+    if (await p5.getByText('Thomas Muster').count()) throw new Error('owner offered in clean up');
+    await p5.goto(B + '/admin/nutzer/bereinigen?ids=' + thomasId);
+    if (await p5.getByText('Thomas Muster').count()) throw new Error('owner in clean up preview');
+    // Thomas ist weiter da und angemeldet, Versuche stehen im Protokoll
+    await page.goto(B + '/admin/protokoll?q=Eigentümer');
+    await page.getByText('Aktion verweigert').first().waitFor();
+    if ((await page.getByText(/Thomas Muster\S*: (Sperren|Rolle ändern|Löschen)/).count()) < 3) throw new Error('denied attempts not logged');
+    await page.screenshot({ path: `${S}/protokoll-verweigert.png` });
+    // Übergabe: falsches Passwort, dann an Klara und zurück
+    await page.goto(B + '/admin/nutzer');
+    await page.getByRole('button', { name: 'Eigentümer-Rolle übergeben' }).click();
+    await page.selectOption('select[name=userId]', { label: 'Klara Kontrolle' });
+    await page.fill('input[name=password][type=password]', 'falsch123');
+    await page.getByRole('button', { name: 'Übergeben' }).click();
+    await page.getByText('Das Passwort stimmt nicht.').waitFor();
+    await page.screenshot({ path: `${S}/uebergabe.png` });
+    await page.fill('input[name=password][type=password]', 'geheim123');
+    await page.getByRole('button', { name: 'Übergeben' }).click();
+    await page.getByText('Die Eigentümer-Rolle ist übergeben. Du bist jetzt Admin.').waitFor();
+    await page.getByText('Geschützt', { exact: true }).waitFor();
+    await p5.goto(B + '/admin/nutzer');
+    await p5.getByText('Du bist Eigentümer').waitFor();
+    await p5.getByRole('button', { name: 'Eigentümer-Rolle übergeben' }).click();
+    await p5.selectOption('select[name=userId]', { label: 'Thomas Mustermann-Neu' });
+    await p5.fill('input[name=password][type=password]', 'klara1234');
+    await p5.getByRole('button', { name: 'Übergeben' }).click();
+    await p5.getByText('Die Eigentümer-Rolle ist übergeben. Du bist jetzt Admin.').waitFor();
+    await page.goto(B + '/admin/nutzer');
+    await page.getByText('Du bist Eigentümer').waitFor();
+    globalThis.cur = page;
+    await c5.close();
+  });
   console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
   await browser.close();
 })();

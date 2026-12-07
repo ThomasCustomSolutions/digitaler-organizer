@@ -35,7 +35,7 @@ export default async function PurgePage({ searchParams }: PageProps<"/admin/nutz
 
   if (!ids.length) {
     const users = await db.user.findMany({
-      where: { id: { not: me.id } },
+      where: { id: { not: me.id }, isOwner: false },
       select: { id: true, name: true, username: true, role: true },
       orderBy: { name: "asc" },
     });

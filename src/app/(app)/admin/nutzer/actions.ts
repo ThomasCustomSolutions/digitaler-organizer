@@ -18,6 +18,7 @@ import { fillDemoData } from "@/server/demo-data";
 import { requireAdmin } from "@/lib/session";
 import { logActivity } from "@/server/activity";
 import { collectPurge, executePurge } from "@/server/purge";
+import { protectionError, transferOwner, type Guarded } from "@/server/owner";
 import { fullName } from "@/lib/person";
 import { saveProfile } from "@/server/profile";
 import type { FormState } from "@/app/(auth)/actions";
@@ -135,7 +136,7 @@ export async function createUser(_: CreateUserState, formData: FormData): Promis
 /** Neuer Einmallink für ein Konto ohne E-Mail (ältere Links verfallen), z. B. wenn der erste abgelaufen ist. */
 export async function newLoginLink(userId: string): Promise<{ link?: string; error?: string }> {
   const tr = await getT();
-  const admin = await guardSelf(userId);
+  const admin = await guardSelf(userId, "passwort");
   const u = await db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
   if (!u) return { error: tr("Unbekannt") };
   if (hasRealEmail(u.email)) return { error: tr("Konten mit E-Mail nutzen „Passwort vergessen“ oder ein Einmal-Passwort.") };
@@ -145,10 +146,19 @@ export async function newLoginLink(userId: string): Promise<{ link?: string; err
   return { link };
 }
 
-async function guardSelf(userId: string) {
+async function guardSelf(userId: string, kind: Guarded, newRole?: string) {
   const admin = await requireAdmin();
   if (admin.id === userId) throw new Error("Das eigene Konto kann hier nicht geändert werden.");
+  const reason = await protectionError(admin, userId, kind, newRole);
+  if (reason) throw new Error(reason);
   return admin;
+}
+
+/** Wie guardSelf, liefert den Grund aber als Text für Formulare. */
+async function guardForm(userId: string, kind: Guarded) {
+  const admin = await requireAdmin();
+  const reason = await protectionError(admin, userId, kind);
+  return { admin, reason };
 }
 
 const nameOf = async (userId: string) =>
@@ -158,8 +168,8 @@ const nameOf = async (userId: string) =>
 };
 
 export async function setRole(userId: string, formData: FormData) {
-  const admin = await guardSelf(userId);
   const role = z.enum(["user", "admin", "guest"]).parse(formData.get("role"));
+  const admin = await guardSelf(userId, "rolle", role);
   await auth.api.setRole({ body: { userId, role }, headers: await headers() });
   // Neue Rolle = deren Standardrechte
   await db.user.update({ where: { id: userId }, data: { customPermissions: false, permissions: [] } });
@@ -175,7 +185,7 @@ export async function setRole(userId: string, formData: FormData) {
 
 /** Speichert die Einzelrechte eines Nutzers (überschreibt die Standardrechte der Rolle). */
 export async function setPermissions(userId: string, _: FormState, formData: FormData): Promise<FormState> {
-  const admin = await guardSelf(userId);
+  const admin = await guardSelf(userId, "rechte");
   const perms = [...normalize(formData.getAll("perm").map(String))];
   await db.user.update({ where: { id: userId }, data: { customPermissions: true, permissions: perms } });
   await logActivity({
@@ -191,7 +201,7 @@ export async function setPermissions(userId: string, _: FormState, formData: For
 
 /** Setzt die Rechte zurück auf die Standardrechte der Rolle. */
 export async function resetPermissions(userId: string) {
-  const admin = await guardSelf(userId);
+  const admin = await guardSelf(userId, "rechte");
   await db.user.update({ where: { id: userId }, data: { customPermissions: false, permissions: [] } });
   await logActivity({
     actor: admin,
@@ -204,7 +214,7 @@ export async function resetPermissions(userId: string) {
 }
 
 export async function toggleBan(userId: string, banned: boolean) {
-  const admin = await guardSelf(userId);
+  const admin = await guardSelf(userId, "sperren");
   if (banned) await auth.api.unbanUser({ body: { userId }, headers: await headers() });
   else await auth.api.banUser({ body: { userId }, headers: await headers() });
   await logActivity({
@@ -219,7 +229,8 @@ export async function toggleBan(userId: string, banned: boolean) {
 
 export async function resetPassword(userId: string, _: FormState, formData: FormData): Promise<FormState> {
   const tr = await getT();
-  const admin = await requireAdmin();
+  const { admin, reason } = await guardForm(userId, "passwort");
+  if (reason) return { error: tr(reason) };
   const pw = z.string().min(8, tr("Mindestens 8 Zeichen.")).safeParse(formData.get("password"));
   if (!pw.success) return { error: tr(pw.error.issues[0].message) };
   const once = formData.get("once") === "on";
@@ -244,7 +255,8 @@ export async function resetPassword(userId: string, _: FormState, formData: Form
 /** Profil eines Nutzers durch einen Admin bearbeiten (gleiche Felder wie in den Einstellungen). */
 export async function updateUserProfile(userId: string, _: FormState, formData: FormData): Promise<FormState> {
   const tr = await getT();
-  const admin = await requireAdmin();
+  const { admin, reason } = await guardForm(userId, "profil");
+  if (reason) return { error: tr(reason) };
   const res = await saveProfile(userId, formData);
   if ("error" in res) return { error: tr(res.error) };
   if (userId !== admin.id)
@@ -255,7 +267,8 @@ export async function updateUserProfile(userId: string, _: FormState, formData: 
 
 /** Offene Passwort-Anfrage verwerfen (z. B. wenn sie nicht vom Nutzer selbst kam). */
 export async function dismissPasswordRequest(userId: string) {
-  await requireAdmin();
+  const { reason } = await guardForm(userId, "passwort");
+  if (reason) throw new Error(reason);
   await db.user.update({ where: { id: userId }, data: { passwordRequestedAt: null } });
   revalidatePath("/admin/nutzer");
 }
@@ -276,7 +289,11 @@ export async function loadDemoData() {
  */
 export async function purgeUsers(formData: FormData) {
   const admin = await requireAdmin();
-  const ids = formData.getAll("id").map(String).filter((id) => id !== admin.id);
+  let ids = formData.getAll("id").map(String).filter((id) => id !== admin.id);
+  // Eigentümer-Konto ist nie dabei; ein Versuch wird protokolliert
+  const blocked = new Set<string>();
+  for (const id of ids) if (await protectionError(admin, id, "loeschen")) blocked.add(id);
+  ids = ids.filter((id) => !blocked.has(id));
   if (!ids.length) redirect("/admin/nutzer/bereinigen");
   if (formData.get("backup") !== "on") redirect(`/admin/nutzer/bereinigen?ids=${ids.join(",")}&fehler=sicherung`);
   const data = await collectPurge(ids, admin.id);
@@ -294,4 +311,31 @@ export async function purgeUsers(formData: FormData) {
   });
   revalidatePath("/", "layout");
   redirect(`/admin/nutzer/bereinigen?fertig=${result.accounts}-${result.entries}-${result.logs}`);
+}
+
+/**
+ * Übergibt die Eigentümer-Rolle (nur der Eigentümer selbst, mit seinem Passwort bestätigt).
+ * Das neue Konto wird Admin und Eigentümer, das eigene bleibt Admin.
+ */
+export async function transferOwnership(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
+  const me = await requireAdmin();
+  if (!me.isOwner) return { error: tr("Nur der Eigentümer kann die Rolle übergeben.") };
+  const toId = String(formData.get("userId") ?? "");
+  const password = String(formData.get("password") ?? "");
+  if (!toId) return { error: tr("Bitte ein Konto wählen.") };
+  try {
+    await auth.api.verifyPassword({ body: { password }, headers: await headers() });
+  } catch {
+    return { error: tr("Das Passwort stimmt nicht.") };
+  }
+  let to: { name: string };
+  try {
+    to = await transferOwner(me.id, toId);
+  } catch (e) {
+    return { error: tr((e as Error).message) };
+  }
+  await logActivity({ actor: me, action: "eigentuemer", area: "nutzer", title: `${me.name} → ${to.name}`, targetId: toId });
+  revalidatePath("/", "layout");
+  redirect("/admin/nutzer?eigentuemer=uebergeben");
 }

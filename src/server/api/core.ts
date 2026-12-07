@@ -74,6 +74,7 @@ const userSelect = {
   email: true,
   username: true,
   role: true,
+  isOwner: true,
   permissions: true,
   customPermissions: true,
   mustChangePassword: true,
@@ -135,6 +136,7 @@ async function authenticate(req: Request): Promise<{ ctx: ApiCtx; limit: ReturnT
     username: user.username,
     loginName: loginLabel(user),
     role: user.role,
+    isOwner: user.isOwner,
     perms: effectivePermissions(user),
     mustChangePassword: false,
   };

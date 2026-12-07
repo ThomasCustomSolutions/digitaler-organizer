@@ -4,8 +4,8 @@ import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, KeyRound, Link2, RefreshCw, X } from "lucide-react";
-import { createUser, newLoginLink, resetPassword, setRole, type CreateUserState } from "./actions";
+import { Check, Copy, Crown, KeyRound, Link2, RefreshCw, X } from "lucide-react";
+import { createUser, newLoginLink, resetPassword, setRole, transferOwnership, type CreateUserState } from "./actions";
 import { suggestUsername } from "@/lib/username";
 import { generatePassword } from "@/lib/password";
 import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
@@ -303,5 +303,48 @@ export function RoleSelect({ userId, role }: { userId: string; role: string }) {
       </Select>
       {failed && <span className="text-xs text-danger">{tr("Nicht gespeichert.")}</span>}
     </span>
+  );
+}
+
+/** Nur für den Eigentümer: Rolle an ein anderes Konto übergeben, mit Passwort bestätigt. */
+export function TransferOwnerForm({ candidates }: { candidates: { id: string; name: string; admin: boolean }[] }) {
+  const tr = useT();
+  const [open, setOpen] = useState(false);
+  const [state, action] = useActionState(transferOwnership, undefined);
+  if (!open)
+    return (
+      <Button variant="secondary" onClick={() => setOpen(true)} disabled={!candidates.length}>
+        <Crown className="size-4" /> {tr("Eigentümer-Rolle übergeben")}
+      </Button>
+    );
+  return (
+    <ActionForm action={action} className="flex w-full flex-col gap-3 sm:max-w-md">
+      <Field label={tr("Neuer Eigentümer")}>
+        <Select name="userId" required defaultValue="">
+          <option value="" disabled>
+            {tr("Konto wählen …")}
+          </option>
+          {candidates.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+              {c.admin ? "" : ` (${tr("wird Admin")})`}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label={tr("Dein Passwort zur Bestätigung")}>
+        <Input name="password" type="password" required autoComplete="current-password" />
+      </Field>
+      <p className="text-xs text-muted">
+        {tr("Danach bist du ein normaler Admin. Das neue Konto ist geschützt, und nur es kann die Rolle wieder übergeben.")}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <SubmitButton>{tr("Übergeben")}</SubmitButton>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          {tr("Abbrechen")}
+        </Button>
+      </div>
+      <ErrorText>{state?.error}</ErrorText>
+    </ActionForm>
   );
 }

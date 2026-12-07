@@ -467,6 +467,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
         "„Profil und Rechte“ schaltet Einzelrechte je Person an und aus, auch für die API.",
         "Konten sperren, entsperren oder löschen. Löschen und „Konten bereinigen“ zeigen erst eine Vorschau aller Einträge und Spuren. Wer ohne E-Mail sein Passwort vergessen hat, bekommt hier einen neuen Einmallink (Ketten-Symbol) oder ein Einmal-Passwort.",
         "„Demodaten einfügen“ füllt dein Konto mit Beispielen zum Ausprobieren.",
+        "Das Konto mit der Krone ist der Eigentümer. Andere Admins können es nicht löschen, sperren, herabstufen, ändern oder sein Passwort zurücksetzen, auch nicht über die API. Versuche stehen im Aktivitätsprotokoll. Nur der Eigentümer selbst übergibt die Rolle (unten auf dieser Seite, mit seinem Passwort). Der letzte aktive Admin lässt sich nie sperren, herabstufen oder löschen.",
       ],
     },
     en: {
@@ -480,6 +481,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
         "“Profile and permissions” turns individual permissions on and off per person, also for the API.",
         "Lock, unlock or delete accounts. Deleting and “Clean up accounts” first show a preview of all entries and traces. Anyone without email who forgot their password gets a new one-time link (chain icon) or a one-time password here.",
         "“Insert demo data” fills your account with examples to try out.",
+        "The account with the crown is the owner. Other admins cannot delete, lock, demote or change it or reset its password, not even through the API. Attempts appear in the activity log. Only the owner transfers the role (at the bottom of this page, with their password). The last active admin can never be locked, demoted or deleted.",
       ],
     },
   },

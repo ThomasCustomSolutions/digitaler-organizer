@@ -11,6 +11,7 @@ export const GET = handler<object>(async (ctx) => {
       firstName: a.firstName,
       login: a.loginName,
       role: a.role,
+      owner: a.isOwner,
       key: ctx.keyName ? { name: ctx.keyName, canWrite: ctx.keyCanWrite } : null,
       rateLimitPerMinute: RATE_LIMIT,
       api: Object.fromEntries(

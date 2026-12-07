@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 /**
  * Notfall-Zugang: Sind beim Start ADMIN_RESET_EMAIL und ADMIN_RESET_PASSWORD
  * gesetzt, bekommt dieses Konto das neue Passwort, wird entsperrt und zum Admin.
- * Danach die beiden Variablen wieder löschen!
+ * Mit ADMIN_RESET_OWNER=1 wird es zusätzlich Eigentümer (die Rolle wechselt dann von
+ * einem anderen Konto hierher). Danach die Variablen wieder löschen!
  */
 export async function applyAdminRecovery() {
   const email = process.env.ADMIN_RESET_EMAIL?.trim().toLowerCase();
@@ -30,10 +31,17 @@ export async function applyAdminRecovery() {
     await db.account.create({
       data: { id: crypto.randomUUID(), accountId: user.id, providerId: "credential", userId: user.id, password: hash },
     });
-  await db.user.update({ where: { id: user.id }, data: { role: "admin", banned: false, banReason: null, banExpires: null } });
+  const makeOwner = ["1", "true", "ja"].includes((process.env.ADMIN_RESET_OWNER ?? "").trim().toLowerCase());
+  await db.$transaction(async (tx) => {
+    if (makeOwner) await tx.user.updateMany({ where: { isOwner: true, id: { not: user.id } }, data: { isOwner: false } });
+    await tx.user.update({
+      where: { id: user.id },
+      data: { role: "admin", banned: false, banReason: null, banExpires: null, ...(makeOwner ? { isOwner: true } : {}) },
+    });
+  });
   await db.session.deleteMany({ where: { userId: user.id } });
 
   console.warn(
-    `[admin-recovery] Passwort für ${email} neu gesetzt. Bitte ADMIN_RESET_EMAIL und ADMIN_RESET_PASSWORD jetzt wieder entfernen.`,
+    `[admin-recovery] Passwort für ${email} neu gesetzt${makeOwner ? ", Konto ist jetzt Eigentümer" : ""}. Bitte ADMIN_RESET_EMAIL, ADMIN_RESET_PASSWORD und ADMIN_RESET_OWNER jetzt wieder entfernen.`,
   );
 }

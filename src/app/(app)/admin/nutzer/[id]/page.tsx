@@ -1,6 +1,6 @@
 import { getT } from "@/server/i18n";
 import { notFound } from "next/navigation";
-import { RotateCcw } from "lucide-react";
+import { Crown, Lock, RotateCcw } from "lucide-react";
 import { DetailShell } from "@/components/detail-shell";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -26,6 +26,8 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
 
   const isAdmin = u.role === "admin";
   const locked = isAdmin || u.id === me.id;
+  // Eigentümer-Konto: nur der Eigentümer selbst ändert es
+  const ownerLocked = u.isOwner && u.id !== me.id;
 
   return (
     <DetailShell backHref="/admin/nutzer" backLabel={tr("Nutzerverwaltung")} className="max-w-4xl">
@@ -40,8 +42,9 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
         }
         action={
           <div className="flex items-center gap-2">
-            <Badge tone={isAdmin ? "accent" : u.role === "guest" ? "warning" : "neutral"}>
-              {tr(ROLE_LABELS[u.role] ?? u.role)}
+            <Badge tone={isAdmin ? "accent" : u.role === "guest" ? "warning" : "neutral"} className="gap-1">
+              {u.isOwner && <Crown className="size-3" />}
+              {u.isOwner ? tr("Eigentümer") : tr(ROLE_LABELS[u.role] ?? u.role)}
             </Badge>
             {!locked && u.customPermissions && (
               <form action={resetPermissions.bind(null, u.id)}>
@@ -52,6 +55,12 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
           </div>
         }
       />
+      {ownerLocked ? (
+        <Card className="mb-5 flex items-start gap-3 p-4">
+          <Lock className="mt-0.5 size-5 shrink-0 text-muted" />
+          <p className="text-sm">{tr("Das Eigentümer-Konto ist geschützt. Nur der Eigentümer selbst kann es ändern.")}</p>
+        </Card>
+      ) : (
       <Card className="mb-5">
         <CardHeader title={tr("Profil")} />
         <div className="p-4">
@@ -63,6 +72,7 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
           />
         </div>
       </Card>
+      )}
       <h2 className="mb-3 font-semibold">{tr("Rechte")}</h2>
       <PermissionsForm
         key={`${u.role}-${u.customPermissions}-${u.permissions.join()}`}

@@ -1,6 +1,6 @@
 import { getT } from "@/server/i18n";
 import Link from "next/link";
-import { Ban, Eraser, KeyRound, Plus, Sparkles, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
+import { Ban, Crown, Eraser, KeyRound, Lock, Plus, Sparkles, SlidersHorizontal, Trash2, UserCheck } from "lucide-react";
 import { TriggerButton } from "@/components/trigger-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { db } from "@/lib/db";
@@ -9,7 +9,7 @@ import { Badge, Button, buttonClass, Card, cn, PageHeader } from "@/components/u
 import { Avatar } from "@/components/user-menu";
 import { hasRealEmail } from "@/lib/login-name";
 import { dismissPasswordRequest, loadDemoData, toggleBan } from "./actions";
-import { CreateUserForm, LoginLinkButton, ResetPasswordForm, RoleSelect } from "./forms";
+import { CreateUserForm, LoginLinkButton, ResetPasswordForm, RoleSelect, TransferOwnerForm } from "./forms";
 import { UserFilter, type UserRow } from "./user-filter";
 import { USER_FILTERS, type UserFilterKey } from "@/lib/user-filters";
 
@@ -23,9 +23,11 @@ export async function generateMetadata() {
 export default async function UsersPage({ searchParams }: PageProps<"/admin/nutzer">) {
   const tr = await getT();
   const me = await requireAdmin();
-  const { demo, q, filter, sortierung } = await searchParams;
+  const { demo, q, filter, sortierung, eigentuemer } = await searchParams;
   const users = await db.user.findMany({ orderBy: { createdAt: "asc" } });
-  const requests = users.filter((u) => u.passwordRequestedAt);
+  // Das Eigentümer-Konto kann nur es selbst ändern: seine Anfrage sehen andere Admins nicht
+  const requests = users.filter((u) => u.passwordRequestedAt && (!u.isOwner || u.id === me.id));
+  const owner = users.find((u) => u.isOwner);
   // Zuletzt aktiv = jüngste Sitzung (wird bei jeder Nutzung aufgefrischt)
   const lastSeen = new Map(
     (await db.session.groupBy({ by: ["userId"], _max: { updatedAt: true } })).map((g) => [g.userId, g._max.updatedAt]),
@@ -71,6 +73,12 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
           </ul>
         </Card>
       )}
+      {eigentuemer === "uebergeben" && (
+        <Card className="mb-5 flex items-center gap-2 border-success p-4 text-sm">
+          <Crown className="size-4 text-success" />
+          {tr("Die Eigentümer-Rolle ist übergeben. Du bist jetzt Admin.")}
+        </Card>
+      )}
       <div className="scroll-mt-20" id="neuer-nutzer">
         <CreateUserForm />
       </div>
@@ -96,7 +104,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     {u.name}
-                    {u.role === "admin" ? (
+                    {u.isOwner ? (
+                      <Badge tone="accent" className="gap-1">
+                        <Crown className="size-3" /> {tr("Eigentümer")}
+                      </Badge>
+                    ) : u.role === "admin" ? (
                       <Badge tone="accent">{tr("Administrator")}</Badge>
                     ) : u.role === "guest" ? (
                       <Badge tone="warning">{tr("Gast")}</Badge>
@@ -116,7 +128,15 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                     {seen ? tr("zuletzt aktiv {when}", { when: tr.relativeDay(seen) }) : tr("noch nie angemeldet")}
                   </p>
                 </div>
-                {!self && (
+                {!self && u.isOwner && (
+                  <span
+                    className="flex items-center gap-1.5 text-xs text-muted"
+                    title={tr("Das Eigentümer-Konto ist geschützt. Nur der Eigentümer selbst kann es ändern.")}
+                  >
+                    <Lock className="size-4" /> {tr("Geschützt")}
+                  </span>
+                )}
+                {!self && !u.isOwner && (
                   <div className="flex flex-wrap items-center gap-1">
                     {!hasRealEmail(u.email) && <LoginLinkButton userId={u.id} />}
                     <ResetPasswordForm userId={u.id} />
@@ -151,7 +171,24 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
             } satisfies UserRow;
         })}
       />
-      <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
+      {me.isOwner && (
+        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 p-4" id="eigentuemer">
+          <div className="max-w-xl">
+            <p className="flex items-center gap-2 font-medium">
+              <Crown className="size-4 text-accent" /> {tr("Du bist Eigentümer")}
+            </p>
+            <p className="text-sm text-muted">
+              {tr("Kein anderer Admin kann dein Konto löschen, sperren, herabstufen, ändern oder dein Passwort zurücksetzen. Versuche landen im Aktivitätsprotokoll. Nur du kannst die Rolle übergeben.")}
+            </p>
+          </div>
+          <TransferOwnerForm
+            candidates={users
+              .filter((u) => u.id !== me.id && !u.banned)
+              .map((u) => ({ id: u.id, name: u.name, admin: u.role === "admin" }))}
+          />
+        </Card>
+      )}
+      <Card className={cn(me.isOwner ? "mt-3" : "mt-6", "flex flex-wrap items-center justify-between gap-3 p-4")}>
         <div>
           <p className="font-medium">{tr("Konten bereinigen")}</p>
           <p className="text-sm text-muted">
@@ -175,7 +212,10 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
         </form>
       </Card>
       <p className="mt-4 text-xs text-muted">
-        {tr("Rechte: Administratoren dürfen alles. Nutzer dürfen alles außer Konten und Rechte verwalten und Einträge anderer löschen. Gäste dürfen zunächst nichts außer öffentliche Termine sehen. Über das Regler-Symbol lassen sich die Einzelrechte jedes Nutzers an- und ausschalten. Einträge sind privat und werden vom Eigentümer gezielt zum Lesen oder Bearbeiten freigegeben.")}</p>
+        {tr("Rechte: Administratoren dürfen alles. Nutzer dürfen alles außer Konten und Rechte verwalten und Einträge anderer löschen. Gäste dürfen zunächst nichts außer öffentliche Termine sehen. Über das Regler-Symbol lassen sich die Einzelrechte jedes Nutzers an- und ausschalten. Einträge sind privat und werden vom Eigentümer gezielt zum Lesen oder Bearbeiten freigegeben.")}{" "}
+        {owner
+          ? tr("Das Eigentümer-Konto ({name}) ist geschützt: Nur es selbst kann sich ändern oder die Rolle übergeben. Der letzte aktive Admin lässt sich nie entfernen.", { name: owner.name })
+          : tr("Der letzte aktive Admin lässt sich nie entfernen.")}</p>
     </>
   );
 }

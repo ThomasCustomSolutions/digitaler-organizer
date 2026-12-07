@@ -7,7 +7,7 @@ Läuft im Browser am PC und am Handy und lässt sich dort wie eine App installie
 
 | Bereich | Was geht |
 | --- | --- |
-| **Nutzerverwaltung** | Anmeldung mit E-Mail oder Benutzername und Passwort (Konten ohne E-Mail möglich, z. B. für Testnutzer), mehrere Nutzer, Rollen *Admin*, *Nutzer* und *Gast*. Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. |
+| **Nutzerverwaltung** | Anmeldung mit E-Mail oder Benutzername und Passwort (Konten ohne E-Mail möglich, z. B. für Testnutzer), mehrere Nutzer, Rollen *Admin*, *Nutzer* und *Gast*. Admins legen Konten an, vergeben Rollen, setzen Passwörter zurück, sperren oder löschen Konten. Das Konto der Ersteinrichtung ist der *Eigentümer*: Andere Admins können es weder löschen, sperren, herabstufen noch ändern (auch nicht über die API), nur der Eigentümer selbst übergibt die Rolle. Der letzte aktive Admin lässt sich nie entfernen. |
 | **Rechte** | Einzelrechte pro Nutzer, vom Admin an- und ausschaltbar: je Bereich *Ansehen*, *Anlegen und bearbeiten* und *Alle verwalten*, dazu *Freigeben*. Standard: Admin darf alles, Nutzer alles außer Rechteverwaltung und Einträge anderer löschen, Gast zunächst nichts. Einträge gehören ihrem Ersteller und können einzeln zum *Lesen* oder *Bearbeiten* freigegeben werden. |
 | **Aktivitätsprotokoll** | Nur für Admins (Menüpunkt *Protokoll*): wer wann was angelegt, geändert, gelöscht oder freigegeben hat, dazu Anmeldungen, fehlgeschlagene Anmeldeversuche und Änderungen an Rollen, Rechten und Passwörtern. Filter nach Nutzer, Bereich und Text. Einträge werden 180 Tage aufbewahrt. |
 | **Öffentlicher Zugang** | Unter `/oeffentlich` (Link auf der Anmeldeseite) sieht jeder ohne Anmeldung die als öffentlich markierten Termine. |
@@ -144,8 +144,8 @@ Aufruf etwa eine Minute. Für den Dauerbetrieb lohnt sich der kleinste bezahlte 
 - **Durch einen Admin:** In der Nutzerverwaltung über das Schlüssel-Symbol ein neues Passwort setzen, wahlweise als
   Einmal-Passwort.
 - **Notfall (Admin ausgesperrt):** Bei Render `ADMIN_RESET_EMAIL` und `ADMIN_RESET_PASSWORD` setzen. Beim nächsten Start
-  bekommt das Konto dieses Passwort und Admin-Rechte. **Danach beide Variablen sofort wieder löschen**, sonst wird das
-  Passwort bei jedem Neustart erneut gesetzt.
+  bekommt das Konto dieses Passwort und Admin-Rechte. Mit zusätzlich `ADMIN_RESET_OWNER=1` wird es auch Eigentümer.
+  **Danach die Variablen sofort wieder löschen**, sonst wird das Passwort bei jedem Neustart erneut gesetzt.
 
 ## Push auf dem iPhone
 
