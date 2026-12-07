@@ -17,6 +17,7 @@ import { parseSavedReports } from "@/lib/reports";
 import type { FormState } from "@/app/(auth)/actions";
 import { generateKey } from "@/server/api/core";
 import { saveProfile } from "@/server/profile";
+import { changeLoginEmail } from "@/server/login-email";
 
 export async function updateProfile(_: FormState, formData: FormData): Promise<FormState> {
   const tr = await getT();
@@ -25,6 +26,34 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
   if ("error" in res) return { error: tr(res.error) };
   revalidatePath("/", "layout");
   return { message: tr("Gespeichert.") };
+}
+
+/** Eigene Anmelde-E-Mail ändern, bestätigt mit dem aktuellen Passwort. */
+export async function changeEmail(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
+  const user = await requireUser();
+  const password = String(formData.get("password") ?? "");
+  if (!password) return { error: tr("Bitte das aktuelle Passwort eingeben.") };
+  try {
+    await auth.api.verifyPassword({ body: { password }, headers: await headers() });
+  } catch {
+    return { error: tr("Das aktuelle Passwort ist falsch.") };
+  }
+  const res = await changeLoginEmail(user.id, formData.get("email"));
+  if ("error" in res) return { error: tr(res.error) };
+  await logActivity({
+    actor: user,
+    action: "geaendert",
+    area: "konto",
+    title: `E-Mail: ${res.before || "–"} → ${res.after || "–"}`,
+    targetId: user.id,
+  });
+  revalidatePath("/", "layout");
+  return {
+    message: res.after
+      ? tr("E-Mail geändert. Melde dich ab jetzt mit {email} an.", { email: res.after })
+      : tr("E-Mail entfernt. Melde dich ab jetzt mit deinem Benutzernamen an."),
+  };
 }
 
 const pwSchema = z

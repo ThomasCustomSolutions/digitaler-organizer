@@ -128,6 +128,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                     {seen ? tr("zuletzt aktiv {when}", { when: tr.relativeDay(seen) }) : tr("noch nie angemeldet")}
                   </p>
                 </div>
+                {self && (
+                  <Link href={`/admin/nutzer/${u.id}`} className={buttonClass("ghost", "sm")} title={tr("Profil und Rechte")}>
+                    <SlidersHorizontal className="size-4" />
+                  </Link>
+                )}
                 {!self && u.isOwner && (
                   <span
                     className="flex items-center gap-1.5 text-xs text-muted"

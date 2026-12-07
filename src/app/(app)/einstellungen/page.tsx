@@ -5,7 +5,8 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
-import { PasswordForm, ProfileForm } from "./forms";
+import { hasRealEmail } from "@/lib/login-name";
+import { EmailForm, PasswordForm, ProfileForm } from "./forms";
 import { privateOf, profileSelect, profileValues } from "@/server/profile";
 import { PushSettings } from "./push-settings";
 import { NewsForm } from "./news-form";
@@ -106,6 +107,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/einstel
                 <CardHeader title={tr("Profil")} />
                 <div className="p-4">
                   <ProfileForm values={profileValues(profile)} privateFields={privateOf(profile)} needsReview={profile.nameNeedsReview} />
+                </div>
+              </Card>
+              <Card id="email">
+                <CardHeader title={tr("E-Mail-Adresse ändern")} />
+                <div className="p-4">
+                  <EmailForm current={hasRealEmail(user.email) ? user.email : ""} username={user.username} />
                 </div>
               </Card>
               <Card>

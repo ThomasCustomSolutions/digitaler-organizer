@@ -19,6 +19,7 @@ import { requireAdmin } from "@/lib/session";
 import { logActivity } from "@/server/activity";
 import { collectPurge, executePurge } from "@/server/purge";
 import { protectionError, transferOwner, type Guarded } from "@/server/owner";
+import { changeLoginEmail } from "@/server/login-email";
 import { fullName } from "@/lib/person";
 import { saveProfile } from "@/server/profile";
 import type { FormState } from "@/app/(auth)/actions";
@@ -263,6 +264,25 @@ export async function updateUserProfile(userId: string, _: FormState, formData: 
     await logActivity({ actor: admin, action: "geaendert", area: "nutzer", title: `${res.name}: Profil`, targetId: userId });
   revalidatePath("/", "layout");
   return { message: tr("Gespeichert.") };
+}
+
+/** Anmelde-E-Mail eines anderen Kontos ändern (nicht das Eigentümer-Konto; das eigene über die Einstellungen). */
+export async function setUserEmail(userId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
+  const { admin, reason } = await guardForm(userId, "profil");
+  if (reason) return { error: tr(reason) };
+  if (admin.id === userId) return { error: tr("Die eigene E-Mail änderst du in den Einstellungen.") };
+  const res = await changeLoginEmail(userId, formData.get("email"));
+  if ("error" in res) return { error: tr(res.error) };
+  await logActivity({
+    actor: admin,
+    action: "geaendert",
+    area: "nutzer",
+    title: `${await nameOf(userId)}: E-Mail ${res.before || "–"} → ${res.after || "–"}`,
+    targetId: userId,
+  });
+  revalidatePath("/admin/nutzer");
+  return { message: tr("E-Mail geändert.") };
 }
 
 /** Offene Passwort-Anfrage verwerfen (z. B. wenn sie nicht vom Nutzer selbst kam). */

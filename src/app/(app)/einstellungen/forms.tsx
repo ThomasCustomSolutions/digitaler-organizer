@@ -3,7 +3,7 @@
 import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
 import { useActionState } from "react";
-import { changePassword, updateProfile } from "./actions";
+import { changeEmail, changePassword, updateProfile } from "./actions";
 import { ErrorText, Field, Input } from "@/components/ui";
 import { PersonFields, type PersonValues } from "@/components/person-fields";
 import type { PrivateCapable } from "@/lib/person";
@@ -64,6 +64,49 @@ export function PasswordForm() {
       {state?.message && <p className="text-sm text-success">{state.message}</p>}
       <div>
         <SubmitButton>{tr("Passwort ändern")}</SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}
+
+/**
+ * Anmelde-E-Mail ändern. Fürs eigene Konto mit Passwort (Standard), für Admins an
+ * fremden Konten mit eigener Aktion ohne Passwort. Leer = nur noch Benutzername.
+ */
+export function EmailForm({
+  current,
+  username,
+  action = changeEmail,
+  withPassword = true,
+}: {
+  current: string;
+  username?: string | null;
+  action?: (state: FormState, data: FormData) => Promise<FormState>;
+  withPassword?: boolean;
+}) {
+  const tr = useT();
+  const [state, formAction] = useActionState(action, undefined);
+  return (
+    <ActionForm action={formAction} className="flex flex-col gap-4">
+      <Field
+        label={tr("Neue E-Mail-Adresse")}
+        hint={
+          username
+            ? tr("Anmelde-Adresse. Die Anmeldung klappt auch mit dem Benutzernamen {username}. Leer lassen entfernt die Adresse.", { username })
+            : tr("Anmelde-Adresse, auch für „Passwort vergessen“.")
+        }
+      >
+        <Input name="email" type="email" defaultValue={current} maxLength={200} autoComplete="email" required={!username} />
+      </Field>
+      {withPassword && (
+        <Field label={tr("Aktuelles Passwort")}>
+          <Input name="password" type="password" autoComplete="current-password" required />
+        </Field>
+      )}
+      <ErrorText>{state?.error}</ErrorText>
+      <div className="flex flex-wrap items-center gap-3">
+        <SubmitButton>{tr("E-Mail ändern")}</SubmitButton>
+        {state?.message && <span className="text-sm text-success">{state.message}</span>}
       </div>
     </ActionForm>
   );

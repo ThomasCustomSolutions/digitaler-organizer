@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.34.0",
+      "date": "2026-12-07",
+      "title": { "de": "E-Mail-Adresse ändern", "en": "Change email address" },
+      "items": [
+        { "de": "In den Einstellungen unter „Konto“ lässt sich die Anmelde-E-Mail jetzt ändern, bestätigt mit dem aktuellen Passwort. Konten mit Benutzername können die Adresse auch entfernen.", "en": "Under “Account” in the settings you can now change your sign-in email, confirmed with your current password. Accounts with a username can also remove the address." },
+        { "de": "Admins ändern unter „Profil und Rechte“ die E-Mail anderer Konten, außer der des Eigentümers. Jede Änderung steht im Aktivitätsprotokoll.", "en": "Admins change other accounts' email under “Profile and permissions”, except the owner's. Every change is recorded in the activity log." },
+        { "de": "In der Nutzerverwaltung hat jetzt auch die eigene Zeile das Regler-Symbol für „Profil und Rechte“. Rolle ändern, Sperren und Löschen bleiben fürs eigene Konto gesperrt.", "en": "In user management your own row now has the slider icon for “Profile and permissions” too. Changing the role, locking and deleting stay blocked for your own account." }
+      ]
+    },
+    {
       "version": "1.33.1",
       "date": "2026-12-07",
       "title": { "de": "Neues Standard-Layout der Übersicht", "en": "New default dashboard layout" },

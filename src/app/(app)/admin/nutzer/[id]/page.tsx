@@ -5,10 +5,13 @@ import { DetailShell } from "@/components/detail-shell";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { effectivePermissions, ROLE_LABELS } from "@/lib/permissions";
-import { Badge, Button, Card, CardHeader, PageHeader } from "@/components/ui";
+import { Badge, Button, buttonClass, Card, CardHeader, PageHeader } from "@/components/ui";
 import { ProfileForm } from "@/app/(app)/einstellungen/forms";
 import { privateOf, profileValues } from "@/server/profile";
-import { resetPermissions, updateUserProfile } from "../actions";
+import { resetPermissions, setUserEmail, updateUserProfile } from "../actions";
+import { EmailForm } from "@/app/(app)/einstellungen/forms";
+import { hasRealEmail } from "@/lib/login-name";
+import Link from "next/link";
 import { PermissionsForm } from "./permissions-form";
 
 export async function generateMetadata() {
@@ -25,7 +28,8 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
   if (!u) notFound();
 
   const isAdmin = u.role === "admin";
-  const locked = isAdmin || u.id === me.id;
+  const self = u.id === me.id;
+  const locked = isAdmin || self;
   // Eigentümer-Konto: nur der Eigentümer selbst ändert es
   const ownerLocked = u.isOwner && u.id !== me.id;
 
@@ -72,6 +76,28 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
           />
         </div>
       </Card>
+      )}
+      {!ownerLocked && (
+        <Card className="mb-5">
+          <CardHeader title={tr("E-Mail-Adresse ändern")} />
+          <div className="p-4">
+            {u.id === me.id ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted">{tr("Deine eigene E-Mail änderst du in den Einstellungen, bestätigt mit deinem Passwort.")}</p>
+                <Link href="/einstellungen?bereich=konto#email" className={buttonClass("secondary", "sm")}>
+                  {tr("Zu den Einstellungen")}
+                </Link>
+              </div>
+            ) : (
+              <EmailForm
+                current={hasRealEmail(u.email) ? u.email : ""}
+                username={u.username}
+                action={setUserEmail.bind(null, u.id)}
+                withPassword={false}
+              />
+            )}
+          </div>
+        </Card>
       )}
       <h2 className="mb-3 font-semibold">{tr("Rechte")}</h2>
       <PermissionsForm

@@ -55,7 +55,7 @@ export function PersonFields({
       <Field label={tr("Funktion oder Abteilung")} extra={lock("position")}>
         <Input name="position" defaultValue={v?.position} maxLength={100} />
       </Field>
-      <Field label={tr("E-Mail")} hint={emailReadOnly ? tr("Anmelde-Adresse, lässt sich hier nicht ändern.") : undefined}>
+      <Field label={tr("E-Mail")} hint={emailReadOnly ? tr("Anmelde-Adresse. Ändern unter „E-Mail-Adresse ändern“.") : undefined}>
         {emailReadOnly ? (
           <Input defaultValue={v?.email || "—"} readOnly disabled />
         ) : (

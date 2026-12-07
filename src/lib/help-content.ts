@@ -394,7 +394,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Einstellungen",
       intro: "Alles, was du für dich persönlich einstellen kannst, sortiert nach Kategorien (am PC links, am Handy oben).",
       points: [
-        "Konto: deine Kontaktdaten und je Feld, ob das Team es sieht oder es privat bleibt. Dazu Passwort ändern.",
+        "Konto: deine Kontaktdaten und je Feld, ob das Team es sieht oder es privat bleibt. Dazu E-Mail-Adresse und Passwort ändern, beides mit deinem aktuellen Passwort bestätigt.",
         "Darstellung: Farbschema Hell, Dunkel, Linovation oder wie im System, dazu die Sprache. Ohne eigene Wahl gilt Linovation.",
         "Übersicht: Ort fürs Wetter und Nachrichten-Themen.",
         "Benachrichtigungen: Push-Erinnerungen auf diesem Gerät einschalten.",
@@ -406,7 +406,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Settings",
       intro: "Everything you can set up for yourself, sorted into categories (on the left on a computer, at the top on a phone).",
       points: [
-        "Account: your contact details and, per field, whether the team sees it or it stays private. Plus change password.",
+        "Account: your contact details and, per field, whether the team sees it or it stays private. Plus change your email address and password, both confirmed with your current password.",
         "Appearance: colour scheme Light, Dark, Linovation or as in the system, plus the language. Without a choice, Linovation is used.",
         "Dashboard: weather location and news topics.",
         "Notifications: turn on push reminders on this device.",
@@ -515,6 +515,8 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       intro: "Profil und Einzelrechte einer Person.",
       points: [
         "Profil: Kontaktdaten der Person bearbeiten.",
+        "E-Mail-Adresse ändern: neue Anmelde-Adresse eintragen, bei Konten mit Benutzername auch leeren. Das eigene Konto ändert die Adresse in den Einstellungen, das Eigentümer-Konto kann nur es selbst ändern.",
+        "Auch dein eigenes Konto hat hier eine Seite (Regler-Symbol in deiner Zeile). Rolle, Sperren und Löschen gibt es für dich selbst nicht, damit du dich nicht aussperrst.",
         "Rechte: je Bereich ein- oder ausschalten. Abweichungen von der Rolle werden als eigene Einstellung gespeichert.",
         "„Standard der Rolle“ setzt alles wieder auf die Rechte der Rolle zurück.",
         "API-Rechte gelten nur zusammen mit den Datenrechten darüber.",
@@ -525,6 +527,8 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       intro: "A person's profile and individual permissions.",
       points: [
         "Profile: edit the person's contact details.",
+        "Change email address: enter a new sign-in address; accounts with a username can also leave it empty. Your own account changes its address in the settings, and only the owner account can change its own.",
+        "Your own account has a page here too (slider icon in your row). Role, locking and deleting are not available for yourself, so you cannot lock yourself out.",
         "Permissions: turn them on or off per area. Differences from the role are saved as a custom setting.",
         "“Role default” resets everything to the role's permissions.",
         "API permissions only apply together with the data permissions above.",
