@@ -13,6 +13,7 @@ import { sendPush } from "@/server/push";
 import { getActor } from "@/lib/session";
 import { hasRealEmail, PLACEHOLDER_DOMAIN } from "@/lib/login-name";
 import { fullName } from "@/lib/person";
+import { userForToken } from "@/server/welcome";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -237,5 +238,27 @@ export async function setOwnPassword(_: FormState, formData: FormData): Promise<
     title: "Eigenes Passwort nach Einmal-Passwort",
     targetId: actor.id,
   });
+  redirect("/");
+}
+
+/** Einmallink (neues Konto ohne E-Mail): eigenes Passwort setzen und direkt anmelden. */
+export async function acceptLoginLink(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
+  const parsed = resetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  const user = await userForToken(parsed.data.token);
+  if (!user || user.banned) return { error: tr("Der Einmallink ist abgelaufen oder wurde schon benutzt. Bitte frag bei einem Admin einen neuen an.") };
+  try {
+    await auth.api.resetPassword({ body: { token: parsed.data.token, newPassword: parsed.data.password } });
+  } catch (e) {
+    if (e instanceof APIError) return { error: tr("Der Einmallink ist abgelaufen oder wurde schon benutzt. Bitte frag bei einem Admin einen neuen an.") };
+    throw e;
+  }
+  await db.user.update({ where: { id: user.id }, data: { mustChangePassword: false, passwordRequestedAt: null } });
+  await logActivity({ actor: user, action: "passwort", area: "konto", title: "Eigenes Passwort über Einmallink", targetId: user.id });
+  await auth.api.signInEmail({ body: { email: user.email, password: parsed.data.password }, headers: await headers() });
+  await logActivity({ actor: user, action: "anmeldung", area: "konto", title: "Anmeldung", targetId: user.id });
+  const jar = await cookies();
+  await db.user.update({ where: { id: user.id }, data: { locale: parseLocale(jar.get(LOCALE_COOKIE)?.value) } });
   redirect("/");
 }

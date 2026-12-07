@@ -2,6 +2,19 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.29.0",
+      "date": "2026-12-07",
+      "title": { "de": "Neue Nutzer einfacher anlegen, Linovation als Standard", "en": "Easier new users, Linovation by default" },
+      "items": [
+        { "de": "Linovation ist jetzt das Standard-Theme, auch auf der Anmeldeseite. Wer schon ein Farbschema gewählt hat, behält es.", "en": "Linovation is now the default theme, also on the sign-in page. Anyone who already chose a colour scheme keeps it." },
+        { "de": "Neuer Nutzer: Der Benutzername entsteht automatisch aus Vor- und Nachname (Max Mustermann → maxmustermann, Umlaute ausgeschrieben, bei Doppelten mit Zahl) und bleibt änderbar.", "en": "New user: the username is built automatically from first and last name (Max Mustermann → maxmustermann, umlauts spelled out, with a number if taken) and can still be changed." },
+        { "de": "Das Passwort wird automatisch als Einmal-Passwort erzeugt. Beim ersten Login muss die Person ein eigenes festlegen.", "en": "The password is generated automatically as a one-time password. At first sign-in the person has to set their own." },
+        { "de": "Mit E-Mail kommen Anmeldename und Einmal-Passwort per Mail. Klappt der Versand nicht, zeigt die Nutzerverwaltung das Passwort zum Kopieren.", "en": "With an email, sign-in name and one-time password are sent by mail. If sending fails, user management shows the password to copy." },
+        { "de": "Ohne E-Mail gibt es einen Einmallink (7 Tage gültig): Darüber legt die Person ihr Passwort fest und ist gleich angemeldet. Neue Links gibt es über das Ketten-Symbol.", "en": "Without an email you get a one-time link (valid 7 days): it lets the person set their password and signs them in right away. New links via the chain icon." },
+        { "de": "Aktivitätsprotokoll: Haken und Löschknöpfe erscheinen erst nach Klick auf „Löschmodus“.", "en": "Activity log: checkboxes and delete buttons only appear after clicking “Delete mode”." }
+      ]
+    },
+    {
       "version": "1.28.0",
       "date": "2026-12-07",
       "title": { "de": "Protokoll aufräumen", "en": "Clean up the activity log" },

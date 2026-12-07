@@ -337,3 +337,6 @@ html.theme-fade *::after {
 .markdown table { border-collapse: collapse; font-size: 0.875rem; min-width: 50%; }
 .markdown th, .markdown td { border: 1px solid var(--border); padding: 0.35rem 0.7rem; text-align: left; }
 .markdown th { background: var(--surface-2); font-weight: 600; }
+
+/* Aktivitätsprotokoll: Haken nur im Löschmodus (admin/protokoll/delete-mode.tsx) */
+[data-loeschmodus="aus"] .nur-loeschmodus { display: none; }

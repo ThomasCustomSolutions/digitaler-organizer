@@ -9,7 +9,7 @@ import { Badge, Button, buttonClass, Card, cn, PageHeader } from "@/components/u
 import { Avatar } from "@/components/user-menu";
 import { hasRealEmail } from "@/lib/login-name";
 import { dismissPasswordRequest, loadDemoData, toggleBan } from "./actions";
-import { CreateUserForm, ResetPasswordForm, RoleSelect } from "./forms";
+import { CreateUserForm, LoginLinkButton, ResetPasswordForm, RoleSelect } from "./forms";
 import { UserFilter, type UserRow } from "./user-filter";
 import { USER_FILTERS, type UserFilterKey } from "@/lib/user-filters";
 
@@ -51,7 +51,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
             {requests.length === 1 ? tr("Eine offene Passwort-Anfrage") : tr("{length} offene Passwort-Anfragen", { length: requests.length })}
           </p>
           <p className="mb-3 text-sm text-muted">
-            {tr("Diese Konten haben keine E-Mail. Setze ein Einmal-Passwort und gib es der Person persönlich weiter, zum Beispiel am Telefon. Beim nächsten Login muss sie ein eigenes wählen.")}</p>
+            {tr("Diese Konten haben keine E-Mail. Schick der Person einen Einmallink, über den sie direkt ein neues Passwort festlegt, oder setze ein Einmal-Passwort und gib es persönlich weiter. Dann muss sie beim nächsten Login ein eigenes wählen.")}</p>
           <ul className="flex flex-col gap-2">
             {requests.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -59,6 +59,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                 <span className="text-muted">
                   ({u.username}) · {tr.relativeDay(u.passwordRequestedAt!)} {tr.fmt(u.passwordRequestedAt!, "HH:mm")} {tr("Uhr")}</span>
                 <span className="ml-auto flex items-center gap-1">
+                  <LoginLinkButton userId={u.id} label />
                   <ResetPasswordForm userId={u.id} requested />
                   <form action={dismissPasswordRequest.bind(null, u.id)}>
                     <Button variant="ghost" size="sm">
@@ -117,6 +118,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                 </div>
                 {!self && (
                   <div className="flex flex-wrap items-center gap-1">
+                    {!hasRealEmail(u.email) && <LoginLinkButton userId={u.id} />}
                     <ResetPasswordForm userId={u.id} />
                     <RoleSelect userId={u.id} role={u.role} />
                     <Link href={`/admin/nutzer/${u.id}`} className={buttonClass("ghost", "sm")} title={tr("Profil und Rechte")}>

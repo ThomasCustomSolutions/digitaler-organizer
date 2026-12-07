@@ -4,6 +4,7 @@ import { History, Trash2 } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteLogEntries } from "./actions";
 import { SelectToggle } from "./select-toggle";
+import { DeleteMode } from "./delete-mode";
 import { subDays } from "date-fns";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -123,34 +124,6 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
           {tr("{n} Protokolleinträge gelöscht.", { n: deleted })}
         </p>
       )}
-      {entries.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <form id="log-auswahl" action={deleteLogEntries}>
-            <input type="hidden" name="zurueck" value={link(page)} />
-            <ConfirmButton confirm={tr("Markierte Protokolleinträge endgültig löschen?")} variant="danger" size="sm">
-              <Trash2 className="size-4" /> {tr("Markierte löschen")}
-            </ConfirmButton>
-          </form>
-          {(area || userId || q) && (
-            <form action={deleteLogEntries}>
-              <input type="hidden" name="alle" value="1" />
-              <input type="hidden" name="bereich" value={area ?? ""} />
-              <input type="hidden" name="nutzer" value={userId ?? ""} />
-              <input type="hidden" name="q" value={q} />
-              <input type="hidden" name="zurueck" value={link(1)} />
-              <ConfirmButton
-                confirm={tr("Alle {n} Treffer dieser Auswahl endgültig löschen?", { n: total })}
-                variant="danger"
-                size="sm"
-              >
-                <Trash2 className="size-4" /> {tr("Alle {n} Treffer löschen", { n: total })}
-              </ConfirmButton>
-            </form>
-          )}
-          <SelectToggle />
-        </div>
-      )}
-
       {entries.length === 0 ? (
         <Card>
           <EmptyState
@@ -160,59 +133,90 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
           />
         </Card>
       ) : (
-        <div className="flex flex-col gap-5">
-          {groups.map((g) => (
-            <Card key={g.day}>
-              <h2 className="border-b border-border px-4 py-2.5 text-sm font-semibold">
-                {tr.relativeDay(g.items[0].createdAt)}
-                {tr.relativeDay(g.items[0].createdAt).includes(",")
-                  ? ""
-                  : `, ${tr.fmt(g.items[0].createdAt, "d. MMMM yyyy")}`}
-              </h2>
-              <ul className="divide-y divide-border">
-                {g.items.map((e) => {
-                  const href = targetHref(e.area, e.action, e.title, e.targetId);
-                  return (
-                    <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-                      <input
-                        type="checkbox"
-                        name="id"
-                        value={e.id}
-                        form="log-auswahl"
-                        aria-label={tr("Eintrag markieren")}
-                        className="size-4 shrink-0 self-center"
-                      />
-                      <span className="w-11 shrink-0 text-muted tabular-nums">{tr.fmt(e.createdAt, "HH:mm")}</span>
-                      <span className="font-medium">
-                        {e.userId ? (
-                          <Link
-                            href={`/admin/protokoll?nutzer=${e.userId}${area ? `&bereich=${area}` : ""}`}
-                            className="hover:underline"
-                          >
-                            {e.actorName}
-                          </Link>
-                        ) : (
-                          e.actorName
-                        )}
-                      </span>
-                      <Badge tone={tone(e.action)}>{tr(ACTIONS[e.action as Action] ?? e.action)}</Badge>
-                      <span className="min-w-0 flex-1 basis-48 break-words">
-                        {href ? (
-                          <Link prefetch={false} href={href} className="hover:text-accent hover:underline">
-                            {e.title}
-                          </Link>
-                        ) : (
-                          e.title
-                        )}
-                      </span>
-                      <span className="text-xs text-muted">{tr(AREAS[e.area as Area] ?? e.area)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
-          ))}
-        </div>
+        <DeleteMode
+          initial={deleted !== null}
+          tools={
+            <>
+              <form id="log-auswahl" action={deleteLogEntries}>
+                <input type="hidden" name="zurueck" value={link(page)} />
+                <ConfirmButton confirm={tr("Markierte Protokolleinträge endgültig löschen?")} variant="danger" size="sm">
+                  <Trash2 className="size-4" /> {tr("Markierte löschen")}
+                </ConfirmButton>
+              </form>
+              {(area || userId || q) && (
+                <form action={deleteLogEntries}>
+                  <input type="hidden" name="alle" value="1" />
+                  <input type="hidden" name="bereich" value={area ?? ""} />
+                  <input type="hidden" name="nutzer" value={userId ?? ""} />
+                  <input type="hidden" name="q" value={q} />
+                  <input type="hidden" name="zurueck" value={link(1)} />
+                  <ConfirmButton
+                    confirm={tr("Alle {n} Treffer dieser Auswahl endgültig löschen?", { n: total })}
+                    variant="danger"
+                    size="sm"
+                  >
+                    <Trash2 className="size-4" /> {tr("Alle {n} Treffer löschen", { n: total })}
+                  </ConfirmButton>
+                </form>
+              )}
+              <SelectToggle />
+            </>
+          }
+        >
+          <div className="flex flex-col gap-5">
+            {groups.map((g) => (
+              <Card key={g.day}>
+                <h2 className="border-b border-border px-4 py-2.5 text-sm font-semibold">
+                  {tr.relativeDay(g.items[0].createdAt)}
+                  {tr.relativeDay(g.items[0].createdAt).includes(",")
+                    ? ""
+                    : `, ${tr.fmt(g.items[0].createdAt, "d. MMMM yyyy")}`}
+                </h2>
+                <ul className="divide-y divide-border">
+                  {g.items.map((e) => {
+                    const href = targetHref(e.area, e.action, e.title, e.targetId);
+                    return (
+                      <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                        <input
+                          type="checkbox"
+                          name="id"
+                          value={e.id}
+                          form="log-auswahl"
+                          aria-label={tr("Eintrag markieren")}
+                          className="nur-loeschmodus size-4 shrink-0 self-center"
+                        />
+                        <span className="w-11 shrink-0 text-muted tabular-nums">{tr.fmt(e.createdAt, "HH:mm")}</span>
+                        <span className="font-medium">
+                          {e.userId ? (
+                            <Link
+                              href={`/admin/protokoll?nutzer=${e.userId}${area ? `&bereich=${area}` : ""}`}
+                              className="hover:underline"
+                            >
+                              {e.actorName}
+                            </Link>
+                          ) : (
+                            e.actorName
+                          )}
+                        </span>
+                        <Badge tone={tone(e.action)}>{tr(ACTIONS[e.action as Action] ?? e.action)}</Badge>
+                        <span className="min-w-0 flex-1 basis-48 break-words">
+                          {href ? (
+                            <Link prefetch={false} href={href} className="hover:text-accent hover:underline">
+                              {e.title}
+                            </Link>
+                          ) : (
+                            e.title
+                          )}
+                        </span>
+                        <span className="text-xs text-muted">{tr(AREAS[e.area as Area] ?? e.area)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            ))}
+          </div>
+        </DeleteMode>
       )}
 
       {pages > 1 && (

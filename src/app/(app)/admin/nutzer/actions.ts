@@ -1,6 +1,6 @@
 "use server";
 
-import { getT } from "@/server/i18n";
+import { getLocale, getT } from "@/server/i18n";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -9,7 +9,11 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalize, ROLE_LABELS } from "@/lib/permissions";
-import { placeholderEmail, USERNAME_RE } from "@/lib/login-name";
+import { hasRealEmail, placeholderEmail, USERNAME_RE } from "@/lib/login-name";
+import { freeUsername } from "@/lib/username";
+import { generatePassword } from "@/lib/password";
+import { mailConfigured, sendMail } from "@/server/mail";
+import { createLoginLink, LOGIN_LINK_DAYS, requestOrigin, welcomeMail } from "@/server/welcome";
 import { fillDemoData } from "@/server/demo-data";
 import { requireAdmin } from "@/lib/session";
 import { logActivity } from "@/server/activity";
@@ -41,31 +45,53 @@ const createSchema = z
       .trim()
       .toLowerCase()
       .refine((v) => !v || USERNAME_RE.test(v), "Benutzername: 3 bis 30 Zeichen, nur a-z, 0-9, Punkt, - und _."),
+    /** "1", solange der Benutzername der automatische Vorschlag aus dem Namen ist */
+    usernameAuto: z.string().optional(),
     email: z
       .string()
       .trim()
       .toLowerCase()
       .refine((v) => !v || z.email().safeParse(v).success, "Bitte eine gültige E-Mail-Adresse eingeben."),
-    password: z.string().min(8, "Das Passwort braucht mindestens 8 Zeichen."),
     role: z.enum(["user", "admin", "guest"]),
   })
   .refine((d) => d.username || d.email, "Bitte einen Benutzernamen oder eine E-Mail-Adresse angeben.");
 
-export async function createUser(_: FormState, formData: FormData): Promise<FormState> {
+/** Ergebnis von „Neuen Nutzer anlegen“: bei Bedarf Einmal-Passwort oder Einmallink zum Weitergeben. */
+export type CreateUserState =
+  | (FormState & { secret?: { kind: "passwort" | "link"; value: string }; loginName?: string })
+  | undefined;
+
+/**
+ * Neues Konto mit automatisch erzeugtem Einmal-Passwort (beim ersten Login ändern).
+ * Mit E-Mail: Zugangsdaten per Mail. Klappt der Versand nicht, sieht der Admin das Passwort.
+ * Ohne E-Mail: Einmallink, über den die Person direkt ein eigenes Passwort festlegt.
+ */
+export async function createUser(_: CreateUserState, formData: FormData): Promise<CreateUserState> {
   const tr = await getT();
   const admin = await requireAdmin();
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
-  const { username, email, firstName, lastName, ...base } = parsed.data;
-  const rest = { ...base, name: fullName({ firstName, lastName }) };
-  if (username && (await db.user.findUnique({ where: { username } })))
-    return { error: tr("Dieser Benutzername ist bereits vergeben.") };
+  const { email, firstName, lastName, usernameAuto, ...base } = parsed.data;
+  let username = parsed.data.username;
+  const rest = { role: base.role, name: fullName({ firstName, lastName }) };
+  const taken = async (name: string) => !!(await db.user.findUnique({ where: { username: name }, select: { id: true } }));
+  if (username && (await taken(username))) {
+    // Automatischer Vorschlag: einfach durchnummerieren (maxmustermann2 …)
+    if (usernameAuto === "1") username = await freeUsername(username, taken);
+    else return { error: tr("Dieser Benutzername ist bereits vergeben.") };
+  }
+  const password = generatePassword();
+  let userId: string;
   try {
     const { user } = await auth.api.createUser({
-      body: { ...rest, email: email || placeholderEmail(username) },
+      body: { ...rest, password, email: email || placeholderEmail(username) },
       headers: await headers(),
     });
-    await db.user.update({ where: { id: user.id }, data: { firstName, lastName, ...(username ? { username } : {}) } });
+    userId = user.id;
+    await db.user.update({
+      where: { id: user.id },
+      data: { firstName, lastName, mustChangePassword: true, ...(username ? { username } : {}) },
+    });
     await logActivity({
       actor: admin,
       action: "angelegt",
@@ -77,7 +103,46 @@ export async function createUser(_: FormState, formData: FormData): Promise<Form
     return { error: tr(errorText(e)) };
   }
   revalidatePath("/admin/nutzer");
-  return { message: tr("{name} wurde angelegt.", { name: rest.name }) };
+  const loginName = username || email;
+
+  if (!email) {
+    const link = await createLoginLink(userId);
+    return {
+      message: tr("{name} wurde angelegt. Gib den Einmallink an die Person weiter: Darüber legt sie ihr Passwort fest und ist gleich angemeldet. Gültig {days} Tage.", { name: rest.name, days: LOGIN_LINK_DAYS }),
+      secret: { kind: "link", value: link },
+      loginName,
+    };
+  }
+
+  try {
+    if (!mailConfigured()) throw new Error("Kein Mail-Dienst eingerichtet");
+    const origin = await requestOrigin();
+    await sendMail({
+      to: email,
+      ...welcomeMail({ name: firstName, loginName, password, url: `${origin}/login` }, await getLocale()),
+    });
+    return { message: tr("{name} wurde angelegt. Das Einmal-Passwort ist per Mail an {email} unterwegs.", { name: rest.name, email }), loginName };
+  } catch (e) {
+    console.error("[mail] Zugangsdaten für neues Konto nicht verschickt:", e);
+    return {
+      message: tr("{name} wurde angelegt, aber die Mail konnte nicht verschickt werden. Gib das Einmal-Passwort bitte persönlich weiter.", { name: rest.name }),
+      secret: { kind: "passwort", value: password },
+      loginName,
+    };
+  }
+}
+
+/** Neuer Einmallink für ein Konto ohne E-Mail (ältere Links verfallen), z. B. wenn der erste abgelaufen ist. */
+export async function newLoginLink(userId: string): Promise<{ link?: string; error?: string }> {
+  const tr = await getT();
+  const admin = await guardSelf(userId);
+  const u = await db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
+  if (!u) return { error: tr("Unbekannt") };
+  if (hasRealEmail(u.email)) return { error: tr("Konten mit E-Mail nutzen „Passwort vergessen“ oder ein Einmal-Passwort.") };
+  const link = await createLoginLink(userId);
+  await db.user.update({ where: { id: userId }, data: { passwordRequestedAt: null } });
+  await logActivity({ actor: admin, action: "passwort", area: "nutzer", title: `${u.name} (Einmallink)`, targetId: userId });
+  return { link };
 }
 
 async function guardSelf(userId: string) {

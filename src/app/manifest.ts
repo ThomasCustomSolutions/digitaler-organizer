@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Termine, Aufgaben, Kontakte und Dokumente an einem Ort",
     start_url: "/",
     display: "standalone",
-    background_color: "#f6f7f9",
-    theme_color: "#4f46e5",
+    background_color: "#05070f",
+    theme_color: "#05070f",
     lang: "de",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

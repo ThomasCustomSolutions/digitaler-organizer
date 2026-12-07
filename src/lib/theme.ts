@@ -7,6 +7,8 @@ export const themes = [
 
 export type Theme = (typeof themes)[number]["value"];
 export const THEME_COOKIE = "theme";
+/** Gilt, solange auf dem Gerät noch nichts gewählt wurde (auch auf der Anmeldeseite). Eine Wahl bleibt erhalten. */
+export const DEFAULT_THEME: Theme = "linovation";
 
 /** Frühere Theme-Werte, die noch in gespeicherten Cookies stehen können. */
 const legacy: Record<string, Theme> = {
@@ -16,7 +18,7 @@ const legacy: Record<string, Theme> = {
 
 export function parseTheme(v: string | undefined): Theme {
   if (v && v in legacy) return legacy[v];
-  return themes.some((t) => t.value === v) ? (v as Theme) : "system";
+  return themes.some((t) => t.value === v) ? (v as Theme) : DEFAULT_THEME;
 }
 
 /** true, wenn der gespeicherte Cookie-Wert ein alter Name ist und neu geschrieben werden sollte. */

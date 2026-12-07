@@ -4,8 +4,10 @@ import { useT } from "@/components/i18n-provider";
 import { ActionForm } from "@/components/action-form";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, RefreshCw, X } from "lucide-react";
-import { createUser, resetPassword, setRole } from "./actions";
+import { Check, Copy, KeyRound, Link2, RefreshCw, X } from "lucide-react";
+import { createUser, newLoginLink, resetPassword, setRole, type CreateUserState } from "./actions";
+import { suggestUsername } from "@/lib/username";
+import { generatePassword } from "@/lib/password";
 import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -14,9 +16,21 @@ export function CreateUserForm() {
   const [open, setOpen] = useState(false);
   // Nach erfolgreichem Anlegen das Formular leeren, bei Fehlern die Eingaben behalten
   const [created, setCreated] = useState(0);
-  const [state, action] = useActionState(async (prev: Awaited<ReturnType<typeof createUser>>, data: FormData) => {
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  // Benutzername folgt Vor- und Nachname, bis er von Hand geändert wird
+  const [username, setUsername] = useState("");
+  const [manual, setManual] = useState(false);
+  const shownUsername = manual ? username : suggestUsername(first, last);
+  const [state, action] = useActionState(async (prev: CreateUserState, data: FormData) => {
     const result = await createUser(prev, data);
-    if (result?.message) setCreated((n) => n + 1);
+    if (result?.message) {
+      setCreated((n) => n + 1);
+      setFirst("");
+      setLast("");
+      setUsername("");
+      setManual(false);
+    }
     return result;
   }, undefined);
   // Der Knopf „Neuer Nutzer“ im Seitenkopf öffnet das Formular
@@ -41,24 +55,56 @@ export function CreateUserForm() {
           <X className="size-5" />
         </button>
       </div>
+      {state?.message && (
+        <div className="mb-4 rounded-lg bg-success-soft px-3 py-2.5 text-sm" role="status">
+          <p className="text-success">{state.message}</p>
+          {state.loginName && (
+            <p className="mt-1">
+              {tr("Anmeldename")}: <span className="font-mono font-medium">{state.loginName}</span>
+            </p>
+          )}
+          {state.secret && (
+            <CopyField
+              label={state.secret.kind === "link" ? tr("Einmallink") : tr("Einmal-Passwort")}
+              value={state.secret.value}
+            />
+          )}
+        </div>
+      )}
       <ActionForm action={action} className="grid gap-4 sm:grid-cols-2" key={created}>
         <Field label={tr("Vorname")}>
-          <Input name="firstName" required autoComplete="off" maxLength={100} />
+          <Input name="firstName" required autoComplete="off" maxLength={100} value={first} onChange={(e) => setFirst(e.target.value)} />
         </Field>
         <Field label={tr("Nachname")}>
-          <Input name="lastName" autoComplete="off" maxLength={100} />
+          <Input name="lastName" autoComplete="off" maxLength={100} value={last} onChange={(e) => setLast(e.target.value)} />
         </Field>
         <Field
           label={tr("Benutzername")}
-          hint={tr("Zum Anmelden ohne E-Mail, z. B. test1. Optional, wenn eine E-Mail angegeben ist.")}
+          hint={
+            manual
+              ? tr("Zum Anmelden, 3 bis 30 Zeichen: a-z, 0-9, Punkt, - und _.")
+              : tr("Wird aus Vor- und Nachname gebildet (Umlaute ausgeschrieben). Ist er schon vergeben, kommt eine Zahl dazu. Änderbar.")
+          }
         >
-          <Input name="username" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} />
+          <Input
+            name="username"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={30}
+            value={shownUsername}
+            onChange={(e) => {
+              setManual(true);
+              setUsername(e.target.value.toLowerCase());
+            }}
+          />
         </Field>
-        <Field label={tr("E-Mail")} hint={tr("Optional. Nötig für „Passwort vergessen“ per Mail.")}>
+        <input type="hidden" name="usernameAuto" value={manual ? "" : "1"} />
+        <Field
+          label={tr("E-Mail")}
+          hint={tr("Optional. Mit E-Mail kommt das Einmal-Passwort per Mail, ohne E-Mail bekommst du einen Einmallink zum Weitergeben.")}
+        >
           <Input name="email" type="email" autoComplete="off" />
-        </Field>
-        <Field label={tr("Startpasswort")} hint={tr("Mindestens 8 Zeichen. Der Nutzer kann es später ändern.")}>
-          <Input name="password" type="text" minLength={8} required autoComplete="new-password" />
         </Field>
         <Field label={tr("Rolle")}>
           <Select name="role" defaultValue="user">
@@ -67,9 +113,11 @@ export function CreateUserForm() {
             <option value="guest">{tr("Gast (sieht nur öffentliche Termine)")}</option>
           </Select>
         </Field>
+        <p className="self-end text-xs text-muted sm:pb-2">
+          {tr("Das Passwort wird automatisch erzeugt. Beim ersten Login legt die Person ein eigenes fest.")}
+        </p>
         <div className="sm:col-span-2">
           <ErrorText>{state?.error}</ErrorText>
-          {state?.message && <p className="text-sm text-success">{state.message}</p>}
         </div>
         <div className="sm:col-span-2">
           <SubmitButton pendingText={tr("Wird angelegt …")}>{tr("Anlegen")}</SubmitButton>
@@ -79,11 +127,69 @@ export function CreateUserForm() {
   );
 }
 
-/** Gut lesbares Zufallspasswort ohne verwechselbare Zeichen (l, 1, O, 0) */
-function generatePassword() {
-  const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.getRandomValues(new Uint32Array(12));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+/** Zeigt ein Geheimnis (Einmal-Passwort, Einmallink) mit Kopieren-Knopf. */
+function CopyField({ label, value }: { label: string; value: string }) {
+  const tr = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-2 flex w-full flex-wrap items-center gap-2">
+      <span className="text-muted">{label}:</span>
+      <Input
+        readOnly
+        value={value}
+        aria-label={label}
+        onFocus={(e) => e.currentTarget.select()}
+        className="h-8 min-w-0 flex-1 basis-56 font-mono text-xs"
+      />
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          } catch {}
+        }}
+      >
+        {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? tr("Kopiert") : tr("Kopieren")}
+      </Button>
+    </div>
+  );
+}
+
+/** Konten ohne E-Mail: neuen Einmallink erzeugen und anzeigen (z. B. wenn der erste abgelaufen ist). */
+export function LoginLinkButton({ userId, label = false }: { userId: string; label?: boolean }) {
+  const tr = useT();
+  const [result, setResult] = useState<{ link?: string; error?: string } | null>(null);
+  const [pending, start] = useTransition();
+  if (result?.link)
+    return (
+      <div className="flex w-full flex-wrap items-center gap-2 text-sm">
+        <CopyField label={tr("Einmallink")} value={result.link} />
+        <Button type="button" variant="ghost" size="sm" onClick={() => setResult(null)}>
+          {tr("Schließen")}
+        </Button>
+      </div>
+    );
+  return (
+    <>
+      <Button
+        type="button"
+        variant={label ? "secondary" : "ghost"}
+        size="sm"
+        disabled={pending}
+        title={tr("Einmallink erzeugen")}
+        aria-label={tr("Einmallink erzeugen")}
+        onClick={() => start(async () => setResult(await newLoginLink(userId)))}
+      >
+        <Link2 className="size-4" />
+        {label && tr("Einmallink")}
+      </Button>
+      {result?.error && <span className="text-xs text-danger">{result.error}</span>}
+    </>
+  );
 }
 
 export function ResetPasswordForm({ userId, requested = false }: { userId: string; requested?: boolean }) {
