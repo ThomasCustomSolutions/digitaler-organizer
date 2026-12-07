@@ -40,6 +40,16 @@ export function canSeeEvent(a: Actor) {
   return { OR: [{ ownerId: a.id }, { shares: { some: { userId: a.id } } }, { isPublic: true }] };
 }
 
+/**
+ * „Meine“ Termine (Übersicht und „Dein Tag“): eigene, mit mir geteilte und öffentliche. Wer mit
+ * „kalender.alle“ alle Termine sehen darf (Admin), bekommt auf der Übersicht so nicht die privaten
+ * Termine aller anderen. Im Kalender selbst gilt weiter canSeeEvent.
+ */
+export function myEvents(a: Actor) {
+  if (!has(a, "kalender", "sehen") && !has(a, "kalender", "alle")) return { isPublic: true };
+  return { OR: [{ ownerId: a.id }, { shares: { some: { userId: a.id } } }, { isPublic: true }] };
+}
+
 export function canEdit(a: Actor, m: Module) {
   if (has(a, m, "alle")) return {};
   if (!has(a, m, "anlegen")) return NONE;

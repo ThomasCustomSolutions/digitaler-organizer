@@ -2,7 +2,7 @@ import { firstNameOf } from "@/lib/person";
 import { getT } from "@/server/i18n";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
-import { CheckSquare, Columns3, Layers, List, Plus, RotateCcw, ShieldCheck, Trash2, TriangleAlert, Undo2, Users } from "lucide-react";
+import { CheckSquare, Columns3, Layers, List, Plus, RotateCcw, ShieldCheck, Trash2, TriangleAlert, Undo2, User, Users, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { canSee, canShare, permissionOf } from "@/server/access";
@@ -55,6 +55,9 @@ export default async function TodosPage({
   const user = await requirePermission("aufgaben.sehen");
   const params = await searchParams;
   const { ansicht, geloescht, neu } = params;
+  // „Nur meine“ (von der Übersicht „Nur ich“): mir zugewiesen oder frei in meinen/geteilten Listen
+  const onlyMine = params.fuer === "mich";
+  const mineParam = onlyMine ? "&fuer=mich" : "";
   // Ohne Liste/Filter in der Adresse (z. B. über das Menü) gelten die zuletzt gewählten
   const jar = await cookies();
   const liste = params.liste ?? jar.get(TODO_LIST_COOKIE)?.value;
@@ -162,7 +165,7 @@ export default async function TodosPage({
   );
 
   const today = dateOnly(new Date()).getTime();
-  const views: (TodoView & { assigneeIds: string[] })[] = todos.map((t) => {
+  const allViews: (TodoView & { assigneeIds: string[] })[] = todos.map((t) => {
     const due = t.dueDate?.getTime();
     const list = listById.get(t.listId)!;
     return {
@@ -189,6 +192,15 @@ export default async function TodosPage({
     };
   });
 
+  // „Nur meine“: gleiche Regel wie „Meine Aufgaben“ auf der Übersicht (myOpenTodos)
+  const listOfTodo = new Map(todos.map((t) => [t.id, t.listId]));
+  const isMine = (v: (typeof allViews)[number]) => {
+    if (v.assigneeIds.length) return v.assigneeIds.includes(user.id);
+    const list = listById.get(listOfTodo.get(v.id)!)!;
+    return list.ownerId === user.id || list.shares.some((s) => s.userId === user.id);
+  };
+  const views = onlyMine ? allViews.filter(isMine) : allViews;
+
   const matches: Record<FilterKey, (v: (typeof views)[number]) => boolean> = {
     alle: () => true,
     offen: (v) => v.status !== "ERLEDIGT",
@@ -206,16 +218,16 @@ export default async function TodosPage({
   const shown = views.filter(matches[filter]);
   const listParam = current ? current.id : ALL;
   const filterHref = (f: FilterKey) =>
-    `/aufgaben?liste=${listParam}${board ? "&ansicht=board" : ""}&filter=${f}`;
+    `/aufgaben?liste=${listParam}${board ? "&ansicht=board" : ""}&filter=${f}${mineParam}`;
   const viewHref = (b: boolean) =>
-    `/aufgaben?liste=${listParam}&ansicht=${b ? "board" : "liste"}&filter=${filter}`;
+    `/aufgaben?liste=${listParam}&ansicht=${b ? "board" : "liste"}&filter=${filter}${mineParam}`;
   // Rücksprung aus den Aufgabendetails: genau diese Ansicht (Liste, Tabelle/Board, Filter)
   const linkQuery = `?zurueck=${encodeURIComponent(
-    `/aufgaben?liste=${listParam}&ansicht=${board ? "board" : "liste"}&filter=${filter}`,
+    `/aufgaben?liste=${listParam}&ansicht=${board ? "board" : "liste"}&filter=${filter}${mineParam}`,
   )}`;
   // Filter bleibt beim Wechsel der Liste erhalten (z. B. „Überfällig“ von der Übersicht aus)
   const listHref = (id: string) =>
-    `/aufgaben?liste=${id}${board ? "&ansicht=board" : ""}&filter=${filter}`;
+    `/aufgaben?liste=${id}${board ? "&ansicht=board" : ""}&filter=${filter}${mineParam}`;
 
   // Papierkorb: eigene gelöschte Listen (Admins sehen alle)
   const trash = await db.todoListTrash.findMany({
@@ -489,7 +501,7 @@ export default async function TodosPage({
                   lists.filter((l) => l.ownerId === user.id).length > 1) && (
                   <form action={deleteList.bind(null, current.id)}>
                     <ConfirmButton
-                      confirm={tr("Die ganze Liste „{name}“ mit {length} {v2} löschen?\n\nDu kannst das danach unter „Gelöschte Listen“ 30 Tage lang rückgängig machen.", { name: current.name, length: views.length, v2: views.length === 1 ? tr("Aufgabe") : tr("Aufgaben") })}
+                      confirm={tr("Die ganze Liste „{name}“ mit {length} {v2} löschen?\n\nDu kannst das danach unter „Gelöschte Listen“ 30 Tage lang rückgängig machen.", { name: current.name, length: allViews.length, v2: allViews.length === 1 ? tr("Aufgabe") : tr("Aufgaben") })}
                       variant="ghost"
                       size="sm"
                       className="text-danger hover:bg-danger-soft"
@@ -520,6 +532,16 @@ export default async function TodosPage({
             aria-label={tr("Filter")}
             className="relative -mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
           >
+            {/* Von der Übersicht („Nur ich“): nur meine Aufgaben, per X wieder alle */}
+            {onlyMine && (
+              <Link
+                href={`/aufgaben?liste=${listParam}${board ? "&ansicht=board" : ""}&filter=${filter}`}
+                title={tr("Wieder alle Aufgaben zeigen")}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent bg-accent px-3 py-1 text-sm font-medium text-accent-text"
+              >
+                <User className="size-3.5" /> {tr("Nur meine")} <X className="size-3.5" />
+              </Link>
+            )}
             {(Object.keys(FILTERS) as FilterKey[]).map((f) => {
               const count = views.filter(matches[f]).length;
               const active = f === filter;

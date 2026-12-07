@@ -1429,4 +1429,12 @@ export const en: Record<string, string> = {
   "Dein Zugang zum Organizer": "Your access to the Organizer",
   "Nach der ersten Anmeldung legst du direkt ein eigenes Passwort fest. Das Einmal-Passwort gilt danach nicht mehr.": "After your first sign-in you set your own password right away. The one-time password stops working after that.",
   "für dich wurde ein Konto im Organizer angelegt. Melde dich mit diesen Daten an:": "an account was created for you in the Organizer. Sign in with these details:",
+  "Nur ich": "Only me",
+  "Alles": "Everything",
+  "Nur meine": "Only mine",
+  "Aufgaben:": "Tasks:",
+  "Aufgaben auf der Übersicht": "Tasks on the dashboard",
+  "Kacheln und Aufgaben zeigen nur deine Aufgaben": "Tiles and tasks show only your tasks",
+  "Kacheln und Aufgaben zeigen alle Aufgaben des Teams": "Tiles and tasks show all of the team's tasks",
+  "Wieder alle Aufgaben zeigen": "Show all tasks again",
 };

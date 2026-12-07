@@ -249,3 +249,12 @@ export async function revokeApiKey(id: string) {
   await logActivity({ actor: user, action: "api_widerrufen", area: "konto", title: key.name });
   revalidatePath("/einstellungen");
 }
+
+/** Übersicht (nur Admins): Aufgaben-Kacheln und Aufgaben-Bereich auf „Nur ich“ oder „Alles“ stellen. */
+export async function setDashboardScope(scope: string) {
+  const user = await requireUser();
+  if (scope !== "ich" && scope !== "alle") return;
+  await db.user.update({ where: { id: user.id }, data: { dashboardScope: scope } });
+  revalidatePath("/");
+  revalidatePath("/big-screen");
+}

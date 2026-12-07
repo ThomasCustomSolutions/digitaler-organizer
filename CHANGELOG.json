@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.31.0",
+      "date": "2026-12-07",
+      "title": { "de": "Übersicht: „Nur ich / Alles“ für Admins", "en": "Dashboard: “Only me / Everything” for admins" },
+      "items": [
+        { "de": "Admins schalten auf der Übersicht unter der Begrüßung zwischen „Nur ich“ und „Alles“ um. „Alles“ zeigt in den Kacheln „Offene Aufgaben“, „Überfällige Aufgaben“ und „In Arbeit“ sowie im Bereich „Alle Aufgaben“ die Aufgaben des ganzen Teams, mit Liste und Zuständigen. Die Wahl bleibt gespeichert, eigene Auswertungen bleiben unberührt.", "en": "Admins switch between “Only me” and “Everything” below the greeting on the dashboard. “Everything” shows the whole team's tasks in the “Open tasks”, “Overdue tasks” and “In progress” tiles and in the “All tasks” section, with list and assignees. The choice is remembered, custom reports are not affected." },
+        { "de": "Kacheln und „Meine Aufgaben“ passen jetzt zusammen: Beide zählen dieselben Aufgaben (dir zugewiesen oder frei in deinen bzw. mit dir geteilten Listen). Ein Klick auf eine Kachel zeigt unter Aufgaben genau diese, erkennbar an „Nur meine“.", "en": "Tiles and “My tasks” now match: both count the same tasks (assigned to you or unassigned in your own or shared lists). Clicking a tile shows exactly these under Tasks, marked “Only mine”." },
+        { "de": "Termine auf der Übersicht und in „Dein Tag“ sind auch für Admins gefiltert: Es erscheinen nur eigene, mit dir geteilte und öffentliche Termine. Alle Termine gibt es weiterhin im Kalender.", "en": "Events on the dashboard and in “Your day” are now filtered for admins too: only your own, shared and public events appear. All events are still available in the calendar." }
+      ]
+    },
+    {
       "version": "1.30.0",
       "date": "2026-12-07",
       "title": { "de": "Aufgabentabelle aufgeräumt, Zuständig vorbelegt", "en": "Tidier task table, assignee preselected" },

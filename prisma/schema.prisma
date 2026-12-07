@@ -45,6 +45,8 @@ model User {
   dashboardHidden String[] @default([])
   /// Reihenfolge und Größe der Übersichts-Bereiche: [{ key, size: "s"|"m"|"l" }] (siehe src/lib/dashboard.ts)
   dashboardLayout Json?
+  /// Übersicht für Admins: Aufgaben-Kacheln und Aufgaben-Bereich für "ich" (nur meine) oder "alle" (alle Listen)
+  dashboardScope  String   @default("ich")
   /// Sprache der Oberfläche, auch für E-Mails und Push: "de" oder "en" (null = noch nicht gewählt, dann Deutsch)
   locale String?
   /// Team-Kontakte (Nutzer-IDs), die dieser Nutzer als Favorit markiert hat

@@ -5,7 +5,7 @@ import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Droplets, Snowfla
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { notHidden } from "@/server/hidden-events";
-import { canSeeEvent, myOpenTodos } from "@/server/access";
+import { myEvents, myOpenTodos } from "@/server/access";
 import { birthdaysBetween } from "@/server/birthdays";
 import { expandEvents, overlapsRange } from "@/lib/recurrence";
 import { describeWeather, getWeather, isFresh } from "@/server/weather";
@@ -34,7 +34,7 @@ export async function DayCard({ user, now }: { user: Actor; now: Date }) {
   // Nur meine Aufgaben (mir zugewiesen oder frei in meinen/geteilten Listen), nicht alles, was ein Admin sehen darf
   const openTodo = myOpenTodos(user);
   const [raw, dueToday, overdue, birthdays] = await Promise.all([
-    db.event.findMany({ where: { AND: [canSeeEvent(user), await notHidden(user.id), overlapsRange(from, to)] } }),
+    db.event.findMany({ where: { AND: [myEvents(user), await notHidden(user.id), overlapsRange(from, to)] } }),
     todos ? db.todo.count({ where: { ...openTodo, dueDate: dateOnly(now) } }) : 0,
     // Überfällig: ebenfalls nur meine Aufgaben
     todos ? db.todo.count({ where: { ...openTodo, dueDate: { lt: dateOnly(now) } } }) : 0,

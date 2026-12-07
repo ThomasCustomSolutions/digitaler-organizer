@@ -4,6 +4,7 @@ import { DashboardGrid } from "@/components/dashboard-grid";
 import { loadDashboard } from "@/server/dashboard-widgets";
 import { greeting } from "@/lib/dashboard";
 import { LiveClock } from "@/components/live-clock";
+import { DashboardScopeSwitch } from "@/components/dashboard-scope";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -14,7 +15,7 @@ export default async function Dashboard() {
   const tr = await getT();
   const user = await requireUser();
   const now = new Date();
-  const { layout, hidden, available, reports, widgets } = await loadDashboard(user, now);
+  const { layout, hidden, available, reports, widgets, scope, scopeToggle } = await loadDashboard(user, now);
   const simple = !available.includes("zahlen");
 
   return (
@@ -34,6 +35,13 @@ export default async function Dashboard() {
             <p className="mt-1 text-sm text-muted">
               {!simple ? tr("Dein Tag auf einen Blick") : can(user, "kalender.sehen") ? tr("Deine nächsten Termine") : tr("Öffentliche Termine")}
             </p>
+            {/* Admins: Aufgaben-Kacheln und Aufgaben-Bereich auf „Nur ich“ oder „Alles“ stellen */}
+            {scopeToggle && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">{tr("Aufgaben:")}</span>
+                <DashboardScopeSwitch current={scope} />
+              </div>
+            )}
           </div>
         }
       />

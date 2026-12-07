@@ -6,7 +6,9 @@ import { AlertTriangle, CalendarDays, CheckSquare, FileText, Mail, Phone, Plus, 
 import { db } from "@/lib/db";
 import { can, type Actor } from "@/lib/session";
 import { notHidden } from "@/server/hidden-events";
-import { canSee, canSeeEvent, canSeeDocument, myOpenTodos, permissionOf } from "@/server/access";
+import { canSee, canSeeDocument, myEvents, myOpenTodos, permissionOf } from "@/server/access";
+import { assigneeInclude, assigneeNames } from "@/server/todo-assignees";
+import { firstNameOf } from "@/lib/person";
 import { isFavoriteOf } from "@/server/favorites";
 import { buttonClass, Card, CardHeader, EmptyState, cn } from "@/components/ui";
 import { Avatar } from "@/components/user-menu";
@@ -23,12 +25,20 @@ import { parseSavedReports, reportHref } from "@/lib/reports";
 import { runReport } from "@/server/reports";
 import { ReportView } from "@/components/report-view";
 
+export type DashboardScope = "ich" | "alle";
+
 export type DashboardData = {
   /** Gespeichertes Layout (alle Bereiche, auch ausgeblendete) */
   layout: LayoutItem[];
   hidden: Widget[];
   /** Bereiche, die der Nutzer mit seinen Rechten haben kann */
   available: Widget[];
+  /**
+   * Aufgaben-Kacheln und Aufgaben-Bereich: „ich“ = nur meine, „alle“ = alle sichtbaren Listen.
+   * `scopeToggle`: Der Nutzer darf umschalten (nur wer alle Aufgaben sehen darf, also Admins).
+   */
+  scope: DashboardScope;
+  scopeToggle: boolean;
   /** Gespeicherte eigene Auswertungen (Auswahl unter „Anpassen“) */
   reports: { id: string; name: string }[];
   /** Gerenderte Bereiche in Layout-Reihenfolge (nur sichtbare), mit der gewählten Größe und Namen */
@@ -50,7 +60,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
   const simple = !show.aufgaben && !show.kontakte && !show.dokumente;
   const me = await db.user.findUnique({
     where: { id: user.id },
-    select: { dashboardHidden: true, dashboardLayout: true, favoriteTeam: true, newsTopics: true, weatherCity: true, savedReports: true },
+    select: { dashboardHidden: true, dashboardLayout: true, dashboardScope: true, favoriteTeam: true, newsTopics: true, weatherCity: true, savedReports: true },
   });
   const saved = parseSavedReports(me?.savedReports);
   const savedById = new Map(saved.map((r) => [r.id, r]));
@@ -67,25 +77,30 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
   if (show.kontakte) available.push("favoriten");
   const on = (w: Widget) => available.includes(w) && !hidden.includes(w) && !(big && w === "schnell");
 
-  // „Meine Aufgaben“: mir zugewiesen oder niemandem zugewiesen in meinen eigenen/mit mir geteilten Listen
-  // (nicht in allen Listen, die ein Admin mit „alle verwalten“ sehen darf)
-  const openTodoWhere = myOpenTodos(user);
-  // Kennzahlen: alle offenen Aufgaben aller sichtbaren Listen (wie „Aufgaben → Alle Listen“)
-  const allOpenWhere = { status: { not: "ERLEDIGT" as const }, list: canSee(user, "aufgaben") };
+  // Aufgaben-Kacheln und Aufgaben-Bereich zählen dieselben Aufgaben, damit die Zahlen zur Liste passen:
+  // „ich“ = mir zugewiesen oder niemandem zugewiesen in meinen eigenen/mit mir geteilten Listen,
+  // „alle“ = alle offenen Aufgaben aller sichtbaren Listen (wie „Aufgaben → Alle Listen“).
+  // Umschalten dürfen nur Nutzer, die alle Aufgaben sehen (Admins); alle anderen sehen ihre eigenen.
+  const scopeToggle = show.aufgaben && can(user, "aufgaben.alle");
+  const scope: DashboardScope = scopeToggle && me?.dashboardScope === "alle" ? "alle" : "ich";
+  const openTodoWhere =
+    scope === "alle" ? { status: { not: "ERLEDIGT" as const }, list: canSee(user, "aufgaben") } : myOpenTodos(user);
+  // Termine: auch für Admins nur eigene, geteilte und öffentliche (alle Termine gibt es im Kalender)
+  const eventWhere = myEvents(user);
   const horizon = simple ? addDays(now, 90) : addDays(today, 15);
   const notHiddenWhere = await notHidden(user.id);
 
   const [todayRaw, upcomingRaw, openCount, overdueCount, todos, docs, inProgressCount, favorites, favTeam] = await Promise.all([
     on("zahlen")
-      ? db.event.findMany({ where: { AND: [canSeeEvent(user), notHiddenWhere, overlapsRange(startOfDay(now), endOfDay(now))] } })
+      ? db.event.findMany({ where: { AND: [eventWhere, notHiddenWhere, overlapsRange(startOfDay(now), endOfDay(now))] } })
       : [],
-    on("termine") ? db.event.findMany({ where: { AND: [canSeeEvent(user), notHiddenWhere, overlapsRange(now, horizon)] } }) : [],
-    show.aufgaben && on("zahlen") ? db.todo.count({ where: allOpenWhere }) : 0,
-    show.aufgaben && on("zahlen") ? db.todo.count({ where: { ...allOpenWhere, dueDate: { lt: dateOnly(now) } } }) : 0,
+    on("termine") ? db.event.findMany({ where: { AND: [eventWhere, notHiddenWhere, overlapsRange(now, horizon)] } }) : [],
+    show.aufgaben && on("zahlen") ? db.todo.count({ where: openTodoWhere }) : 0,
+    show.aufgaben && on("zahlen") ? db.todo.count({ where: { ...openTodoWhere, dueDate: { lt: dateOnly(now) } } }) : 0,
     on("aufgaben")
       ? db.todo.findMany({
           where: openTodoWhere,
-          include: { list: { include: { shares: true } } },
+          include: { list: { include: { shares: true, owner: { select: { name: true, firstName: true } } } }, ...assigneeInclude },
           orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { priority: "desc" }, { createdAt: "asc" }],
           take: n("aufgaben"),
         })
@@ -93,7 +108,7 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     on("dokumente")
       ? db.document.findMany({ where: { AND: [canSeeDocument(user), { isTemplate: false }] }, orderBy: { createdAt: "desc" }, take: n("dokumente") })
       : [],
-    show.aufgaben && on("zahlen") ? db.todo.count({ where: { status: "IN_ARBEIT", list: canSee(user, "aufgaben") } }) : 0,
+    show.aufgaben && on("zahlen") ? db.todo.count({ where: { ...openTodoWhere, status: "IN_ARBEIT" } }) : 0,
     on("favoriten")
       ? db.contact.findMany({
           // Nur meine eigenen Favoriten (Favoriten sind pro Nutzer)
@@ -123,11 +138,13 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     );
 
   if (on("zahlen")) {
+    // „Nur ich“ führt in „Alle Listen“ mit dem Zusatz „nur meine“, damit dort dieselbe Zahl erscheint
+    const mine = scope === "ich" ? "&fuer=mich" : "";
     const stats = [
       { label: tr("Termine heute"), value: expandEvents(todayRaw, startOfDay(now), endOfDay(now)).length, icon: CalendarDays, href: "/kalender", tone: "accent", on: true },
-      { label: tr("Offene Aufgaben"), value: openCount, icon: CheckSquare, href: "/aufgaben?liste=alle&filter=offen", tone: "accent", on: show.aufgaben },
-      { label: tr("Überfällige Aufgaben"), value: overdueCount, icon: AlertTriangle, href: "/aufgaben?liste=alle&filter=ueberfaellig", tone: overdueCount ? "danger" : "muted", on: show.aufgaben },
-      { label: tr("In Arbeit"), value: inProgressCount, icon: Timer, href: "/aufgaben?liste=alle&filter=arbeit", tone: "accent", on: show.aufgaben },
+      { label: tr("Offene Aufgaben"), value: openCount, icon: CheckSquare, href: `/aufgaben?liste=alle&filter=offen${mine}`, tone: "accent", on: show.aufgaben },
+      { label: tr("Überfällige Aufgaben"), value: overdueCount, icon: AlertTriangle, href: `/aufgaben?liste=alle&filter=ueberfaellig${mine}`, tone: overdueCount ? "danger" : "muted", on: show.aufgaben },
+      { label: tr("In Arbeit"), value: inProgressCount, icon: Timer, href: `/aufgaben?liste=alle&filter=arbeit${mine}`, tone: "accent", on: show.aufgaben },
     ].filter((x) => x.on);
     nodes.zahlen = (
       <div className="grid h-full grid-cols-2 gap-3 @2xl:grid-cols-4">
@@ -207,9 +224,16 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     nodes.aufgaben = (
       <Card className="h-full overflow-hidden">
         <CardHeader
-          title={tr("Meine Aufgaben")}
+          title={scope === "alle" ? tr("Alle Aufgaben") : tr("Meine Aufgaben")}
           icon={<CheckSquare className="size-4 text-accent" />}
-          action={<Link href="/aufgaben" className="text-sm text-accent hover:underline">{tr("Aufgaben")}</Link>}
+          action={
+            <Link
+              href={`/aufgaben?liste=alle&filter=offen${scope === "ich" ? "&fuer=mich" : ""}`}
+              className="text-sm text-accent hover:underline"
+            >
+              {tr("Aufgaben")}
+            </Link>
+          }
         />
         {todos.length === 0 ? (
           <EmptyState title={tr("Alles erledigt")} text={tr("Keine offenen Aufgaben.")} />
@@ -226,7 +250,14 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
                   priority: t.priority,
                   dueLabel: t.dueDate ? tr.relativeDay(t.dueDate) : null,
                   overdue: !!t.dueDate && isBefore(t.dueDate, today),
-                  assigneeName: t.list.name,
+                  // „Alles“: Liste (mit Besitzer, falls fremd) und Zuständige, damit klar ist, wessen Aufgabe es ist
+                  assigneeName:
+                    scope === "alle"
+                      ? [
+                          t.list.ownerId === user.id ? t.list.name : `${t.list.name} · ${firstNameOf(t.list.owner)}`,
+                          assigneeNames(t).join(", ") || tr("Nicht zugewiesen"),
+                        ].join(" · ")
+                      : t.list.name,
                 }}
               />
             ))}
@@ -346,5 +377,5 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     const key = l.key as Widget;
     return on(key) && nodes[key] ? [{ key, size: l.size, label: tr(widgetLabel(key)), node: nodes[key] }] : [];
   });
-  return { layout, hidden, available, reports: saved.map((r) => ({ id: r.id, name: r.name })), widgets };
+  return { layout, hidden, available, scope, scopeToggle, reports: saved.map((r) => ({ id: r.id, name: r.name })), widgets };
 }
