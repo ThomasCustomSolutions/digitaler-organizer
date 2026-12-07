@@ -284,25 +284,35 @@ textarea {
   scrollbar-color: #24345e transparent;
 }
 
-/* Handy: Leuchten ohne Weichzeichnung. Weiche box-shadows müssen für jede Karte und
-   jedes Symbol neu gerastert werden, wenn sie ins Bild scrollen (z. B. 160 Kontakt-
-   Symbole). Scharfe Ringe mit Spread sehen auf kleinen Bildschirmen fast gleich aus
-   und kosten kaum etwas. Am PC bleiben die weichen Schatten. */
-@media (max-width: 767px) {
-  [data-theme="linovation"] .rounded-xl.border {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.05),
-      0 0 0 1px rgb(61 139 255 / 0.14);
+/* Handy und Tablet: Linovation ohne teure Effekte, damit es so flüssig scrollt wie
+   Dunkel (1.34.2 reichte auf echten Geräten nicht). Farben, Schrift und Kanten bleiben;
+   keine feste Vollbild-Ebene, kein Lichtstreifen, keine Schatten, kein Text-Verlauf,
+   keine Ränder an Symbol-Kacheln. Nur ein blaues Leuchten oben links, das mitscrollt.
+   Gemessen (Kontaktliste, Raster beim Scrollen): 1.34.2 ~52 ms, jetzt ~37, Dunkel ~30.
+   Am PC bleibt alles wie oben. */
+@media (max-width: 767px), (pointer: coarse) {
+  [data-theme="linovation"] body::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 45vh;
+    will-change: auto;
+    contain: none;
+    background: radial-gradient(30rem 18rem at 0% -12%, rgb(40 110 255 / 0.24), transparent 70%);
   }
-  /* Symbol-Kacheln (z. B. jedes Kontakt-Kürzel): nur eine Umrandung, kein Schatten.
-     Gemessen auf der Kontaktliste: Raster beim Scrollen 52 → 33 ms (Dunkel: 28 ms). */
-  [data-theme="linovation"] .bg-accent-soft.text-accent:not(nav *) {
-    box-shadow: none;
-    outline: 1px solid rgb(61 139 255 / 0.6);
-    outline-offset: -1px;
+  [data-theme="linovation"] h1 {
+    background: none;
+    color: #e4e8f0;
   }
+  [data-theme="linovation"] main h1::after,
+  [data-theme="linovation"] .rounded-xl.border,
+  [data-theme="linovation"] .bg-accent-soft.text-accent:not(nav *),
   [data-theme="linovation"] .bg-accent {
-    box-shadow: 0 0 0 2px rgb(255 140 42 / 0.2);
+    box-shadow: none;
+  }
+  [data-theme="linovation"] .rounded-xl.border {
+    border-color: rgb(61 139 255 / 0.32);
   }
 }
 

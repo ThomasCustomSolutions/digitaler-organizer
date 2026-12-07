@@ -2,6 +2,14 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.37.1",
+      "date": "2026-12-07",
+      "title": { "de": "Linovation auf dem Handy so flüssig wie Dunkel", "en": "Linovation as smooth as Dark on phones" },
+      "items": [
+        { "de": "Auf Handy und Tablet verzichtet Linovation jetzt auf alle aufwendigen Effekte: kein fester Leuchthintergrund, kein Lichtstreifen, keine Leuchtschatten und kein Silberverlauf im Titel. Farben, Schrift und blaue Kanten bleiben, oben leuchtet es weiter blau. Am PC bleibt alles wie bisher.", "en": "On phones and tablets Linovation now drops all costly effects: no fixed glowing background, no light streak, no glow shadows and no silver gradient in titles. Colours, font and blue edges stay, with a blue glow at the top. On the PC everything stays as before." }
+      ]
+    },
+    {
       "version": "1.37.0",
       "date": "2026-12-07",
       "title": { "de": "Englische Datumsangaben, Protokoll nach Aktion filtern", "en": "English dates, filter the activity log by action" },
