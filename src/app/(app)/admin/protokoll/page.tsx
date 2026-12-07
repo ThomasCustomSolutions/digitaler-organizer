@@ -19,6 +19,7 @@ export async function generateMetadata() {
 const PAGE = 50;
 
 const isArea = (v: unknown): v is Area => typeof v === "string" && v in AREAS;
+const isAction = (v: unknown): v is Action => typeof v === "string" && v in ACTIONS;
 
 function targetHref(area: string, action: string, title: string, id: string | null) {
   if (!id || action === "geloescht") return null;
@@ -50,6 +51,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
   await requireAdmin();
   const sp = await searchParams;
   const area = isArea(sp.bereich) ? sp.bereich : null;
+  const action = isAction(sp.aktion) ? sp.aktion : null;
   const userId = typeof sp.nutzer === "string" && sp.nutzer ? sp.nutzer : null;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
   const page = Math.max(1, Number(sp.seite) || 1);
@@ -60,6 +62,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
 
   const where = {
     ...(area && { area }),
+    ...(action && { action }),
     ...(userId && { userId }),
     ...(q && {
       OR: [
@@ -77,12 +80,21 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
   const link = (p: number) => {
     const s = new URLSearchParams();
     if (area) s.set("bereich", area);
+    if (action) s.set("aktion", action);
     if (userId) s.set("nutzer", userId);
     if (q) s.set("q", q);
     if (p > 1) s.set("seite", String(p));
     const str = s.toString();
     return `/admin/protokoll${str ? `?${str}` : ""}`;
   };
+
+  // Aktionen in der Auswahl alphabetisch nach angezeigtem Namen (erster Buchstabe groß)
+  const actionOptions = Object.entries(ACTIONS)
+    .map(([k, v]) => {
+      const label = tr(v);
+      return [k, label.charAt(0).toUpperCase() + label.slice(1)] as const;
+    })
+    .sort((a, b) => a[1].localeCompare(b[1], tr.intl));
 
   // Nach Tagen gruppieren
   const groups: { day: string; items: typeof entries }[] = [];
@@ -98,7 +110,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
         title={tr("Aktivitätsprotokoll")}
         description={tr("Wer hat wann was geändert · {RETENTION_DAYS} Tage aufbewahrt", { RETENTION_DAYS })}
       />
-      <form className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]">
+      <form key={`${userId}|${area}|${action}|${q}`} className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.4fr_auto]">
         <Select name="nutzer" defaultValue={userId ?? ""} aria-label={tr("Nutzer")}>
           <option value="">{tr("Alle Nutzer")}</option>
           {users.map((u) => (
@@ -111,7 +123,15 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
           <option value="">{tr("Alle Bereiche")}</option>
           {Object.entries(AREAS).map(([k, v]) => (
             <option key={k} value={k}>
-              {v}
+              {tr(v)}
+            </option>
+          ))}
+        </Select>
+        <Select name="aktion" defaultValue={action ?? ""} aria-label={tr("Aktion")}>
+          <option value="">{tr("Alle Aktionen")}</option>
+          {actionOptions.map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
             </option>
           ))}
         </Select>
@@ -143,10 +163,11 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
                   <Trash2 className="size-4" /> {tr("Markierte löschen")}
                 </ConfirmButton>
               </form>
-              {(area || userId || q) && (
+              {(area || action || userId || q) && (
                 <form action={deleteLogEntries}>
                   <input type="hidden" name="alle" value="1" />
                   <input type="hidden" name="bereich" value={area ?? ""} />
+                  <input type="hidden" name="aktion" value={action ?? ""} />
                   <input type="hidden" name="nutzer" value={userId ?? ""} />
                   <input type="hidden" name="q" value={q} />
                   <input type="hidden" name="zurueck" value={link(1)} />
@@ -189,7 +210,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
                         <span className="font-medium">
                           {e.userId ? (
                             <Link
-                              href={`/admin/protokoll?nutzer=${e.userId}${area ? `&bereich=${area}` : ""}`}
+                              href={`/admin/protokoll?nutzer=${e.userId}${area ? `&bereich=${area}` : ""}${action ? `&aktion=${action}` : ""}`}
                               className="hover:underline"
                             >
                               {e.actorName}
@@ -198,7 +219,17 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
                             e.actorName
                           )}
                         </span>
-                        <Badge tone={tone(e.action)}>{tr(ACTIONS[e.action as Action] ?? e.action)}</Badge>
+                        {isAction(e.action) ? (
+                          <Link
+                            href={`/admin/protokoll?aktion=${e.action}${area ? `&bereich=${area}` : ""}${userId ? `&nutzer=${userId}` : ""}`}
+                            title={tr("Nur diese Aktion zeigen")}
+                            className="rounded-full focus-visible:outline-2"
+                          >
+                            <Badge tone={tone(e.action)}>{tr(ACTIONS[e.action])}</Badge>
+                          </Link>
+                        ) : (
+                          <Badge tone={tone(e.action)}>{e.action}</Badge>
+                        )}
                         <span className="min-w-0 flex-1 basis-48 break-words">
                           {href ? (
                             <Link prefetch={false} href={href} className="hover:text-accent hover:underline">

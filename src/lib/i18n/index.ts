@@ -35,13 +35,18 @@ export type Tr = ((key: string, vars?: Vars) => string) & {
   intl: string;
 };
 
-/** Deutsche date-fns-Muster ins englische Format (24 h, Tag vor Monat): „d. MMM“ → „d MMM“, „d.M.“ → „d/M“ */
-function enPattern(p: string) {
+/**
+ * Deutsche date-fns-Muster ins englische Format (US-Reihenfolge Monat vor Tag mit
+ * Ordinalzahl, 24 h): „EEEE, d. MMMM yyyy“ → „Sunday, December 7th, 2026“,
+ * „d. MMM“ → „Dec 7th“, „d.M.yyyy“ → „12/7/2026“.
+ */
+export function enPattern(p: string) {
   return p
     .replace(/ ?'Uhr'/, "")
     .replace("'um'", "'at'")
-    .replace(/d\.M\.(y+)?/g, (_, y) => (y ? `d/M/${y}` : "d/M"))
-    .replace(/d\. ?/g, "d ")
+    .replace(/d\.M\.(y+)?/g, (_, y) => (y ? `M/d/${y}` : "M/d"))
+    .replace(/d\. ?(M{3,4})(?: (y+))?/g, (_, m, y) => (y ? `${m} do, ${y}` : `${m} do`))
+    .replace(/d\.(?!\w)/g, "do")
     .trim();
 }
 

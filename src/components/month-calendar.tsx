@@ -131,7 +131,7 @@ export async function MonthCalendar({
   const heading = isDayView
     ? `${tr.fmt(selected, "EEEE, d. MMMM yyyy")} · ${tr("KW")} ${getISOWeek(selected)}`
     : isWeekView
-    ? tr("KW {kwFirst}{v1} · {v2} – {v3}", { kwFirst, v1: kwLast !== kwFirst ? `–${kwLast}` : "", v2: tr.fmt(gridStart, isSameMonth(gridStart, gridEnd) ? "d." : "d. MMM"), v3: tr.fmt(gridEnd, "d. MMM yyyy") })
+    ? tr("KW {kwFirst}{v1} · {v2} – {v3}", { kwFirst, v1: kwLast !== kwFirst ? `–${kwLast}` : "", v2: tr.fmt(gridStart, isSameMonth(gridStart, gridEnd) && tr.locale !== "en" ? "d." : "d. MMM"), v3: tr.fmt(gridEnd, "d. MMM yyyy") })
     : tr.fmt(month, "MMMM yyyy");
 
   return (

@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.37.0",
+      "date": "2026-12-07",
+      "title": { "de": "Englische Datumsangaben, Protokoll nach Aktion filtern", "en": "English dates, filter the activity log by action" },
+      "items": [
+        { "de": "Auf Englisch stehen Datumsangaben jetzt in der üblichen Reihenfolge Monat vor Tag mit Ordinalzahl, zum Beispiel „Monday, December 7th, 2026“ oder „Dec 7th“ statt „7 December“. Kurze Zahlenformate lauten entsprechend „12/7/2026“. Das gilt für Kalender, Übersicht, Erinnerungen und alle anderen Seiten.", "en": "In English, dates now use the usual month-before-day order with an ordinal, for example “Monday, December 7th, 2026” or “Dec 7th” instead of “7 December”. Short numeric dates read “12/7/2026” accordingly. This applies to the calendar, dashboard, reminders and all other pages." },
+        { "de": "Aktivitätsprotokoll: Neues Auswahlfeld „Aktion“ zeigt zum Beispiel nur Löschungen oder fehlgeschlagene Anmeldungen. Ein Klick auf das Aktions-Schild eines Eintrags filtert direkt danach, „Alle Treffer löschen“ berücksichtigt den Filter.", "en": "Activity log: a new “Action” filter shows, for example, only deletions or failed sign-ins. Clicking a log entry's action badge filters by it directly, and “Delete all matches” respects the filter." },
+        { "de": "Die Bereiche im Protokoll-Filter sind auf Englisch jetzt übersetzt.", "en": "The areas in the activity log filter are now translated in English." }
+      ]
+    },
+    {
       "version": "1.36.0",
       "date": "2026-12-07",
       "title": { "de": "Listen endgültig löschen, Kontakte breiter, Kalender-Englisch", "en": "Delete lists permanently, wider contacts, calendar English" },

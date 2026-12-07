@@ -683,7 +683,7 @@ export const en: Record<string, string> = {
   "Zuständig": "Assignee",
   "auswählen": "browse",
   "bedeckt": "overcast",
-  "d. MMM": "d MMM",
+  "d. MMM": "MMM do",
   "du hast ein neues Passwort für den Organizer angefordert. Der Link ist 1 Stunde gültig.": "you requested a new password for the Organizer. The link is valid for 1 hour.",
   "gelöscht": "deleted",
   "gerade eben": "just now",
@@ -1483,4 +1483,8 @@ export const en: Record<string, string> = {
   "Protokoll|Meeting": "Minutes",
   "Protokoll|Verfasser": "Minute taker",
   "Protokoll fehlt|Badge": "Minutes missing",
+
+  "Aktion": "Action",
+  "Alle Aktionen": "All actions",
+  "Nur diese Aktion zeigen": "Show only this action",
 };

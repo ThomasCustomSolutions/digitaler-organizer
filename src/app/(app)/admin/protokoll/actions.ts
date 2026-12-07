@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
-import { AREAS, logActivity } from "@/server/activity";
+import { ACTIONS, AREAS, logActivity } from "@/server/activity";
 
 /**
  * Protokolleinträge löschen (nur Admins): markierte Einträge oder alle Treffer eines Filters.
@@ -19,13 +19,15 @@ export async function deleteLogEntries(formData: FormData) {
 
   if (formData.get("alle") === "1") {
     const area = z.enum(Object.keys(AREAS) as [string, ...string[]]).safeParse(formData.get("bereich"));
+    const action = z.enum(Object.keys(ACTIONS) as [string, ...string[]]).safeParse(formData.get("aktion"));
     const userId = String(formData.get("nutzer") ?? "");
     const q = String(formData.get("q") ?? "").trim().slice(0, 100);
     // Ohne Filter nie das ganze Protokoll löschen
-    if (!area.success && !userId && !q) redirect(safeBack);
+    if (!area.success && !action.success && !userId && !q) redirect(safeBack);
     const res = await db.activityLog.deleteMany({
       where: {
         ...(area.success && { area: area.data }),
+        ...(action.success && { action: action.data }),
         ...(userId && { userId }),
         ...(q && {
           OR: [

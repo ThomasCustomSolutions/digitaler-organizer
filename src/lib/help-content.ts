@@ -542,7 +542,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Aktivitätsprotokoll",
       intro: "Nur für Admins: wer hat wann was geändert.",
       points: [
-        "Filter nach Nutzer und Bereich, Suche nach Titel oder Name.",
+        "Filter nach Nutzer, Bereich und Aktion (z. B. nur „gelöscht“ oder „Anmeldung fehlgeschlagen“), Suche nach Titel oder Name. Ein Klick auf das Aktions-Schild filtert direkt danach.",
         "Mit „Neuere“ und „Ältere“ blätterst du.",
         "„Löschmodus“ blendet Haken und Löschknöpfe ein: Einträge markieren und „Markierte löschen“, oder nach Suche/Filter „Alle Treffer löschen“. Gespeichert wird dabei nur die Anzahl, keine Titel.",
         "Einträge werden nach einer festen Frist automatisch gelöscht.",
@@ -552,7 +552,7 @@ export const HELP: Record<HelpKey, { de: HelpText; en: HelpText }> = {
       title: "Activity log",
       intro: "Admins only: who changed what and when.",
       points: [
-        "Filter by user and area, search by title or name.",
+        "Filter by user, area and action (e.g. only “deleted” or “Sign-in failed”), search by title or name. Clicking an action badge filters by it directly.",
         "Use “Newer” and “Older” to page through.",
         "“Delete mode” shows checkboxes and delete buttons: tick entries and click “Delete selected”, or after searching/filtering “Delete all matches”. Only the number is logged, no titles.",
         "Entries are deleted automatically after a fixed period.",

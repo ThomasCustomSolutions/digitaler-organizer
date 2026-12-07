@@ -501,7 +501,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.getByRole('button', { name: /^Alle \d+ Treffer löschen$/ }).click();
     await page.getByText('Keine Einträge').waitFor();
     await page.goto(B + '/admin/protokoll');
-    await page.getByText('Protokolleinträge gelöscht').first().waitFor();
+    await page.locator('main li').getByText('Protokolleinträge gelöscht').first().waitFor();
   });
   // Ein zweiter Admin sieht unter „Meine Aufgaben“/„Dein Tag“ keine fremden Aufgaben und hat eigene Favoriten
   await step('second admin: own tasks and favourites only', async () => {
@@ -624,7 +624,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     if (await p5.getByText('Thomas Muster').count()) throw new Error('owner in clean up preview');
     // Thomas ist weiter da und angemeldet, Versuche stehen im Protokoll
     await page.goto(B + '/admin/protokoll?q=Eigentümer');
-    await page.getByText('Aktion verweigert').first().waitFor();
+    await page.locator('main li').getByText('Aktion verweigert').first().waitFor();
     if ((await page.getByText(/Thomas Muster\S*: (Sperren|Rolle ändern|Löschen)/).count()) < 3) throw new Error('denied attempts not logged');
     await page.screenshot({ path: `${S}/protokoll-verweigert.png` });
     // Übergabe: falsches Passwort, dann an Klara und zurück
@@ -729,7 +729,34 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     const nav = p7.getByRole('navigation', { name: /View|Ansicht/ });
     const tabs = (await nav.getByRole('link').allInnerTexts()).map((t) => t.trim());
     if (tabs.join('|') !== 'Day|Week|2 weeks|Month') throw new Error('view tabs: ' + tabs.join('|'));
+    globalThis.cur = p7;
+    // Englische Daten: Monat vor Tag mit Ordinalzahl („Monday, December 7th, 2026“)
+    await p7.goto(B + '/kalender?ansicht=tag&tag=2026-12-07');
+    await p7.getByText('Monday, December 7th, 2026').first().waitFor();
+    await p7.goto(B + '/kalender?monat=2026-12&tag=2026-12-22');
+    await p7.getByText('Tue, Dec 22nd').first().waitFor();
+    if (await p7.getByText(/\b\d{1,2} Dec/).count()) throw new Error('day before month in english');
+    await p7.screenshot({ path: `${S}/kalender-englisch.png` });
+    await p7.goto(B + '/admin/protokoll?aktion=anmeldung');
+    await p7.getByRole('combobox', { name: 'Action' }).waitFor();
+    if (!(await p7.getByRole('option', { name: 'Signed in' }).count())) throw new Error('english action options missing');
+    globalThis.cur = null;
     await c7.close();
+  });
+  await step('activity log: filter by action', async () => {
+    await page.goto(B + '/admin/protokoll');
+    await page.getByRole('combobox', { name: 'Aktion' }).selectOption('anmeldung');
+    await page.getByRole('button', { name: 'Filtern' }).click();
+    await page.waitForURL(/aktion=anmeldung&/);
+    const badges = await page.locator('main li').evaluateAll((els) => els.map((e) => e.textContent));
+    if (!badges.length) throw new Error('no sign-ins listed');
+    if (badges.some((t) => !t.includes('angemeldet'))) throw new Error('other actions in filter');
+    await page.screenshot({ path: `${S}/protokoll-aktion.png` });
+    // Klick auf ein Aktions-Schild filtert direkt
+    await page.goto(B + '/admin/protokoll');
+    await page.locator('main li a[title="Nur diese Aktion zeigen"]', { hasText: /^angelegt$/ }).first().click();
+    await page.waitForURL(/aktion=angelegt/);
+    if ((await page.getByRole('combobox', { name: 'Aktion' }).inputValue()) !== 'angelegt') throw new Error('select not preset');
   });
   console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
   await browser.close();
