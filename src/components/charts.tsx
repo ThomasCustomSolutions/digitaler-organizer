@@ -7,7 +7,7 @@ import { downloadCsv, downloadPng, foldRows, percent, type ExportSpec } from "@/
 
 /**
  * Schlanke SVG-Diagramme ohne Bibliothek: Linien und Balken mit Tooltip beim
- * Überfahren oder Antippen, Legende ab zwei Reihen und einer Tabellenansicht.
+ * Überfahren oder Antippen, Legende ab zwei Reihen und Export.
  * Farben kommen aus den Theme-Variablen (--chart-1, --chart-2, --accent).
  */
 
@@ -88,46 +88,13 @@ export function ExportButtons({ spec, className }: { spec: Omit<ExportSpec, "sta
   );
 }
 
-/** Zeile unter Diagrammen: aufklappbare Tabelle links, Export rechts */
-function Footer({ table, spec }: { table: ReactNode; spec?: Omit<ExportSpec, "stamp" | "intl" | "otherLabel"> }) {
+/** Zeile unter Diagrammen: Export rechts */
+function Footer({ spec }: { spec?: Omit<ExportSpec, "stamp" | "intl" | "otherLabel"> }) {
+  if (!spec) return null;
   return (
-    <div className="mt-2 flex items-start gap-2">
-      <div className="min-w-0 flex-1">{table}</div>
-      {spec && <ExportButtons spec={spec} />}
+    <div className="mt-2 flex justify-end">
+      <ExportButtons spec={spec} />
     </div>
-  );
-}
-
-function TableView({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
-  const tr = useT();
-  return (
-    <details className="text-xs">
-      <summary className="cursor-pointer text-muted select-none hover:text-text">{tr("Als Tabelle")}</summary>
-      <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-border">
-        <table className="w-full text-left">
-          <thead className="sticky top-0 bg-surface-2">
-            <tr>
-              {head.map((h, i) => (
-                <th key={h} className={i ? "px-3 py-1.5 text-right font-medium" : "px-3 py-1.5 font-medium"}>
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((r, i) => (
-              <tr key={i}>
-                {r.map((c, j) => (
-                  <td key={j} className={j ? "px-3 py-1 text-right tabular-nums" : "px-3 py-1"}>
-                    {c}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
   );
 }
 
@@ -286,12 +253,6 @@ export function LineChart({
         )}
       </div>
       <Footer
-        table={
-          <TableView
-            head={[tr("Zeitraum"), ...series.map((s) => s.label)]}
-            rows={labels.map((_, i) => [longLabels[i], ...series.map((s) => s.values[i])])}
-          />
-        }
         spec={
           exportTitle
             ? {
@@ -369,12 +330,6 @@ export function BarChart({
         ))}
       </ul>
       <Footer
-        table={
-          <TableView
-            head={["", tr(valueLabel), ...(items.some((i) => i.hint) ? [tr("Info")] : [])]}
-            rows={items.map((i) => [i.label, format(i.value), ...(items.some((x) => x.hint) ? [i.hint ?? ""] : [])])}
-          />
-        }
         spec={
           exportTitle
             ? {

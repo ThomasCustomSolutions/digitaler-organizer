@@ -2,6 +2,14 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.31.2",
+      "date": "2026-12-07",
+      "title": { "de": "Diagramme ohne „Als Tabelle“", "en": "Charts without “As table”" },
+      "items": [
+        { "de": "Unter den Diagrammen auf „Auswertungen“ und der Übersicht steht kein aufklappbarer Bereich „Als Tabelle“ mehr. Die Zahlen gibt es weiter über den CSV-Export oder die Darstellung „Tabelle“ im Baukasten.", "en": "Charts on “Reports” and the dashboard no longer have a collapsible “As table” section below them. The numbers are still available via the CSV export or the “Table” display in the report builder." }
+      ]
+    },
+    {
       "version": "1.31.1",
       "date": "2026-12-07",
       "title": { "de": "„Nur ich / Alles“ im Menü „Anpassen“", "en": "“Only me / Everything” in the “Customize” menu" },

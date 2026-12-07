@@ -76,7 +76,6 @@ export const en: Record<string, string> = {
   "Als Favorit": "Favourite",
   "Als Favorit markieren": "Mark as favourite",
   "Als Nächstes um": "Next at",
-  "Als Tabelle": "As table",
   "Als erledigt markieren": "Mark as done",
   "Als neuen Kontakt anlegen": "Create as new contact",
   "Als offen markieren": "Mark as open",
