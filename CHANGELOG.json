@@ -2,6 +2,14 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.33.1",
+      "date": "2026-12-07",
+      "title": { "de": "Neues Standard-Layout der Übersicht", "en": "New default dashboard layout" },
+      "items": [
+        { "de": "Standard-Layout neu: „Dein Tag“ und Schnellaktionen über die ganze Breite, darunter Kennzahlen neben Wetter, dann nächste Termine neben „Meine Aufgaben“. Dein eigenes Layout bleibt, „Anordnen“ › „Zurücksetzen“ holt das neue.", "en": "New default layout: “Your day” and quick actions across the full width, below them key figures next to the weather, then upcoming events next to “My tasks”. Your own layout is kept, “Arrange” › “Reset” applies the new one." }
+      ]
+    },
+    {
       "version": "1.33.0",
       "date": "2026-12-07",
       "title": {"de": "Geschütztes Eigentümer-Konto", "en": "Protected owner account"},

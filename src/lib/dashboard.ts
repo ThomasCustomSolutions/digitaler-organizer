@@ -1,9 +1,10 @@
 /** Bereiche der Übersicht, die jeder Nutzer ein- und ausblenden, verschieben und in der Größe ändern kann. */
 export const WIDGETS = [
-  { key: "tag", label: "Dein Tag", size: "m" },
-  { key: "wetter", label: "Wetter", size: "m" },
+  // Standard: „Dein Tag“ und Schnellaktionen über die ganze Breite, darunter Kennzahlen neben Wetter
+  { key: "tag", label: "Dein Tag", size: "l" },
   { key: "schnell", label: "Schnellaktionen", size: "l" },
-  { key: "zahlen", label: "Kennzahlen", size: "l" },
+  { key: "zahlen", label: "Kennzahlen", size: "m" },
+  { key: "wetter", label: "Wetter", size: "m" },
   { key: "termine", label: "Nächste Termine", size: "m" },
   { key: "aufgaben", label: "Meine Aufgaben", size: "m" },
   { key: "dokumente", label: "Zuletzt abgelegt", size: "m" },
