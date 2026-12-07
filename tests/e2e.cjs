@@ -394,8 +394,11 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await p2.click('button[type=submit]');
     await p2.waitForURL(B + '/');
     await p2.screenshot({ path: `${S}/mobil-dashboard.png` });
-    // Normale Nutzer haben keinen Schalter „Nur ich / Alles“
-    if (await p2.getByRole('radio', { name: 'Alles' }).count()) throw new Error('scope switch shown to normal user');
+    // Normale Nutzer haben unter „Anpassen“ keine Wahl „Nur ich / Alles“
+    await p2.getByRole('button', { name: 'Anpassen' }).click();
+    await p2.getByRole('dialog').waitFor();
+    if (await p2.getByRole('radio', { name: /^Alles/ }).count()) throw new Error('scope choice shown to normal user');
+    await p2.keyboard.press('Escape');
     await p2.goto(B + '/aufgaben');
     await p2.getByRole('link', { name: /Meine Aufgaben/ }).first().waitFor();
     const lists = await p2.locator('nav a[href^="/aufgaben?liste="]').count();
@@ -485,24 +488,31 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     if (await p4.getByRole('link', { name: /Zahnarzt Kontrolle/ }).count()) throw new Error('foreign private event on new admin dashboard');
     await page.goto(B + '/');
     await page.getByRole('link', { name: /Zahnarzt Kontrolle/ }).first().waitFor();
-    // Schalter „Nur ich / Alles“: „Alles“ zeigt Thomas' Aufgaben unter „Alle Aufgaben“, Kacheln zählen mit
+    // „Anpassen“ › „Nur ich / Alles“: „Alles“ zeigt Thomas' Aufgaben unter „Alle Aufgaben“, Kacheln zählen mit
     const openTile = () => p4.getByRole('link', { name: /Offene Aufgaben/ }).locator('p').innerText();
     const mineOpen = Number(await openTile());
-    await p4.getByRole('radio', { name: 'Alles' }).click();
+    const chooseScope = async (pg, name) => {
+      await pg.getByRole('button', { name: 'Anpassen' }).click();
+      await pg.getByRole('radio', { name: new RegExp('^' + name) }).check();
+      await pg.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+    };
+    await chooseScope(p4, 'Alles');
     await p4.getByRole('heading', { name: 'Alle Aufgaben' }).waitFor();
     await p4.waitForFunction(() => document.body.innerText.includes('Steuererklärung abgeben') || document.body.innerText.includes('Auto zum TÜV'));
     const allOpen = Number(await openTile());
     if (!(allOpen > mineOpen)) throw new Error(`open tile did not grow with "Alles": ${mineOpen} -> ${allOpen}`);
     await p4.screenshot({ path: `${S}/admin-alles.png`, fullPage: true });
     await p4.goto(B + '/');
-    if ((await p4.getByRole('radio', { name: 'Alles' }).getAttribute('aria-checked')) !== 'true') throw new Error('scope not remembered');
-    await p4.getByRole('radio', { name: 'Nur ich' }).click();
+    await p4.getByRole('heading', { name: 'Alle Aufgaben' }).waitFor();
+    await chooseScope(p4, 'Nur ich');
     await p4.getByRole('heading', { name: 'Meine Aufgaben' }).waitFor();
     // Kachel führt zu „Nur meine“ unter Aufgaben mit derselben Zahl
     await p4.getByRole('link', { name: /Offene Aufgaben/ }).click();
     await p4.waitForURL(/fuer=mich/);
     await p4.getByRole('link', { name: /Nur meine/ }).waitFor();
-    if (!(await page.getByRole('radio', { name: 'Alles' }).count())) throw new Error('admin thomas has no scope switch');
+    await page.getByRole('button', { name: 'Anpassen' }).click();
+    if (!(await page.getByRole('radio', { name: /^Alles/ }).count())) throw new Error('admin thomas has no scope choice');
+    await page.keyboard.press('Escape');
     // Favoriten: Thomas' Favorit Max ist für Klara keiner, eigener Stern ändert Thomas' Favoriten nicht
     await p4.goto(B + '/kontakte');
     await p4.getByText('Max Mustermann').first().waitFor();

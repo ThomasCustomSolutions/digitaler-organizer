@@ -7,7 +7,7 @@ import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { can, requireUser } from "@/lib/session";
 import { sendPush } from "@/server/push";
 import { isNewsTopic } from "@/lib/news";
 import { findPlace } from "@/server/weather";
@@ -156,7 +156,13 @@ export async function saveDashboard(_: FormState, formData: FormData): Promise<F
   const touch = formData.has("berichte");
   const layout = normalizeLayout(me?.dashboardLayout).filter((l) => !touch || !isReportWidget(l.key) || reports.has(l.key));
   if (touch) for (const k of reports) if (existing.has(k) && !layout.some((l) => l.key === k)) layout.push({ key: k, size: "m" });
-  await db.user.update({ where: { id: user.id }, data: { dashboardHidden: hidden, dashboardLayout: normalizeLayout(layout) } });
+  // Admins: „Nur ich / Alles“ für Aufgaben-Kacheln und Aufgaben-Bereich (nur wer alle Aufgaben sehen darf)
+  const scope = formData.get("scope");
+  const scopeData = (scope === "ich" || scope === "alle") && can(user, "aufgaben.alle") ? { dashboardScope: scope } : {};
+  await db.user.update({
+    where: { id: user.id },
+    data: { dashboardHidden: hidden, dashboardLayout: normalizeLayout(layout), ...scopeData },
+  });
   revalidatePath("/");
   revalidatePath("/big-screen");
   return { message: tr("Gespeichert.") };
@@ -248,13 +254,4 @@ export async function revokeApiKey(id: string) {
   await db.apiKey.update({ where: { id }, data: { revokedAt: new Date() } });
   await logActivity({ actor: user, action: "api_widerrufen", area: "konto", title: key.name });
   revalidatePath("/einstellungen");
-}
-
-/** Übersicht (nur Admins): Aufgaben-Kacheln und Aufgaben-Bereich auf „Nur ich“ oder „Alles“ stellen. */
-export async function setDashboardScope(scope: string) {
-  const user = await requireUser();
-  if (scope !== "ich" && scope !== "alle") return;
-  await db.user.update({ where: { id: user.id }, data: { dashboardScope: scope } });
-  revalidatePath("/");
-  revalidatePath("/big-screen");
 }

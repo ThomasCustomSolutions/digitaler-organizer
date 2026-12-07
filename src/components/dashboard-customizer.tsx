@@ -2,7 +2,7 @@
 
 import { useT } from "@/components/i18n-provider";
 import { useActionState, useState } from "react";
-import { ChartLine, LayoutGrid, SlidersHorizontal, X } from "lucide-react";
+import { ChartLine, CheckSquare, LayoutGrid, SlidersHorizontal, User, Users, X } from "lucide-react";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -14,18 +14,22 @@ import { saveDashboard } from "@/app/(app)/einstellungen/actions";
 /**
  * Knopf „Anpassen“ auf der Übersicht: Bereiche per Häkchen ein- und ausblenden.
  * Zweite Spalte: gespeicherte eigene Auswertungen, die als eigener Bereich erscheinen sollen.
+ * Admins wählen darunter „Nur ich / Alles“ für die Aufgaben-Kacheln und den Aufgaben-Bereich.
  */
 export function DashboardCustomizer({
   hidden,
   available,
   reports,
   shownReports,
+  scope,
 }: {
   hidden: Widget[];
   available: Widget[];
   reports: { id: string; name: string }[];
   /** IDs der Auswertungen, die gerade auf der Übersicht stehen */
   shownReports: string[];
+  /** Nur bei Admins gesetzt: aktuelle Wahl „Nur ich“ oder „Alles“ */
+  scope?: "ich" | "alle";
 }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
@@ -94,6 +98,36 @@ export function DashboardCustomizer({
                   )}
                 </fieldset>
               </div>
+              {scope && (
+                <fieldset className="flex flex-col gap-2.5 border-t border-border pt-4">
+                  <legend className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+                    <CheckSquare className="size-3.5" /> {tr("Aufgaben auf der Übersicht")}
+                  </legend>
+                  <p className="-mt-1 text-sm text-muted">
+                    {tr("Gilt für die Kacheln „Offene Aufgaben“, „Überfällige Aufgaben“, „In Arbeit“ und den Bereich „Meine Aufgaben“. Eigene Auswertungen bleiben unverändert.")}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {(
+                      [
+                        { value: "ich", label: "Nur ich", hint: "Nur deine Aufgaben", icon: User },
+                        { value: "alle", label: "Alles", hint: "Alle Aufgaben des Teams", icon: Users },
+                      ] as const
+                    ).map(({ value, label, hint, icon: Icon }) => (
+                      <label
+                        key={value}
+                        className="flex cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
+                      >
+                        <input type="radio" name="scope" value={value} defaultChecked={scope === value} className="size-4 accent-[var(--accent)]" />
+                        <Icon className="size-4 shrink-0 text-muted" />
+                        <span className="flex flex-col">
+                          <span className="font-medium">{tr(label)}</span>
+                          <span className="text-xs text-muted">{tr(hint)}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               {/* Bereiche ohne Recht nicht mitschicken, aber ihren Zustand behalten */}
               {WIDGETS.filter((w) => !available.includes(w.key) && !hidden.includes(w.key)).map((w) => (
                 <input key={w.key} type="hidden" name="widget" value={w.key} />

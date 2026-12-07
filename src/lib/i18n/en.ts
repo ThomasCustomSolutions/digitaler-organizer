@@ -1432,9 +1432,9 @@ export const en: Record<string, string> = {
   "Nur ich": "Only me",
   "Alles": "Everything",
   "Nur meine": "Only mine",
-  "Aufgaben:": "Tasks:",
   "Aufgaben auf der Übersicht": "Tasks on the dashboard",
-  "Kacheln und Aufgaben zeigen nur deine Aufgaben": "Tiles and tasks show only your tasks",
-  "Kacheln und Aufgaben zeigen alle Aufgaben des Teams": "Tiles and tasks show all of the team's tasks",
   "Wieder alle Aufgaben zeigen": "Show all tasks again",
+  "Nur deine Aufgaben": "Only your tasks",
+  "Alle Aufgaben des Teams": "All of the team's tasks",
+  "Gilt für die Kacheln „Offene Aufgaben“, „Überfällige Aufgaben“, „In Arbeit“ und den Bereich „Meine Aufgaben“. Eigene Auswertungen bleiben unverändert.": "Applies to the “Open tasks”, “Overdue tasks” and “In progress” tiles and the “My tasks” section. Custom reports stay unchanged.",
 };

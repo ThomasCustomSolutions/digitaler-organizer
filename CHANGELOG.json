@@ -2,6 +2,14 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.31.1",
+      "date": "2026-12-07",
+      "title": { "de": "„Nur ich / Alles“ im Menü „Anpassen“", "en": "“Only me / Everything” in the “Customize” menu" },
+      "items": [
+        { "de": "Die Wahl „Nur ich / Alles“ steht jetzt im Menü „Anpassen“ unter „Aufgaben auf der Übersicht“ statt unter der Begrüßung. Sie stellt weiter die drei Aufgaben-Kacheln und den Aufgaben-Bereich um.", "en": "The “Only me / Everything” choice now lives in the “Customize” menu under “Tasks on the dashboard” instead of below the greeting. It still changes the three task tiles and the tasks section." }
+      ]
+    },
+    {
       "version": "1.31.0",
       "date": "2026-12-07",
       "title": { "de": "Übersicht: „Nur ich / Alles“ für Admins", "en": "Dashboard: “Only me / Everything” for admins" },

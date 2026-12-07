@@ -31,6 +31,7 @@ export function DashboardGrid({
   hidden,
   available,
   reports,
+  scope,
 }: {
   items: Item[];
   /** Vollständiges gespeichertes Layout, damit ausgeblendete Bereiche ihren Platz behalten */
@@ -41,6 +42,8 @@ export function DashboardGrid({
   available: Widget[];
   /** Gespeicherte eigene Auswertungen, die sich auf die Übersicht holen lassen */
   reports: { id: string; name: string }[];
+  /** Admins: „Nur ich / Alles“ für Aufgaben-Kacheln und Aufgaben-Bereich (sonst nicht gesetzt) */
+  scope?: "ich" | "alle";
 }) {
   const tr = useT();
   const router = useRouter();
@@ -202,6 +205,7 @@ export function DashboardGrid({
             hidden={[...new Set([...hidden, ...removed])] as Widget[]}
             available={available}
             reports={reports}
+            scope={scope}
             shownReports={order.filter((k) => k.startsWith("bericht:") && !removed.includes(k)).map((k) => k.slice("bericht:".length))}
           />
         </div>
