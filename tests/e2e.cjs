@@ -74,6 +74,15 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await p3.fill('input[name=password2]', 'joerg1234');
     await p3.click('button[type=submit]');
     await p3.waitForURL(B + '/');
+    // Abmelden löscht die Sitzung: „zuletzt aktiv“ muss trotzdem bleiben
+    await p3.evaluate(() => { const f = document.createElement('form'); f.method = 'post'; f.action = '/api/abmelden'; document.body.append(f); f.submit(); });
+    await p3.waitForURL('**/login');
+    await page.goto(B + '/admin/nutzer');
+    await page.getByPlaceholder(/Name, Benutzername/).fill('joergmuellerweiss');
+    const row = page.locator('li').filter({ hasText: 'joergmuellerweiss ' }).first();
+    await row.getByText(/zuletzt aktiv Heute, \d\d:\d\d/).waitFor();
+    if (await page.locator('li').filter({ hasText: 'joergmuellerweiss2' }).getByText('noch nie angemeldet').count() !== 1) throw new Error('unused account should be never signed in');
+    await page.screenshot({ path: `${S}/zuletzt-aktiv.png` });
     await p3.goto(link);
     await p3.getByText('Link ungültig').waitFor();
     await c3.close();

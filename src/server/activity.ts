@@ -66,6 +66,9 @@ export async function logActivity(entry: {
         targetId: entry.targetId ?? null,
       },
     });
+    // Nutzerverwaltung zeigt "zuletzt aktiv" auch nach dem Abmelden (Sitzungen werden dabei gelöscht)
+    if (entry.actor && (entry.action === "anmeldung" || entry.action === "abgemeldet"))
+      await db.user.update({ where: { id: entry.actor.id }, data: { lastSeenAt: new Date() } });
   } catch (e) {
     console.warn("[protokoll] Eintrag fehlgeschlagen:", (e as Error).message);
   }

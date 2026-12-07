@@ -2,6 +2,15 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.34.1",
+      "date": "2026-12-07",
+      "title": { "de": "„Zuletzt aktiv“ bleibt nach dem Abmelden", "en": "“Last active” kept after signing out" },
+      "items": [
+        { "de": "Die Nutzerverwaltung zeigte nach dem Abmelden „noch nie angemeldet“, weil sie nur offene Sitzungen auswertete. Jetzt merkt sich jedes Konto seine letzte An- und Abmeldung, bestehende Konten wurden aus dem Aktivitätsprotokoll nachgetragen.", "en": "User management showed “never signed in” after signing out because it only looked at open sessions. Every account now remembers its last sign-in and sign-out; existing accounts were filled in from the activity log." },
+        { "de": "„Zuletzt aktiv“ zeigt jetzt auch die Uhrzeit. „Anmelden als“ durch einen Admin zählt nicht als Aktivität des Kontos.", "en": "“Last active” now shows the time as well. “Sign in as” by an admin does not count as activity of the account." }
+      ]
+    },
+    {
       "version": "1.34.0",
       "date": "2026-12-07",
       "title": { "de": "E-Mail-Adresse ändern", "en": "Change email address" },

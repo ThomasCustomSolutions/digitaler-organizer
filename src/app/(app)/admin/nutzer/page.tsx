@@ -28,10 +28,15 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
   // Das Eigentümer-Konto kann nur es selbst ändern: seine Anfrage sehen andere Admins nicht
   const requests = users.filter((u) => u.passwordRequestedAt && (!u.isOwner || u.id === me.id));
   const owner = users.find((u) => u.isOwner);
-  // Zuletzt aktiv = jüngste Sitzung (wird bei jeder Nutzung aufgefrischt)
-  const lastSeen = new Map(
-    (await db.session.groupBy({ by: ["userId"], _max: { updatedAt: true } })).map((g) => [g.userId, g._max.updatedAt]),
-  );
+  // Zuletzt aktiv = jüngste eigene Sitzung (wird bei Nutzung aufgefrischt) oder letzte An-/Abmeldung.
+  // Sitzungen allein reichen nicht: Beim Abmelden werden sie gelöscht. "Anmelden als" durch Admins zählt nicht.
+  const sessions = await db.session.groupBy({ by: ["userId"], where: { impersonatedBy: null }, _max: { updatedAt: true } });
+  const lastSeen = new Map(users.filter((u) => u.lastSeenAt).map((u) => [u.id, u.lastSeenAt as Date]));
+  for (const g of sessions) {
+    const t = g._max.updatedAt;
+    const known = lastSeen.get(g.userId);
+    if (t && (!known || t > known)) lastSeen.set(g.userId, t);
+  }
   const inactiveBefore = new Date().getTime() - INACTIVE_DAYS * 24 * 60 * 60 * 1000;
   const admins = users.filter((u) => u.role === "admin").length;
 
@@ -125,7 +130,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/nutz
                   <p className="truncate text-sm text-muted">
                     {[u.username, hasRealEmail(u.email) ? u.email : tr("keine E-Mail")].filter(Boolean).join(" · ")} {tr("· seit")}{" "}
                     {tr.fmt(u.createdAt, "d.M.yyyy")} ·{" "}
-                    {seen ? tr("zuletzt aktiv {when}", { when: tr.relativeDay(seen) }) : tr("noch nie angemeldet")}
+                    {seen ? tr("zuletzt aktiv {when}", { when: `${tr.relativeDay(seen)}, ${tr.fmt(seen, "HH:mm")}` }) : tr("noch nie angemeldet")}
                   </p>
                 </div>
                 {self && (

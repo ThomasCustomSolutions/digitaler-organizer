@@ -57,6 +57,8 @@ model User {
   todoColumns   Json?
   /// Eigene Schnellfilter für Kontakte: [{ id, name, params: { q, ort, firma, ansicht } }]
   contactFilters Json?
+  /// Zuletzt angemeldet oder abgemeldet (bleibt, auch wenn die Sitzung danach gelöscht wird)
+  lastSeenAt    DateTime?
   /// Gespeicherte Auswertungen aus dem Baukasten: [{ id, name, params }] (siehe src/lib/reports.ts)
   savedReports  Json?
   /// Termine (IDs), die dieser Nutzer im Kalender ausgeblendet hat
