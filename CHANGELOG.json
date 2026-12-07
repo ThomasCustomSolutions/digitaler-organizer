@@ -2,6 +2,17 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.30.0",
+      "date": "2026-12-07",
+      "title": { "de": "Aufgabentabelle aufgeräumt, Zuständig vorbelegt", "en": "Tidier task table, assignee preselected" },
+      "items": [
+        { "de": "Aufgaben-Tabelle ohne Spalte „Status“: Erledigt hakst du vorne ab, „In Arbeit“ steht als Hinweis am Titel. So bleibt mehr Platz für Fälligkeit und Zuständige.", "en": "Task table without the “Status” column: tick a task at the front to mark it done, “In progress” is shown next to the title. This leaves more room for due date and assignees." },
+        { "de": "„Zuständig“ wird nicht mehr vom Fälligkeitsdatum überdeckt: Zu lange Inhalte brechen in der eigenen Spalte um. Die Spalte erscheint schon bei weniger Platz, sonst stehen die Zuständigen unter dem Titel.", "en": "“Assignee” is no longer covered by the due date: long content wraps inside its own column. The column shows up with less space, otherwise assignees appear below the title." },
+        { "de": "Spalten lassen sich per Ziehen am Kopf verschieben (Tastatur: Alt + Pfeil) und am Rand breiter oder schmaler ziehen. Beides wird gespeichert, „Spalten zurücksetzen“ stellt den Standard wieder her. Alte gespeicherte Breiten werden einmalig zurückgesetzt.", "en": "Columns can be moved by dragging their header (keyboard: Alt + arrow) and resized by dragging their edge. Both are saved, “Reset columns” restores the default. Previously saved widths are reset once." },
+        { "de": "Neue Aufgabe: Wer sie anlegt, ist schon als zuständig angehakt. Weitere Personen lassen sich wie gewohnt dazunehmen, der eigene Haken lässt sich entfernen.", "en": "New task: whoever creates it is already ticked as assignee. Other people can be added as before, and you can untick yourself." }
+      ]
+    },
+    {
       "version": "1.29.1",
       "date": "2026-12-07",
       "title": { "de": "Kleinigkeiten bei neuen Konten", "en": "Small fixes for new accounts" },

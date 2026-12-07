@@ -44,8 +44,11 @@ export function NewTodo({
   people,
   today,
   canGrant,
+  meId,
   autoOpen = false,
 }: {
+  /** Angemeldeter Nutzer: ist im Fenster schon als zuständig angehakt */
+  meId: string;
   /** Direkt geöffnet (Schnellaktion „Aufgabe“ auf der Übersicht) */
   autoOpen?: boolean;
   /** Listen, in denen der Nutzer anlegen darf (mit Mitgliedern) */
@@ -70,6 +73,7 @@ export function NewTodo({
       people={people}
       today={today}
       canGrant={canGrant}
+      meId={meId}
       onClose={() => setOpen(false)}
     />
   );
@@ -81,8 +85,10 @@ function DetailDialog({
   people,
   today,
   canGrant,
+  meId,
   onClose,
 }: {
+  meId: string;
   lists: ListOption[];
   listId: string | null;
   people: { id: string; name: string }[];
@@ -159,7 +165,13 @@ function DetailDialog({
         )}
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label>{tr("Zuständig")}</Label>
-          <AssigneePicker key={chosen} people={people} members={members} canGrant={canGrant} />
+          <AssigneePicker
+            key={chosen}
+            people={people}
+            members={members}
+            canGrant={canGrant}
+            defaultSelected={people.some((p) => p.id === meId) ? [meId] : []}
+          />
         </div>
         <label className="flex flex-col gap-1.5 sm:col-span-2">
           <Label>{tr("Notizen")}</Label>

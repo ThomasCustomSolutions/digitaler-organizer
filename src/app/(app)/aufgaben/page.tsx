@@ -511,6 +511,7 @@ export default async function TodosPage({
               people={people}
               today={toDateInput(new Date())}
               canGrant={can(user, "teilen")}
+              meId={user.id}
               autoOpen={neu === "1"}
             />
           )}
@@ -567,7 +568,7 @@ export default async function TodosPage({
                 readOnly={readOnly}
                 showList={allView}
                 linkQuery={linkQuery}
-                savedWidths={(prefs?.todoColumns as Record<string, number> | null) ?? null}
+                savedWidths={prefs?.todoColumns ?? null}
               />
               <p className="mt-2 text-xs text-muted">
                 {tr("{shown} von {total} Aufgaben · {done} erledigt", { shown: shown.length, total: views.length, done: doneCount })}

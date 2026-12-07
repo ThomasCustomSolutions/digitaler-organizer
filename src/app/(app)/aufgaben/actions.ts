@@ -18,6 +18,7 @@ import { logActivity } from "@/server/activity";
 import { moveListToTrash, type TrashData } from "@/server/todo-trash";
 import { findListDuplicate, findTodoDuplicate, freeListName } from "@/server/duplicates";
 import type { Tr } from "@/lib/i18n";
+import { isDefaultOrder, parseTodoColumns } from "@/lib/todo-columns";
 
 /** Fehlertext, wenn es den Aufgabentitel in der Liste schon gibt (sonst null). */
 async function todoDuplicateError(tr: Tr, listId: string, title: string, exceptId?: string) {
@@ -354,18 +355,22 @@ export async function deleteTodo(todoId: string, back?: string | null) {
   redirect(todoBackFrom(back) ?? `/aufgaben${todo ? `?liste=${todo.listId}` : ""}`);
 }
 
-const columnKeys = ["title", "status", "priority", "due", "assignee", "createdAt"] as const;
-
-/** Spaltenbreiten der Aufgabentabelle für den angemeldeten Nutzer speichern (null = Standard). */
-export async function saveTodoColumns(widths: Record<string, number> | null) {
+/**
+ * Spalten der Aufgabentabelle für den angemeldeten Nutzer speichern: Breiten und Reihenfolge.
+ * null = alles auf Standard zurücksetzen.
+ */
+export async function saveTodoColumns(prefs: { widths?: Record<string, number>; order?: string[] } | null) {
   const user = await requirePermission("aufgaben.sehen");
-  const clean: Record<string, number> = {};
-  for (const k of columnKeys) {
-    const w = widths?.[k];
-    if (typeof w === "number" && Number.isFinite(w)) clean[k] = Math.round(Math.min(1200, Math.max(60, w)));
-  }
+  const clean = parseTodoColumns(prefs ?? {});
+  const hasWidths = Object.keys(clean.widths).length > 0;
+  const hasOrder = !isDefaultOrder(clean.order);
   await db.user.update({
     where: { id: user.id },
-    data: { todoColumns: Object.keys(clean).length ? clean : Prisma.DbNull },
+    data: {
+      todoColumns:
+        hasWidths || hasOrder
+          ? { widths: clean.widths, ...(hasOrder ? { order: clean.order } : {}) }
+          : Prisma.DbNull,
+    },
   });
 }

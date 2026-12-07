@@ -51,7 +51,7 @@ model User {
   favoriteTeam  String[]  @default([])
   /// Zuletzt gewählte Aufgaben-Ansicht: "liste" oder "board"
   todoView      String    @default("liste")
-  /// Spaltenbreiten der Aufgabentabelle in Pixeln, z. B. { "title": 420 } (fehlend = Standard)
+  /// Spalten der Aufgabentabelle: { widths: { due: 180 }, order: ["title", …] } (siehe src/lib/todo-columns.ts, fehlend = Standard)
   todoColumns   Json?
   /// Eigene Schnellfilter für Kontakte: [{ id, name, params: { q, ort, firma, ansicht } }]
   contactFilters Json?

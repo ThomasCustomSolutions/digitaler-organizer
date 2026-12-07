@@ -97,6 +97,9 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     for (const t of ['Steuererklärung abgeben', 'Wocheneinkauf', 'Auto zum TÜV']) {
       await page.getByRole('button', { name: 'Neue Aufgabe' }).click();
       await page.fill('[role=dialog] input[name=title]', t);
+      // Wer anlegt, ist schon als zuständig angehakt
+      if (!(await page.getByRole('checkbox', { name: /Thomas/ }).isChecked())) throw new Error('creator not preselected as assignee');
+      if (t === 'Wocheneinkauf') await page.getByRole('checkbox', { name: /Thomas/ }).uncheck();
       if (t === 'Auto zum TÜV') {
         // Mehrfach-Zuweisung: Anna sieht die Liste noch nicht und bekommt automatisch Zugriff
         await page.getByRole('checkbox', { name: /Thomas/ }).check();
@@ -134,6 +137,36 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   await step('list shared with anna by assignment', async () => {
     // Durch die Zuweisung oben ist die Liste schon für Anna freigegeben (bearbeiten)
     await page.getByRole('button', { name: /geteilt mit Anna Beispiel/ }).waitFor();
+  });
+  await step('todo table: no status column, move + resize columns', async () => {
+    await page.setViewportSize({ width: 1440, height: 860 });
+    await page.goto(B + '/aufgaben?filter=alle&ansicht=liste');
+    const heads = () => page.locator('thead th[data-column]').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.dataset.column));
+    const h0 = await heads();
+    if (h0.includes('status') || (await page.locator('thead').getByText('Status').count())) throw new Error('status column still there');
+    if (h0.join() !== 'title,priority,due,assignee') throw new Error('default columns ' + h0.join());
+    // Steuererklärung ist Thomas zugewiesen (vorbelegt), Zuständig nicht vom Fälligkeitsdatum verdeckt
+    const row = page.locator('tbody tr').filter({ hasText: 'Steuererklärung abgeben' });
+    const due = await row.locator('td').nth(3).boundingBox();
+    const who = await row.locator('td').nth(4).getByText(/Thomas/).boundingBox();
+    if (!who || due.x + due.width > who.x) throw new Error('assignee overlapped by due date');
+    // Spalte „Fällig“ vor „Priorität“ ziehen, Breite ändern: bleibt nach Neuladen
+    await page.locator('th[data-column=due]').dragTo(page.locator('th[data-column=priority]'), { targetPosition: { x: 4, y: 10 } });
+    await page.waitForFunction(() => [...document.querySelectorAll('thead th[data-column]')].filter((e) => e.offsetParent).map((e) => e.dataset.column).join() === 'title,due,priority,assignee');
+    const sep = await page.locator('th[data-column=assignee] [role=separator]').boundingBox();
+    await page.mouse.move(sep.x + sep.width / 2, sep.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(sep.x + 60, sep.y + 5, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(800);
+    await page.reload();
+    if ((await heads()).join() !== 'title,due,priority,assignee') throw new Error('order not kept');
+    const w = await page.locator('th[data-column=assignee]').evaluate((e) => e.offsetWidth);
+    if (w < 230) throw new Error('width not kept ' + w);
+    await page.screenshot({ path: `${S}/aufgaben-spalten.png` });
+    await page.getByRole('button', { name: 'Spalten zurücksetzen' }).click();
+    if ((await heads()).join() !== 'title,priority,due,assignee') throw new Error('reset failed');
+    await page.setViewportSize({ width: 1280, height: 860 });
   });
   await step('contacts', async () => {
     await page.goto(B + '/kontakte/neu');
