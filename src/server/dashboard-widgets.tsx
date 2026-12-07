@@ -170,9 +170,10 @@ export async function loadDashboard(user: Actor, now: Date, big = false): Promis
     ].filter((x) => x.on);
     if (quick.length)
       nodes.schnell = (
+        // Knöpfe teilen sich die ganze Breite des Bereichs, bei wenig Platz zwei je Zeile
         <div className="flex flex-wrap gap-2">
           {quick.map(({ href, label, icon: Icon }) => (
-            <Link key={label} href={href} className={cn(buttonClass("secondary", "sm"), "shrink-0")}>
+            <Link key={label} href={href} className={cn(buttonClass("secondary", "sm"), "min-w-[8rem] flex-1 justify-center")}>
               <Icon className="size-4" /> {label}
             </Link>
           ))}

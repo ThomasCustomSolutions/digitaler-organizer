@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.32.0",
+      "date": "2026-12-07",
+      "title": { "de": "Schnellaktionen breit, Anordnen zurücksetzen", "en": "Wide quick actions, reset arrangement" },
+      "items": [
+        { "de": "Die Knöpfe der Schnellaktionen (Termin, Aufgabe, Kontakt, Dokument) verteilen sich über die ganze Breite des Bereichs. Am Handy stehen je zwei nebeneinander.", "en": "The quick action buttons (event, task, contact, document) now spread across the full width of the section. On phones they sit two per row." },
+        { "de": "Im Standard-Layout stehen die Schnellaktionen direkt unter „Dein Tag“ und dem Wetter.", "en": "In the default layout, quick actions sit directly below “Your day” and the weather." },
+        { "de": "Neu im Anordnen-Modus: „Zurücksetzen“ stellt Reihenfolge und Größen der Bereiche nach kurzer Rückfrage auf Standard. Ausgeblendete Bereiche bleiben aus, eigene Auswertungen rücken ans Ende.", "en": "New in arrange mode: “Reset” restores the default order and sizes of the sections after a short confirmation. Hidden sections stay hidden, custom reports move to the end." }
+      ]
+    },
+    {
       "version": "1.31.2",
       "date": "2026-12-07",
       "title": { "de": "Diagramme ohne „Als Tabelle“", "en": "Charts without “As table”" },

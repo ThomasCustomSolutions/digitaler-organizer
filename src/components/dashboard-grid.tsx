@@ -3,10 +3,10 @@
 import { useT } from "@/components/i18n-provider";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, GripVertical, LayoutGrid, Maximize, X } from "lucide-react";
+import { Check, GripVertical, LayoutGrid, Maximize, RotateCcw, X } from "lucide-react";
 import { useMinuteRefresh } from "@/components/live-clock";
 import { Button, cn } from "@/components/ui";
-import { SIZES, type LayoutItem, type Size, type Widget, type WidgetKey } from "@/lib/dashboard";
+import { SIZES, defaultLayout, type LayoutItem, type Size, type Widget, type WidgetKey } from "@/lib/dashboard";
 import { hideDashboardWidget, saveDashboardLayout } from "@/app/(app)/einstellungen/actions";
 import { DashboardCustomizer } from "@/components/dashboard-customizer";
 
@@ -156,6 +156,20 @@ export function DashboardGrid({
     if (over) persist(next, sizes);
   }
 
+  // Reihenfolge und Größen auf Standard; ausgeblendete Bereiche bleiben aus, eigene Auswertungen hinten
+  function reset() {
+    if (!window.confirm(tr("Anordnung und Größen der Übersicht auf Standard zurücksetzen?"))) return;
+    const full = defaultLayout(layout);
+    const visible = new Set(order);
+    setOrder(full.map((l) => l.key).filter((k) => visible.has(k)));
+    setSizes(Object.fromEntries(full.map((l) => [l.key, l.size])) as Record<WidgetKey, Size>);
+    setAnnounce(tr("Übersicht auf Standard zurückgesetzt"));
+    startTransition(async () => {
+      await saveDashboardLayout(full);
+      router.refresh();
+    });
+  }
+
   async function bigScreen() {
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
@@ -191,6 +205,11 @@ export function DashboardGrid({
         <div className="flex flex-wrap items-center gap-1">
           <Button type="button" variant="ghost" size="sm" onClick={bigScreen} title={tr("Übersicht im Vollbild, z. B. für einen großen Bildschirm")}>
             <Maximize className="size-4" /> {tr("Big Screen")}</Button>
+          {editing && (
+            <Button type="button" variant="secondary" size="sm" onClick={reset} title={tr("Reihenfolge und Größen auf Standard zurücksetzen")}>
+              <RotateCcw className="size-4" /> {tr("Zurücksetzen")}
+            </Button>
+          )}
           <Button
             type="button"
             variant={editing ? "primary" : "ghost"}

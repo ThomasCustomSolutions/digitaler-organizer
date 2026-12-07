@@ -354,6 +354,18 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     await page.reload();
     if (!(await sec.getAttribute('class')).includes('lg:col-span-2')) throw new Error('report widget size not saved');
   });
+  await step('dashboard reset layout', async () => {
+    await page.goto(B + '/');
+    await page.getByRole('button', { name: 'Anordnen' }).click();
+    await page.getByRole('button', { name: 'Zurücksetzen' }).click();
+    await page.waitForFunction(() => document.querySelector('section[data-widget^="bericht:"]')?.className.includes('lg:col-span-3'));
+    await page.getByRole('button', { name: 'Fertig' }).click();
+    await page.reload();
+    const keys = await page.locator('section[data-widget]').evaluateAll((els) => els.map((e) => e.dataset.widget));
+    if (keys.indexOf('schnell') !== keys.indexOf('wetter') + 1) throw new Error('quick actions not below "Dein Tag": ' + keys.join(','));
+    if (!keys[keys.length - 1].startsWith('bericht:')) throw new Error('report widget should be last: ' + keys.join(','));
+    if (await page.getByRole('button', { name: 'Zurücksetzen' }).count()) throw new Error('reset shown outside arrange mode');
+  });
   await step('user management quick filter', async () => {
     await page.goto(B + '/admin/nutzer');
     await page.getByRole('button', { name: /^Nutzer\s*\d/ }).click();

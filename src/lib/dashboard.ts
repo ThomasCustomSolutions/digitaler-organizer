@@ -2,8 +2,8 @@
 export const WIDGETS = [
   { key: "tag", label: "Dein Tag", size: "m" },
   { key: "wetter", label: "Wetter", size: "m" },
-  { key: "zahlen", label: "Kennzahlen", size: "l" },
   { key: "schnell", label: "Schnellaktionen", size: "l" },
+  { key: "zahlen", label: "Kennzahlen", size: "l" },
   { key: "termine", label: "Nächste Termine", size: "m" },
   { key: "aufgaben", label: "Meine Aufgaben", size: "m" },
   { key: "dokumente", label: "Zuletzt abgelegt", size: "m" },
@@ -66,6 +66,17 @@ export function normalizeLayout(raw: unknown): LayoutItem[] {
   }
   for (const w of WIDGETS) if (!out.some((o) => o.key === w.key)) out.push({ key: w.key, size: w.size });
   return out;
+}
+
+/**
+ * Standard-Layout für „Zurücksetzen“: feste Bereiche in Standard-Reihenfolge und -Größe,
+ * eigene Auswertungen bleiben in mittlerer Größe hinten auf der Übersicht.
+ */
+export function defaultLayout(current: LayoutItem[] = []): LayoutItem[] {
+  return [
+    ...WIDGETS.map((w) => ({ key: w.key, size: w.size }) as LayoutItem),
+    ...current.filter((l) => isReportWidget(l.key)).map((l) => ({ key: l.key, size: "m" }) as LayoutItem),
+  ];
 }
 
 /** Wie viele Einträge ein Bereich je nach Größe zeigt. */
