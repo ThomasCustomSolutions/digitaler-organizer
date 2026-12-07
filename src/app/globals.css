@@ -180,7 +180,8 @@ textarea {
 /* ---------- Linovation: Leuchteffekte wie auf der Visitenkarte ----------
    Performance-Regeln (siehe 1.15.0): Hintergrund nur als feste Ebene body::before,
    kein background-attachment: fixed, keine Animationen, kein Blur. Alle Effekte sind
-   statisch und werden einmal gezeichnet, beim Scrollen kostet das nichts extra. */
+   statisch. Die feste Ebene hat eine feste Höhe (100lvh), auf dem Handy gibt es nur
+   scharfe Leuchtringe ohne Weichzeichnung (siehe 1.34.1). */
 [data-theme="linovation"] body {
   background: transparent;
 }
@@ -189,9 +190,18 @@ textarea {
 [data-theme="linovation"] body::before {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* Feste Höhe (größter Viewport) statt inset: 0. Sonst ändert sich die Ebene auf dem
+     Handy bei jedem Ein-/Ausblenden der Adressleiste und alle Verläufe werden über
+     den ganzen Bildschirm neu gezeichnet (gemessen ~60 ms je Wechsel, siehe 1.34.1). */
+  height: 100vh;
+  height: 100lvh;
   z-index: -1;
   pointer-events: none;
+  contain: strict;
+  will-change: transform;
   background:
     linear-gradient(118deg, transparent 58%, rgb(255 140 42 / 0.1) 61.5%, rgb(255 190 110 / 0.16) 62%, rgb(255 140 42 / 0.07) 62.6%, transparent 66%),
     radial-gradient(55rem 38rem at 0% -12%, rgb(40 110 255 / 0.24), transparent 70%),
@@ -272,6 +282,28 @@ textarea {
 }
 [data-theme="linovation"] * {
   scrollbar-color: #24345e transparent;
+}
+
+/* Handy: Leuchten ohne Weichzeichnung. Weiche box-shadows müssen für jede Karte und
+   jedes Symbol neu gerastert werden, wenn sie ins Bild scrollen (z. B. 160 Kontakt-
+   Symbole). Scharfe Ringe mit Spread sehen auf kleinen Bildschirmen fast gleich aus
+   und kosten kaum etwas. Am PC bleiben die weichen Schatten. */
+@media (max-width: 767px) {
+  [data-theme="linovation"] .rounded-xl.border {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 0 0 1px rgb(61 139 255 / 0.14);
+  }
+  /* Symbol-Kacheln (z. B. jedes Kontakt-Kürzel): nur eine Umrandung, kein Schatten.
+     Gemessen auf der Kontaktliste: Raster beim Scrollen 52 → 33 ms (Dunkel: 28 ms). */
+  [data-theme="linovation"] .bg-accent-soft.text-accent:not(nav *) {
+    box-shadow: none;
+    outline: 1px solid rgb(61 139 255 / 0.6);
+    outline-offset: -1px;
+  }
+  [data-theme="linovation"] .bg-accent {
+    box-shadow: 0 0 0 2px rgb(255 140 42 / 0.2);
+  }
 }
 
 /* Sanfter Theme-Wechsel (siehe ThemeSwitcher) */
