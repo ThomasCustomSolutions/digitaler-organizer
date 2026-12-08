@@ -1,0 +1,52 @@
+# Organizer auf Hetzner starten, prüfen oder löschen – per Knopfdruck, auch vom Handy.
+# GitHub → Actions → „Organizer auf Hetzner“ → Run workflow → Aktion wählen.
+# Braucht das Repository-Secret HCLOUD_TOKEN (Hetzner-API-Token, Lesen & Schreiben).
+name: Organizer auf Hetzner
+
+on:
+  workflow_dispatch:
+    inputs:
+      aktion:
+        description: "up = Server anlegen und starten, status = läuft er?, down = Server löschen (Daten weg, keine Kosten mehr)"
+        type: choice
+        options: [status, up, down]
+        default: status
+
+# Nie zwei Läufe gleichzeitig (z. B. zweimal „up“ kurz hintereinander)
+concurrency:
+  group: hetzner-organizer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  hetzner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: hcloud installieren
+        run: |
+          curl -fsSL https://github.com/hetznercloud/cli/releases/latest/download/hcloud-linux-amd64.tar.gz \
+            | sudo tar -C /usr/local/bin --no-same-owner -xzf - hcloud
+          hcloud version
+
+      - name: "Organizer: ${{ inputs.aktion }}"
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+        run: |
+          set -o pipefail
+          chmod +x deploy/hetzner.sh
+          ./deploy/hetzner.sh "${{ inputs.aktion }}" | tee out.txt
+          echo "Server im Hetzner-Projekt insgesamt: $(hcloud server list -o noheader | grep -c . || true)" | tee -a out.txt
+
+      - name: Ergebnis anzeigen
+        if: always()
+        run: |
+          {
+            echo "## Organizer auf Hetzner: ${{ inputs.aktion }}"
+            echo
+            grep -E 'https://|Server|App:|gelöscht|Fertig' out.txt 2>/dev/null | sed 's/^/- /' || echo "- kein Ergebnis, siehe Log"
+          } >> "$GITHUB_STEP_SUMMARY"
