@@ -10,6 +10,7 @@ Nichts wird auf dem Server gebaut: Er lädt das fertige Docker-Image von GitHub.
 | `.env.example` | alle Einstellungen mit Erklärung |
 | `setup.sh` | erster Start: erzeugt `.env` mit Zufalls-Schlüsseln und startet alles |
 | `hetzner.sh` | legt per Hetzner-API einen Server an und zieht den Organizer hoch (oder löscht ihn) |
+| `hetzner.ps1`, `organizer.cmd` | dasselbe für Windows ohne Git/WSL: `organizer up` / `down` |
 
 ## Wie das Image entsteht
 
@@ -53,7 +54,7 @@ Einmalig vorbereiten:
 1. Konto bei [Hetzner Cloud](https://console.hetzner.cloud) anlegen, ein Projekt erstellen.
 2. Im Projekt: *Sicherheit → API-Tokens → Token generieren* (Rechte: Lesen & Schreiben). Den Token gut aufheben.
 3. `hcloud` installieren ([Releases](https://github.com/hetznercloud/cli/releases), unter Windows z. B. `winget install hetznercloud.cli`).
-   Auf Windows die Skripte in **Git Bash** oder WSL ausführen.
+   Auf Windows die Skripte in **Git Bash** oder WSL ausführen, oder ohne beides die Windows-Variante unten nutzen.
 
 Dann:
 
@@ -73,6 +74,24 @@ anlegen (wird Admin).
 Abgerechnet wird pro Stunde, nur solange der Server existiert (auch ausgeschaltet kostet er). Also nach der
 Vorführung `down` nicht vergessen. Falls `cx23` gerade ausverkauft ist: `SERVER_TYPE=cpx22 ./deploy/hetzner.sh up`
 oder `LOCATION=fsn1`.
+
+### Unter Windows ohne Git, WSL oder hcloud
+
+`hetzner.ps1` macht dasselbe wie `hetzner.sh`, braucht aber nur die Windows-PowerShell. `organizer.cmd` ruft es auf.
+Die beiden Dateien in einen Ordner legen, den Hetzner-Token als `hetzner-token.txt` daneben (oder im Ordner darüber)
+speichern, dort eine Eingabeaufforderung öffnen (im Explorer `cmd` in die Adresszeile tippen) und:
+
+```bat
+organizer up        &rem Server anlegen, warten, URL ausgeben
+organizer status    &rem läuft er? wie viele Server gibt es?
+organizer update    &rem neuestes Image einspielen
+organizer down      &rem Server löschen, keine Kosten mehr
+```
+
+Das Skript holt sich die Dateien aus diesem Ordner (`docker-compose.yml`, `Caddyfile`, `.env.example`, `setup.sh`)
+direkt aus dem Repo auf `main` und legt beim ersten `up` einen SSH-Schlüssel unter `%USERPROFILE%\.ssh\id_ed25519` an.
+Bei privatem Image zusätzlich einen GitHub-Token (nur `read:packages`) als `github-token.txt` danebenlegen.
+Die Token-Dateien stehen in der `.gitignore` und landen nie im Repo.
 
 **Eigene Domain:** A-Record auf die Server-IP setzen, dann `DOMAIN=organizer.example.de ./deploy/hetzner.sh up`.
 
