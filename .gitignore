@@ -41,3 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /src/generated
+
+# Hetzner-Deploy: Token-Dateien nie committen
+hetzner-token.txt
+github-token.txt
