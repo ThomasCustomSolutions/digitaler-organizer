@@ -406,6 +406,13 @@ model Document {
   events      Event[]         @relation("EventDocuments")
   todos       Todo[]          @relation("TodoDocuments")
   minutes     EventMinutes[]
+  /// Nummer der aktuellen Fassung (1 = erste hochgeladene Datei)
+  version     Int             @default(1)
+  /// Wann und von wem die aktuelle Fassung hochgeladen wurde (null = beim Anlegen, siehe createdAt/owner)
+  fileUpdatedAt DateTime?
+  fileUpdatedBy String?
+  /// Ältere Fassungen (höchstens 10)
+  versions    DocumentVersion[]
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
@@ -437,6 +444,28 @@ model DocumentFile {
   documentId String   @id
   document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
   data       Bytes
+}
+
+/// Ältere Fassung eines Dokuments („Neue Version hochladen“). Höchstens 10 je Dokument,
+/// die älteste fällt weg. Inhalt in data (STORAGE_DRIVER=db) oder unter storageKey (s3).
+model DocumentVersion {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version    Int
+  /// Dateiname, Typ und Größe dieser Fassung
+  name       String
+  mimeType   String
+  size       Int
+  storageKey String   @unique
+  data       Bytes?
+  /// Wann und von wem diese Fassung ursprünglich hochgeladen wurde (Name bleibt, wenn das Konto gelöscht wird)
+  uploadedAt DateTime
+  uploadedBy String
+  /// Wann sie durch eine neuere ersetzt wurde
+  createdAt  DateTime @default(now())
+
+  @@unique([documentId, version])
 }
 
 model DocumentShare {

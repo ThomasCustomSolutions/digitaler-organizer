@@ -121,7 +121,8 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start gap-x-3 gap-y-2">
-      <div className="min-w-0 flex-1">
+      {/* Titel nie schmaler als 18rem: viele Aktionsknöpfe rutschen sonst nicht unter den Titel, sondern quetschen ihn */}
+      <div className="min-w-[min(100%,18rem)] flex-1">
         <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       </div>

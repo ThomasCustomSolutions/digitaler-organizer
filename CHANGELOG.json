@@ -2,6 +2,16 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.38.0",
+      "date": "2026-12-08",
+      "title": { "de": "Dokumente durch neue Version ersetzen", "en": "Replace documents with a new version" },
+      "items": [
+        { "de": "In jedem Dokument gibt es den Knopf „Neue Version“. Die Datei wird ersetzt, Name, Ablage, Freigaben und Verknüpfungen zu Terminen und Aufgaben bleiben. Hat die neue Datei einen anderen Typ, passt sich nur die Endung im Namen an. Ersetzen darf, wer die Datei bearbeiten darf, bei „Für alle“ also der Besitzer und Admins.", "en": "Every document now has a “New version” button. The file is replaced, while name, location, sharing and links to events and tasks stay the same. If the new file has a different type, only the extension in the name changes. Anyone who may edit the file can do this, so for “For everyone” the owner and admins." },
+        { "de": "Unter „Versionen“ bleiben bis zu 10 ältere Fassungen mit Datum, Person und Größe erhalten. Sie lassen sich herunterladen oder wiederherstellen. Wiederherstellen legt eine neue Version an, es geht nichts verloren.", "en": "“Versions” keeps up to 10 older files with date, person and size. They can be downloaded or restored. Restoring creates a new version, so nothing is lost." },
+        { "de": "Neue Versionen und Wiederherstellungen stehen im Aktivitätsprotokoll (eigene Aktionen im Filter). Über die API lädt POST /dokumente/{id}/datei eine neue Version hoch, GET /dokumente/{id}/versionen zeigt den Verlauf.", "en": "New versions and restores appear in the activity log (with their own actions in the filter). In the API, POST /dokumente/{id}/datei uploads a new version and GET /dokumente/{id}/versionen lists the history." }
+      ]
+    },
+    {
       "version": "1.37.1",
       "date": "2026-12-07",
       "title": { "de": "Linovation auf dem Handy so flüssig wie Dunkel", "en": "Linovation as smooth as Dark on phones" },

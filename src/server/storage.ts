@@ -12,6 +12,9 @@ export interface Storage {
   put(key: string, documentId: string, data: Buffer, contentType: string): Promise<void>;
   get(key: string, documentId: string): Promise<Uint8Array | null>;
   remove(key: string): Promise<void>;
+  /** Ältere Fassungen (DocumentVersion): eigener Schlüssel, bei "db" in DocumentVersion.data */
+  putVersion(key: string, versionId: string, data: Uint8Array, contentType: string): Promise<void>;
+  getVersion(key: string, versionId: string): Promise<Uint8Array | null>;
 }
 
 const dbStorage: Storage = {
@@ -27,6 +30,13 @@ const dbStorage: Storage = {
   async remove() {
     // wird per ON DELETE CASCADE mit dem Dokument gelöscht
   },
+  async putVersion(_key, versionId, data) {
+    await db.documentVersion.update({ where: { id: versionId }, data: { data: new Uint8Array(data) } });
+  },
+  async getVersion(_key, versionId) {
+    const v = await db.documentVersion.findUnique({ where: { id: versionId }, select: { data: true } });
+    return v?.data ? new Uint8Array(v.data) : null;
+  },
 };
 
 function s3Storage(): Storage {
@@ -40,21 +50,25 @@ function s3Storage(): Storage {
       secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
     },
   });
+  const put = async (key: string, data: Uint8Array, contentType: string) => {
+    await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: data, ContentType: contentType }));
+  };
+  const get = async (key: string) => {
+    try {
+      const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+      return res.Body ? await res.Body.transformToByteArray() : null;
+    } catch {
+      return null;
+    }
+  };
   return {
-    async put(key, _id, data, contentType) {
-      await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: data, ContentType: contentType }));
-    },
-    async get(key) {
-      try {
-        const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-        return res.Body ? await res.Body.transformToByteArray() : null;
-      } catch {
-        return null;
-      }
-    },
+    put: (key, _id, data, contentType) => put(key, data, contentType),
+    get: (key) => get(key),
     async remove(key) {
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
     },
+    putVersion: (key, _id, data, contentType) => put(key, data, contentType),
+    getVersion: (key) => get(key),
   };
 }
 

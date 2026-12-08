@@ -42,7 +42,7 @@ function targetHref(area: string, action: string, title: string, id: string | nu
 const tone = (action: string): "danger" | "success" | "neutral" =>
   action === "geloescht" || action === "anmeldung_fehlgeschlagen" || action === "gesperrt" || action === "verweigert"
     ? "danger"
-    : action === "angelegt" || action === "hochgeladen"
+    : action === "angelegt" || action === "hochgeladen" || action === "neue_version"
       ? "success"
       : "neutral";
 

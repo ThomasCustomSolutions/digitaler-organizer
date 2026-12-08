@@ -267,6 +267,31 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
     if ((await r.text()) !== 'Rechnung 123') throw new Error('download content mismatch');
     await page.screenshot({ path: `${S}/dokumente.png` });
   });
+  await step('document versions: upload, history, restore', async () => {
+    await page.goto(B + '/dokumente?q=rechnung');
+    const href = await page.getByRole('link', { name: /Rechnung-Dezember/ }).getAttribute('href');
+    const id = href.split('?')[0].split('/').pop();
+    await page.goto(B + '/dokumente/' + id);
+    await page.getByText('Noch keine älteren Versionen').waitFor();
+    fs.writeFileSync(`${S}/neu.txt`, 'Rechnung 123 korrigiert');
+    await page.getByRole('button', { name: 'Neue Version' }).click();
+    await page.getByRole('dialog').locator('input[type=file]').setInputFiles(`${S}/neu.txt`);
+    await page.getByRole('dialog').getByRole('button', { name: 'Als Version 2 speichern' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.getByText('Version 1', { exact: true }).waitFor();
+    // Name bleibt, Inhalt ist neu, alte Fassung ist herunterladbar
+    await page.getByRole('heading', { name: 'Rechnung-Dezember.txt' }).waitFor();
+    if ((await (await page.request.get(B + '/api/dokumente/' + id)).text()) !== 'Rechnung 123 korrigiert') throw new Error('new version content wrong');
+    const old = await page.getByRole('link', { name: 'Version 1 herunterladen' }).getAttribute('href');
+    if ((await (await page.request.get(B + old)).text()) !== 'Rechnung 123') throw new Error('old version content wrong');
+    // Wiederherstellen legt Version 3 mit altem Inhalt an
+    await page.getByRole('button', { name: 'Version 1 wiederherstellen' }).click();
+    await page.getByText('Wiederhergestellt als Version 3.').waitFor();
+    if ((await (await page.request.get(B + '/api/dokumente/' + id)).text()) !== 'Rechnung 123') throw new Error('restore content wrong');
+    await page.getByText('Version 2', { exact: true }).waitFor();
+    await page.goto(B + '/admin/protokoll?aktion=version_wiederhergestellt');
+    await page.locator('main li').filter({ hasText: 'Version 1 → 3' }).first().waitFor();
+  });
   await step('folder tree + zip + move', async () => {
     await page.goto(B + '/dokumente?ordner=ablage');
     await page.getByRole('link', { name: /Finanzen 2026/ }).first().click();

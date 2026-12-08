@@ -8,7 +8,7 @@ import { checkFiles } from "@/lib/file-types";
 import { canDelete, canEdit, canSee, canSeeDocument, canSeeEvent, permissionOf } from "@/server/access";
 import { logActivity } from "@/server/activity";
 import { linksFromForm } from "@/server/event-links";
-import { deleteWhere, editWhere, eventParticipants, grantAttachmentAccess, saveUpload } from "@/server/documents";
+import { deleteWhere, editWhere, eventParticipants, grantAttachmentAccess, saveUpload, versionKeys } from "@/server/documents";
 import { ensureFolderPath, folderPaths, siblingNamed, splitPath } from "@/server/folders";
 import { checkRoom, roomBookings } from "@/server/rooms";
 import { storage } from "@/server/storage";
@@ -704,6 +704,7 @@ const docJson = (ctx: ApiCtx, d: DocRec, paths: Map<string, string>): Row => ({
   forAll: d.forAll,
   mimeType: d.mimeType,
   size: d.size,
+  version: d.version,
   downloadUrl: `/api/v1/dokumente/${d.id}/datei`,
   ownerName: d.owner.name,
   access: d.isTemplate ? (ctx.actor.perms.has("vorlagen") ? "owner" : "read") : permissionOf(d, ctx.actor, "dokumente"),
@@ -746,6 +747,7 @@ const documents: Resource = {
     { name: "forAll", type: "boolean", readOnly: true, description: "Ablage „Für alle“ (für alle sichtbar)" },
     { name: "mimeType", type: "string", readOnly: true, description: "Dateityp" },
     { name: "size", type: "integer", readOnly: true, description: "Größe in Bytes" },
+    { name: "version", type: "integer", readOnly: true, description: "Nummer der aktuellen Fassung. Neue Version: POST /dokumente/{id}/datei, Verlauf: GET /dokumente/{id}/versionen" },
     { name: "downloadUrl", type: "string", readOnly: true, description: "Adresse zum Herunterladen" },
     OWNER,
     ACCESS,
@@ -806,8 +808,10 @@ const documents: Resource = {
   async remove(ctx, id) {
     const doc = await db.document.findFirst({ where: { AND: [{ id }, deleteWhere(ctx.actor)] } });
     if (!doc) notFound(ctx);
+    const keys = await versionKeys([id]);
     await storage.remove(doc!.storageKey);
     await db.document.delete({ where: { id } });
+    for (const k of keys) await storage.remove(k).catch(() => undefined);
     await logActivity({ actor: ctx.actor, action: "geloescht", area: "dokumente", title: doc!.name, targetId: id });
   },
 };

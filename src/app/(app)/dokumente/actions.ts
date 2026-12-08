@@ -12,7 +12,7 @@ import { canSeeDocument } from "@/server/access";
 import { storage } from "@/server/storage";
 import type { FormState } from "@/app/(auth)/actions";
 import { logActivity } from "@/server/activity";
-import { deleteWhere, editWhere, saveUpload } from "@/server/documents";
+import { deleteWhere, editWhere, restoreVersion, saveUpload, uploadNewVersion, versionKeys } from "@/server/documents";
 import { checkFiles } from "@/lib/file-types";
 import { documentOptions } from "@/server/event-links";
 import { cleanFolderName, folderChoices, folderFromForm, folderTree, ownFolderId, siblingNamed, subtreeIds } from "@/server/folders";
@@ -192,6 +192,32 @@ export async function saveDocumentText(id: string, _: FormState, formData: FormD
   return { message: tr("Gespeichert.") };
 }
 
+/** „Neue Version hochladen“: ersetzt die Datei, die bisherige Fassung bleibt im Verlauf. */
+export async function uploadVersion(id: string, formData: FormData): Promise<{ error?: string; message?: string }> {
+  const tr = await getT();
+  const user = await requirePermission("dokumente.sehen");
+  const file = filesOf(formData)[0];
+  if (!file) return { error: tr("Bitte eine Datei auswählen.") };
+  const err = checkFiles([file], tr);
+  if (err) return { error: err };
+  const res = await uploadNewVersion(user, id, { name: file.name, data: Buffer.from(await file.arrayBuffer()) });
+  if (!res.ok) return { error: res.reason === "type" ? tr("Dateityp nicht erlaubt.") : tr("Keine Berechtigung.") };
+  revalidatePath("/dokumente");
+  revalidatePath(`/dokumente/${id}`);
+  return { message: tr("Version {n} gespeichert.", { n: res.version }) };
+}
+
+/** Ältere Fassung wiederherstellen (wird zur neuen aktuellen Version). */
+export async function restoreDocumentVersion(id: string, versionId: string): Promise<{ error?: string; message?: string }> {
+  const tr = await getT();
+  const user = await requirePermission("dokumente.sehen");
+  const res = await restoreVersion(user, id, versionId);
+  if (!res.ok) return { error: res.reason === "missing" ? tr("Diese Version gibt es nicht mehr.") : tr("Keine Berechtigung.") };
+  revalidatePath("/dokumente");
+  revalidatePath(`/dokumente/${id}`);
+  return { message: tr("Wiederhergestellt als Version {n}.", { n: res.version }) };
+}
+
 /** Vorlage als eigene Kopie in „Meine Dokumente“ ablegen. */
 export async function copyTemplate(id: string) {
   const user = await requirePermission("dokumente.anlegen");
@@ -221,8 +247,10 @@ export async function deleteDocument(id: string) {
   const user = await requirePermission("dokumente.sehen");
   const doc = await db.document.findFirst({ where: { AND: [{ id }, deleteWhere(user)] } });
   if (doc) {
+    const keys = await versionKeys([id]);
     await storage.remove(doc.storageKey);
     await db.document.delete({ where: { id } });
+    for (const k of keys) await storage.remove(k).catch(() => undefined);
     await logActivity({ actor: user, action: "geloescht", area: "dokumente", title: doc.name, targetId: id });
   }
   revalidatePath("/dokumente");

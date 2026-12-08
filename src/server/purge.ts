@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { storage } from "@/server/storage";
 import { ACTIONS, type Action } from "@/server/activity";
+import { versionKeys } from "@/server/documents";
 
 /**
  * „Nutzer samt Daten und Spuren entfernen“ (Admin). Sammelt alles, was von bestimmten
@@ -440,6 +441,7 @@ export async function executePurge(d: PurgeData, adminId: string, selected: Set<
   ];
   const docIds = [...del.docs, ...del.fdocs];
   const storageKeys = (await db.document.findMany({ where: { id: { in: docIds } }, select: { storageKey: true } })).map((x) => x.storageKey);
+  storageKeys.push(...(await versionKeys(docIds)));
 
   await db.$transaction(async (tx) => {
     await tx.event.deleteMany({ where: { id: { in: [...del.events, ...del.fevents] } } });

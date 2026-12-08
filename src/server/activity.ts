@@ -18,6 +18,8 @@ export const ACTIONS = {
   status: "Status geändert",
   freigegeben: "Freigaben geändert",
   hochgeladen: "hochgeladen",
+  neue_version: "neue Version hochgeladen",
+  version_wiederhergestellt: "Version wiederhergestellt",
   heruntergeladen: "als ZIP heruntergeladen",
   anmeldung: "angemeldet",
   anmeldung_fehlgeschlagen: "Anmeldung fehlgeschlagen",

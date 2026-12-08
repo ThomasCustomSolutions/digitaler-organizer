@@ -175,7 +175,69 @@ export function openApiSpec(tr: Tr, serverUrl: string) {
       paths[`${base}/{id}/datei`] = {
         parameters: [idParam],
         get: { tags: tag(r), summary: tr("Datei herunterladen"), responses: { 200: { description: tr("Dateiinhalt"), content: { "application/octet-stream": {} } }, 404: err("Nicht gefunden"), ...errors } },
+        post: {
+          tags: tag(r),
+          summary: tr("Neue Version hochladen"),
+          description: tr("Ersetzt die Datei. Name (bis auf die Dateiendung), Ordner, Freigaben und Verknüpfungen bleiben, die bisherige Fassung kommt in den Verlauf (höchstens 10). Erlaubt für alle, die das Dokument bearbeiten dürfen."),
+          requestBody: {
+            required: true,
+            content: { "multipart/form-data": { schema: { type: "object", properties: { file: { type: "string", format: "binary" } }, required: ["file"] } } },
+          },
+          responses: {
+            201: { description: tr("Dokument mit neuer Versionsnummer"), content: { "application/json": { schema: { type: "object", properties: { data: ref(r) } } } } },
+            404: err("Nicht gefunden"),
+            422: err("Ungültige Datei"),
+            ...errors,
+          },
+        },
       };
+    if (r.upload) {
+      paths[`${base}/{id}/versionen`] = {
+        parameters: [idParam],
+        get: {
+          tags: tag(r),
+          summary: tr("Versionsverlauf"),
+          description: tr("Ältere Fassungen, neueste zuerst (höchstens 10). current = Nummer der aktuellen Fassung."),
+          responses: {
+            200: {
+              description: tr("Verlauf"),
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      current: { type: "integer" },
+                      data: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            version: { type: "integer" },
+                            name: { type: "string" },
+                            mimeType: { type: "string" },
+                            size: { type: "integer" },
+                            uploadedAt: { type: "string", format: "date-time" },
+                            uploadedBy: { type: "string" },
+                            replacedAt: { type: "string", format: "date-time" },
+                            downloadUrl: { type: "string" },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            404: err("Nicht gefunden"),
+            ...errors,
+          },
+        },
+      };
+      paths[`${base}/{id}/versionen/{nr}`] = {
+        parameters: [idParam, { name: "nr", in: "path", required: true, schema: { type: "integer" }, description: tr("Versionsnummer") }],
+        get: { tags: tag(r), summary: tr("Ältere Version herunterladen"), responses: { 200: { description: tr("Dateiinhalt"), content: { "application/octet-stream": {} } }, 404: err("Nicht gefunden"), ...errors } },
+      };
+    }
   }
 
   return {

@@ -20,6 +20,8 @@ import { DetailShell } from "@/components/detail-shell";
 import { backFrom } from "@/lib/back";
 import { folderChoices, folderPaths } from "@/server/folders";
 import { TextEditor } from "./text-editor";
+import { NewVersionButton, VersionHistory } from "./versions";
+import { listVersions, MAX_VERSIONS } from "@/server/documents";
 
 export async function generateMetadata() {
   const tr = await getT();
@@ -47,6 +49,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   const otherUsers = share ? await listOtherUsers(d.ownerId) : [];
   const own = d.ownerId === user.id && !d.isTemplate;
   const [folders, paths] = await Promise.all([own ? folderChoices(user.id) : null, folderPaths([d.folderId])]);
+  const versions = await listVersions(d.id);
   const folderPath = d.folderId ? (paths.get(d.folderId) ?? "") : "";
   const fileUrl = `/api/dokumente/${d.id}`;
   const isImage = /^image\/(png|jpe?g|gif|webp)$/.test(d.mimeType);
@@ -81,6 +84,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
                 <Pencil className="size-4" /> {tr("Text bearbeiten")}
               </Link>
             )}
+            {permission !== "read" && !editing && <NewVersionButton id={d.id} name={d.name} version={d.version} />}
             {(isImage || isPdf || isText) && (
               <a href={fileUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
                 <ExternalLink className="size-4" /> {tr("Öffnen")}</a>
@@ -188,6 +192,29 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
             />
           )}
         </Card>}
+
+        {!editing && (permission !== "read" || versions.length > 0) && (
+          <VersionHistory
+            id={d.id}
+            max={MAX_VERSIONS}
+            canRestore={permission !== "read"}
+            current={{
+              version: d.version,
+              name: d.name,
+              size: tr.bytes(d.size),
+              uploaded: tr.fmt(d.fileUpdatedAt ?? d.createdAt, "d. MMM yyyy, HH:mm"),
+              by: d.fileUpdatedBy ?? d.owner.name,
+            }}
+            versions={versions.map((v) => ({
+              id: v.id,
+              version: v.version,
+              name: v.name,
+              size: tr.bytes(v.size),
+              uploaded: tr.fmt(v.uploadedAt, "d. MMM yyyy, HH:mm"),
+              by: v.uploadedBy,
+            }))}
+          />
+        )}
 
         {d.todos.length > 0 && (
           <Card className="p-5">
