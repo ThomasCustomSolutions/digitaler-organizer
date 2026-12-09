@@ -2,6 +2,14 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.38.2",
+      "date": "2026-12-09",
+      "title": { "de": "Suche, Protokoll und Einstellungen in voller Breite", "en": "Search, log and settings at full width" },
+      "items": [
+        { "de": "Auch die Suche, das Aktivitätsprotokoll und die Einstellungen nutzen jetzt dieselbe Breite wie alle anderen Seiten. Damit sind alle Seiten des Organizers gleich breit.", "en": "Search, the activity log and settings now use the same width as every other page too. All pages of the organizer are now equally wide." }
+      ]
+    },
+    {
       "version": "1.38.1",
       "date": "2026-12-09",
       "title": { "de": "Detailseiten in voller Breite", "en": "Detail pages at full width" },

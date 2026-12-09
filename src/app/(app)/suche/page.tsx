@@ -105,7 +105,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
   const ordered = [...sections.filter(([a]) => a === area), ...sections.filter(([a]) => a !== area)];
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader
         title={tr("Suche")}
         description={r ? tr("{total} Treffer für „{q}“", { total, q }) : tr("Suchbegriff oben eingeben")}

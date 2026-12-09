@@ -68,7 +68,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/einstel
   const active = sections.find((x) => x.key === section)!;
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader title={tr("Einstellungen")} description={`${tr("Profil, Darstellung und Zugänge")} · ${user.loginName}`} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav
@@ -100,7 +100,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/einstel
           })}
         </nav>
 
-        <section aria-label={active.label} className="flex min-w-0 max-w-2xl flex-col gap-6">
+        <section aria-label={active.label} className="flex min-w-0 flex-col gap-6">
           {section === "konto" && (
             <>
               <Card>

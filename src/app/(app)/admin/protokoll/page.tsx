@@ -105,7 +105,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/p
   }
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={tr("Aktivitätsprotokoll")}
         description={tr("Wer hat wann was geändert · {RETENTION_DAYS} Tage aufbewahrt", { RETENTION_DAYS })}
