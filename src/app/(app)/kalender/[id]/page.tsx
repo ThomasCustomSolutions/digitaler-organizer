@@ -89,7 +89,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ka
   const canMinutes = e.needsMinutes && can(user, "dokumente.anlegen") && (role !== null || can(user, "kalender.alle"));
 
   return (
-    <DetailShell backHref={backHref} className="max-w-2xl">
+    <DetailShell backHref={backHref}>
       <PageHeader
         title={permission === "read" ? tr("Termin") : tr("Termin bearbeiten")}
         action={

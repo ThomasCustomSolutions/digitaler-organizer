@@ -10,6 +10,9 @@ import { useEffect, useRef, type ReactNode } from "react";
  * Rahmen für alle Detailansichten (Termin, Aufgabe, Kontakt, Dokument, …): oben ein
  * Knopf „Zurück“, außerdem führen ein Klick neben den Inhalt und die Escape-Taste
  * zurück. Bei ungespeicherten Änderungen wird vorher nachgefragt.
+ *
+ * Detailseiten nutzen immer die volle Inhaltsbreite wie alle anderen Seiten:
+ * bitte kein max-w-… über className setzen (seit 1.38.1).
  */
 export function DetailShell({
   backHref,

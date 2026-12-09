@@ -73,7 +73,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   );
 
   return (
-    <DetailShell backHref={backHref} className="max-w-3xl">
+    <DetailShell backHref={backHref}>
       <PageHeader
         title={d.name}
         description={tr("{v0}{v1} · hochgeladen am {v2}{v3}", { v0: d.isTemplate ? tr("Vorlage · ") : d.forAll ? tr("Für alle · ") : "", v1: tr.bytes(d.size), v2: tr.fmt(d.createdAt, "d. MMMM yyyy"), v3: d.ownerId !== user.id ? ` von ${d.owner.name}` : "" })}

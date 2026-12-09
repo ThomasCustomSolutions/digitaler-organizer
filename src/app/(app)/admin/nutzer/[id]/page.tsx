@@ -34,7 +34,7 @@ export default async function UserPermissionsPage({ params, searchParams }: Page
   const ownerLocked = u.isOwner && u.id !== me.id;
 
   return (
-    <DetailShell backHref="/admin/nutzer" backLabel={tr("Nutzerverwaltung")} className="max-w-4xl">
+    <DetailShell backHref="/admin/nutzer" backLabel={tr("Nutzerverwaltung")}>
       <PageHeader
         title={u.name}
         description={

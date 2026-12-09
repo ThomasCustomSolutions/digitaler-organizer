@@ -46,7 +46,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
 
   if (bearbeiten !== undefined && permission !== "read") {
     return (
-      <DetailShell backHref={`/kontakte/${c.id}`} className="max-w-2xl">
+      <DetailShell backHref={`/kontakte/${c.id}`}>
         <PageHeader title={tr("Kontakt bearbeiten")} />
         <ContactForm
           action={updateContact.bind(null, c.id)}

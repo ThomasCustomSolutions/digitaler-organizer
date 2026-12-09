@@ -40,7 +40,7 @@ export default async function PurgePage({ searchParams }: PageProps<"/admin/nutz
       orderBy: { name: "asc" },
     });
     return (
-      <DetailShell backHref="/admin/nutzer" backLabel={tr("Nutzerverwaltung")} className="max-w-3xl">
+      <DetailShell backHref="/admin/nutzer" backLabel={tr("Nutzerverwaltung")}>
         {header}
         {done && (
           <Card className="mb-5 flex items-start gap-3 border-success p-4">
@@ -77,7 +77,7 @@ export default async function PurgePage({ searchParams }: PageProps<"/admin/nutz
   const backupHref = `/api/admin/bereinigung?ids=${data.users.map((u) => u.id).join(",")}`;
 
   return (
-    <DetailShell backHref="/admin/nutzer/bereinigen" backLabel={tr("Andere Konten wählen")} className="max-w-4xl">
+    <DetailShell backHref="/admin/nutzer/bereinigen" backLabel={tr("Andere Konten wählen")}>
       {header}
       {sp.fehler === "sicherung" && (
         <Card className="mb-5 border-danger p-4 text-sm text-danger">{tr("Bitte zuerst die Sicherung herunterladen und das bestätigen.")}</Card>

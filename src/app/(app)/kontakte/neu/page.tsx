@@ -14,7 +14,7 @@ export default async function NewContactPage() {
   const tr = await getT();
   await requirePermission("kontakte.anlegen");
   return (
-    <DetailShell backHref="/kontakte" className="max-w-2xl">
+    <DetailShell backHref="/kontakte">
       <PageHeader title={tr("Neuer Kontakt")} />
       <ContactForm action={createContact} cancelHref="/kontakte" />
     </DetailShell>

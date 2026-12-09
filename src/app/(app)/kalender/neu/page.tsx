@@ -42,7 +42,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/kalende
         : null;
   const end = addHours(start, 1);
   return (
-    <DetailShell backHref={origin ?? `/kalender?tag=${day}`} className="max-w-2xl">
+    <DetailShell backHref={origin ?? `/kalender?tag=${day}`}>
       <PageHeader title={tr("Neuer Termin")} />
       <EventForm
         action={createEvent}

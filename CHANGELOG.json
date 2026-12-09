@@ -2,6 +2,14 @@
   "$hinweis": "Neueste Version oben. Bei jedem Paket einen Eintrag ergänzen (Entwurf: npm run changelog:entwurf) und die Version in package.json gleich setzen. Texte kurz und für Nutzer verständlich, jeweils de und en.",
   "versions": [
     {
+      "version": "1.38.1",
+      "date": "2026-12-09",
+      "title": { "de": "Detailseiten in voller Breite", "en": "Detail pages at full width" },
+      "items": [
+        { "de": "Alle Seiten mit „Zurück“-Knopf nutzen jetzt dieselbe Breite wie die übrigen Seiten: Termin, Aufgabe, Kontakt bearbeiten, Dokument, neuer Termin, neuer Kontakt sowie in der Nutzerverwaltung die Nutzerseite und „Konten bereinigen“. Vorher waren sie schmaler und sprangen beim Öffnen sichtbar zusammen.", "en": "All pages with a “Back” button now use the same width as every other page: event, task, edit contact, document, new event, new contact, and in user management the user page and “Clean up accounts”. Before, they were narrower and visibly shrank when opened." }
+      ]
+    },
+    {
       "version": "1.38.0",
       "date": "2026-12-08",
       "title": { "de": "Dokumente durch neue Version ersetzen", "en": "Replace documents with a new version" },

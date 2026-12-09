@@ -55,7 +55,7 @@ export default async function TodoPage({ params, searchParams }: PageProps<"/auf
   const documents = await todoDocumentLinks(user, todo.id);
 
   return (
-    <DetailShell backHref={backHref} className="max-w-2xl">
+    <DetailShell backHref={backHref}>
       <PageHeader
         title={tr("Aufgabe bearbeiten")}
         description={readOnly ? tr("Du hast nur Leserechte für diese Liste.") : undefined}
